@@ -292,11 +292,11 @@ export function attachKuroAppDemo(demo, hooks) {
       const bgTitle = KURO_STUDIO_BACKDROPS[combo.backdrop]?.title.replace('Classic Studio', 'Studio') || combo.backdrop;
       return `
         <button type="button" class="kuro-venn-orb kuro-venn-orb--${spec.key}" data-kuro-orb="${spec.key}"
+                data-art-style="${esc(combo.artStyle)}" data-cast-style="${esc(combo.castStyle)}" data-backdrop="${esc(combo.backdrop)}"
                 style="--orb-accent:${spec.accent}"
                 aria-label="${spec.name}: ${artTitle}, ${castTitle}, ${bgTitle}. Click to cycle unique style combo.">
           <span class="kuro-venn-orb-lens">${renderKuroHostOrbLens(spec.key, combo, { reducedMotion: motionMq.matches })}</span>
           <span class="kuro-venn-orb-tag">${spec.name}</span>
-          <span class="kuro-venn-orb-combo">${esc(artTitle)} · ${esc(castTitle)} · ${esc(bgTitle)}</span>
         </button>
       `;
     }).join('');
@@ -320,7 +320,6 @@ export function attachKuroAppDemo(demo, hooks) {
       btn.addEventListener('blur', () => btn.classList.remove('is-active'));
       btn.addEventListener('click', () => {
         hostCombos = cycleUniqueHostCombo(hostCombos, key);
-        const c = hostCombos[key];
         renderVennOrbs();
         const nextBtn = grid.querySelector(`[data-kuro-orb="${key}"]`);
         if (nextBtn) {
@@ -329,10 +328,9 @@ export function attachKuroAppDemo(demo, hooks) {
           nextBtn.focus({ preventScroll: true });
           suppressFocusGreet = false;
         }
-        const art = KURO_STUDIO_ART_STYLES[c.artStyle]?.title;
-        const cast = KURO_STUDIO_CASTS[c.castStyle]?.title;
-        const bg = KURO_STUDIO_BACKDROPS[c.backdrop]?.title.replace('Classic Studio', 'Studio');
-        setSpeech(`${HOME_HOST_SPECS.find(s => s.key === key).name}: ${art} · ${cast} · ${bg}`);
+        const { text, idx } = pickNonRepeating(HOME_HOST_DESCRIPTIONS[key], lastDescIdx[key]);
+        lastDescIdx[key] = idx;
+        setSpeech(text);
       });
     });
   };

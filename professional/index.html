@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#11151b">
 <link rel="icon" href="data:,">
 <script>
-(()=>{const k='portfolio-theme',el=document.documentElement;const q=new URLSearchParams(location.search);const em=q.get('embed');const proj=q.get('project');const isScoped=(em==='project'||em==='1')&&(proj==='udm-radar'||proj==='studyquest');if(isScoped){el.dataset.embedProject=proj;}let saved=null;try{saved=localStorage.getItem(k);if(saved==='system'){saved='dark';localStorage.setItem(k,'dark');}}catch(_){}const qTheme=q.get('theme');const theme=(qTheme==='light'||qTheme==='dark')?qTheme:(isScoped?'dark':((saved==='light'||saved==='dark')?saved:'dark'));el.setAttribute('data-theme',theme);el.style.colorScheme=theme;const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#11151b':'#f4f6f5';})();
+(()=>{const k='portfolio-theme',el=document.documentElement;const q=new URLSearchParams(location.search);const em=q.get('embed');const proj=q.get('project');const isScoped=(em==='project'||em==='1')&&(proj==='kuro'||proj==='udm-radar'||proj==='studyquest');if(isScoped){el.dataset.embedProject=proj;const crtMode=q.get('crtMode');if(crtMode==='3d'||crtMode==='2d')el.dataset.crtMode=crtMode;}let saved=null;try{saved=localStorage.getItem(k);if(saved==='system'){saved='dark';localStorage.setItem(k,'dark');}}catch(_){}const qTheme=q.get('theme');const theme=(qTheme==='light'||qTheme==='dark')?qTheme:(isScoped?'dark':((saved==='light'||saved==='dark')?saved:'dark'));el.setAttribute('data-theme',theme);el.style.colorScheme=theme;const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#11151b':'#f4f6f5';})();
 (() => {
   const root = document.documentElement;
   const query = new URLSearchParams(location.search);
@@ -22,7 +22,7 @@
 })();
 </script>
 <title>Jendrick Coniconde | Professional Portfolio</title>
-<style>html[data-embed-project] #page-field,html[data-embed-project] #entry-gate,html[data-embed-project] #hdr,html[data-embed-project] #about,html[data-embed-project] #profile,html[data-embed-project] #capabilities,html[data-embed-project] #journey,html[data-embed-project] #contact,html[data-embed-project] footer,html[data-embed-project] dialog,html[data-embed-project] .panel[data-panel],html[data-embed-project] .feature-head,html[data-embed-project] .case{display:none!important}html[data-embed-project="udm-radar"] #udm-radar,html[data-embed-project="studyquest"] #studyquest{display:block!important}</style>
+<style>html[data-embed-project] #page-field,html[data-embed-project] #entry-gate,html[data-embed-project] #hdr,html[data-embed-project] #about,html[data-embed-project] #profile,html[data-embed-project] #capabilities,html[data-embed-project] #journey,html[data-embed-project] #contact,html[data-embed-project] footer,html[data-embed-project] dialog,html[data-embed-project] .panel[data-panel],html[data-embed-project] .feature-head,html[data-embed-project] .case{display:none!important}html[data-embed-project="kuro"] #kuro,html[data-embed-project="udm-radar"] #udm-radar,html[data-embed-project="studyquest"] #studyquest{display:block!important}</style>
 <meta name="description" content="Selected work in UI design, front-end development, QA and systems integration by Jendrick Coniconde.">
 <link rel="canonical" href="https://www.jendrick.dev/">
 <link rel="stylesheet" href="style.css">
@@ -307,7 +307,7 @@
     </div>
     <div class="profile-fact-row">
      <dt class="profile-fact-label mono">Availability</dt>
-     <dd class="profile-fact-value"><span class="fact-avail-dot" aria-hidden="true"></span> 486-hour OJT beginning December 2026</dd>
+     <dd class="profile-fact-value"><span class="fact-avail-dot" aria-hidden="true"></span> Available immediately for a 486-hour OJT placement</dd>
     </div>
    </dl>
    <div class="crt-theme-slot" hidden></div>
@@ -352,18 +352,28 @@
       <div class="toolkit-grid">
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">UI structure &amp; hierarchy</span></div>
-        <p class="tool-desc">Deciding screen structure, labels and navigation, then reviewing the built result against the intent.</p>
-        <div class="tool-refs mono"><span>UDM-RADAR · StudyQuest</span></div>
+        <p class="tool-desc">Deciding screen structure, labels, mobile-first flows, and navigation, then reviewing the built result against the intent.</p>
+        <div class="tool-refs mono"><span>Kuro · UDM-RADAR · StudyQuest · Portfolio Hub</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">HTML &amp; CSS</span></div>
-        <p class="tool-desc">Page structure and responsive layout in interfaces I helped direct and review.</p>
-        <div class="tool-refs mono"><span>UDM-RADAR · StudyQuest · Portfolio Hub</span></div>
+        <p class="tool-desc">Semantic structure, responsive layout, and Light/Dark theme systems across portfolio and web application interfaces.</p>
+        <div class="tool-refs mono"><span>Kuro · UDM-RADAR · StudyQuest · Portfolio Hub</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">JavaScript</span></div>
-        <p class="tool-desc">Browser interactions in StudyQuest and the Portfolio Hub, reviewed and tested as part of implementation.</p>
-        <div class="tool-refs mono"><span>StudyQuest · Portfolio Hub</span></div>
+        <p class="tool-desc">Interactive reconstructions, CRT workstation flows, and browser state handling reviewed and tested end to end.</p>
+        <div class="tool-refs mono"><span>Portfolio Hub · StudyQuest · Kuro</span></div>
+       </article>
+       <article class="tool-card">
+        <div class="tool-card-head"><span class="tool-name">Next.js · React · TypeScript</span></div>
+        <p class="tool-desc">Built Kuro’s App Router interface, Kuro Studio customization controls, and Mini PCS’s mobile-first worker workflow.</p>
+        <div class="tool-refs mono"><span>Kuro · Mini PCS</span></div>
+       </article>
+       <article class="tool-card">
+        <div class="tool-card-head"><span class="tool-name">Three.js / WebGL</span></div>
+        <p class="tool-desc">Integrated procedural 3D scenes with dynamic lazy loading, reduced-motion SVG/2D fallbacks, and clean resource disposal.</p>
+        <div class="tool-refs mono"><span>Kuro · Portfolio Hub (Explore CRT)</span></div>
        </article>
       </div>
       <div class="tool-takeover" hidden aria-hidden="true"></div>
@@ -376,6 +386,11 @@
      <div class="tool-stage">
       <div class="toolkit-grid">
        <article class="tool-card">
+        <div class="tool-card-head"><span class="tool-name">AI APIs &amp; Zod Validation</span></div>
+        <p class="tool-desc">Structured Gemini, Deepgram Aura-2 TTS, and Groq failover pipelines with strict Zod/Pydantic schemas, bounded repair, and prompt-injection fencing.</p>
+        <div class="tool-refs mono"><span>Kuro · StudyQuest</span></div>
+       </article>
+       <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">PHP</span></div>
         <p class="tool-desc">Part of UDM-RADAR’s server side; I directed the features and reviewed the implementation.</p>
         <div class="tool-refs mono"><span>UDM-RADAR</span></div>
@@ -387,8 +402,8 @@
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Python</span></div>
-        <p class="tool-desc">Used in UDM-RADAR’s stack for the advisory estimate component, which I reviewed as project leader.</p>
-        <div class="tool-refs mono"><span>UDM-RADAR</span></div>
+        <p class="tool-desc">Used in UDM-RADAR’s stack for the advisory estimate component and StudyQuest’s Django backend.</p>
+        <div class="tool-refs mono"><span>UDM-RADAR · StudyQuest</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Airtable</span></div>
@@ -407,13 +422,18 @@
       <div class="toolkit-grid">
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Git &amp; GitHub</span></div>
-        <p class="tool-desc">Branches, commits and pull requests. My account has a public test change in each of UDM-RADAR and StudyQuest.</p>
-        <div class="tool-refs mono"><span>UDM-RADAR · StudyQuest · Portfolio Hub</span></div>
+        <p class="tool-desc">Feature branches, worktrees, pull requests, and release reviews across solo and team repositories.</p>
+        <div class="tool-refs mono"><span>Kuro · Portfolio Hub · UDM-RADAR · StudyQuest</span></div>
+       </article>
+       <article class="tool-card">
+        <div class="tool-card-head"><span class="tool-name">Vercel &amp; Static Hosting</span></div>
+        <p class="tool-desc">Live production deployment for Portfolio Hub (www.jendrick.dev) and Kuro (meetkuro.vercel.app) with root rewrites and 308 redirects.</p>
+        <div class="tool-refs mono"><span>Portfolio Hub · Kuro</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Azure VM &amp; IIS</span></div>
-        <p class="tool-desc">Hosted the Portfolio Hub on a Windows Azure VM with IIS during development. The move to static hosting is still planned.</p>
-        <div class="tool-refs mono"><span>Portfolio Hub</span></div>
+        <p class="tool-desc">Earlier hosting history: deployed and tested Portfolio Hub on a Windows Azure VM with IIS prior to moving live hosting to Vercel.</p>
+        <div class="tool-refs mono"><span>Portfolio Hub (hosting history)</span></div>
        </article>
       </div>
       <div class="tool-takeover" hidden aria-hidden="true"></div>
@@ -427,18 +447,18 @@
       <div class="toolkit-grid">
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Manual QA &amp; Defect Reporting</span></div>
-        <p class="tool-desc">Executed exploratory and workflow testing, verified defects against baseline behavior, and wrote reproducible reports with steps, expected versus actual results, severity, and evidence.</p>
-        <div class="tool-refs mono"><span>Junior QA Engineer Practical Assessment · UDM-RADAR · StudyQuest</span></div>
+        <p class="tool-desc">Executed exploratory, headless Chromium, and workflow testing; verified defects against baseline behavior; and wrote reproducible reports with steps, severity, and evidence.</p>
+        <div class="tool-refs mono"><span>Kuro (14/14 Chromium QA) · Junior QA Practical Assessment · UDM-RADAR · StudyQuest</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Test Design &amp; API Validation</span></div>
-        <p class="tool-desc">Designed positive, negative, boundary, and security test cases; prioritized release-critical coverage; and wrote five negative API tests for authentication, required fields, invalid tokens, and malformed JSON.</p>
-        <div class="tool-refs mono"><span>Junior QA Engineer Practical Assessment · UDM-RADAR · StudyQuest</span></div>
+        <p class="tool-desc">Designed positive, negative, boundary, and prompt-injection test cases; verified 30/30 build and deterministic suites on Kuro and negative API checks for auth, required fields, and malformed JSON.</p>
+        <div class="tool-refs mono"><span>Kuro (30/30 suites · 8/8 injection tests) · Junior QA Practical Assessment · UDM-RADAR</span></div>
        </article>
        <article class="tool-card">
         <div class="tool-card-head"><span class="tool-name">Prompt Structuring &amp; AI Review</span></div>
-        <p class="tool-desc">Writing structured prompts, reviewing what comes back, and deciding what stays.</p>
-        <div class="tool-refs mono"><span>UDM-RADAR · StudyQuest · Mini PCS</span></div>
+        <p class="tool-desc">Writing structured prompts, enforcing output schemas, reviewing what comes back, and deciding what ships.</p>
+        <div class="tool-refs mono"><span>Kuro · Portfolio Hub · UDM-RADAR · StudyQuest · Mini PCS</span></div>
        </article>
       </div>
       <div class="tool-takeover" hidden aria-hidden="true"></div>
@@ -454,7 +474,7 @@
      WORK SECTION (Pinned horizontal stage)
      ============================================== -->
 <div id="work">
-<nav class="work-inline mono" aria-label="Projects"><a href="#overview"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Overview</a><a href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a><a href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a><a href="#mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</a><a href="#other-projects"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Other Projects</a></nav>
+<nav class="work-inline mono" aria-label="Projects"><a href="#overview"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Overview</a><a href="#kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</a><a href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a><a href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a><a href="#mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</a><a href="#other-projects"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Other Projects</a></nav>
 <section id="story" class="ink runway wk" aria-label="Projects: overview and project stories">
  <div class="stage">
 
@@ -464,6 +484,7 @@
     <div class="island-title mono">PROJECTS</div>
     <div class="island-rail">
      <a class="mk mono" data-mk href="#overview"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Overview</a>
+     <a class="mk mono" data-mk href="#kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</a>
      <a class="mk mono" data-mk href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a>
      <a class="mk mono" data-mk href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a>
      <a class="mk mono" data-mk href="#mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</a>
@@ -471,6 +492,7 @@
     </div>
     <div class="work-ruler" id="work-ruler" aria-hidden="true">
      <i class="work-ruler-fill" aria-hidden="true"></i>
+     <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
@@ -491,12 +513,13 @@
       <div>
        <h2 id="ov-t">Selected projects</h2>
       </div>
-      <p class="ov-cue mono"><span class="cue-wide">Choose a project, or keep scrolling</span><span class="cue-linear">Three featured builds, presented in detail below.</span> <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></p>
+      <p class="ov-cue mono"><span class="cue-wide">Choose a project, or keep scrolling</span><span class="cue-linear">Four featured builds, presented in detail below.</span> <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></p>
      </div>
 
      <!-- Mobile Quick Tab Selector -->
      <div class="mobile-tabs" aria-label="Mobile preview selector" hidden>
-      <button type="button" class="mtab active" aria-pressed="true" data-tab="udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</button>
+      <button type="button" class="mtab active" aria-pressed="true" data-tab="kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</button>
+      <button type="button" class="mtab" aria-pressed="false" data-tab="udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</button>
       <button type="button" class="mtab" aria-pressed="false" data-tab="studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</button>
       <button type="button" class="mtab" aria-pressed="false" data-tab="mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</button>
      </div>
@@ -509,8 +532,25 @@
         <span class="mono mute ov-hover-hint">Focus or hover to preview</span>
        </div>
        <div class="ov-list" aria-label="Featured projects index">
+        <!-- Kuro -->
+        <a class="frow active" href="#kuro" data-target="kuro" id="tab-kuro">
+         <svg class="project-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
+         <div>
+          <div class="frow-head">
+           <h3>Kuro</h3>
+           <span class="frow-tag">Hackathon · Live</span>
+          </div>
+          <div class="frow-meta mono"><span>Role: Co-Creator &amp; Lead</span></div>
+          <p class="frow-brief">Topics and PDFs turned into 9:16 multi-host animated video podcasts with offline PWA and 3D guide.</p>
+          <p class="frow-desc">9:16 multi-host animated video podcast studio with 3-tier AI failover and procedural 3D guide.</p>
+          <div class="frow-act">
+           <span class="state mono">Previewing</span>
+          </div>
+         </div>
+        </a>
+
         <!-- UDM-RADAR -->
-        <a class="frow active" href="#udm-radar" data-target="udm-radar" id="tab-udm-radar">
+        <a class="frow" href="#udm-radar" data-target="udm-radar" id="tab-udm-radar">
          <svg class="project-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>
          <div>
           <div class="frow-head">
@@ -521,7 +561,7 @@
           <p class="frow-brief">Academic analytics and role-based review workflows using synthetic records.</p>
           <p class="frow-desc">Functional capstone system for predictive academic analytics and decision support.</p>
           <div class="frow-act">
-           <span class="state mono">Previewing</span>
+           <span class="state mono">Hover to preview</span>
           </div>
          </div>
         </a>
@@ -569,11 +609,169 @@
          <span class="snippet-badge">
           Rebuilt from the real interface · Demo data
          </span>
-         <span class="snippet-proj-label mono" id="snippet-tag">UDM-RADAR · Student portal</span>
+         <span class="snippet-proj-label mono" id="snippet-tag">Kuro · Broadcast studio</span>
         </div>
 
         <div class="snippet-body">
-         <div class="snippet-view active" id="view-udm-radar">
+         <div class="snippet-view active" id="view-kuro">
+<div class="project-demo demo-kuro" data-demo-project="kuro" data-kuro-finish="plush">
+ <div class="demo-topbar"><strong>Kuro<span class="kuro-dot">.</span> <em>More voices. Clearer ideas.</em></strong><span>SHOWCASE DATA · Zero-API</span></div>
+ <div class="demo-kuro-nav-static" aria-hidden="true">Broadcast Stage &nbsp; · &nbsp; Kuro Studio &nbsp; · &nbsp; AI Failover</div>
+ <div class="demo-tabs" aria-label="Kuro preview pages" hidden>
+  <button type="button" data-demo-target="stage" aria-pressed="true">Broadcast Stage</button>
+  <button type="button" data-demo-target="studio" aria-pressed="false">Kuro Studio</button>
+  <button type="button" data-demo-target="failover" aria-pressed="false">AI Failover</button>
+ </div>
+ <div class="demo-kuro-body">
+  <div data-demo-view="stage">
+   <div class="kuro-stage-grid">
+    <div class="kuro-broadcast-card" data-kuro-scene="studio">
+     <div class="kuro-broadcast-bar">
+      <span class="kuro-scene-pill" data-kuro-scene-label>Studio · Editorial Vector</span>
+      <span class="kuro-speaker-pill" data-kuro-speaker-pill>Maya</span>
+      <button type="button" class="kuro-cc-btn" data-kuro-cc-toggle aria-pressed="true" aria-label="Toggle captions">CC</button>
+     </div>
+     <div class="kuro-stage-visual">
+      <img class="kuro-poster-thumb" src="assets/evidence/kuro/meet-kuro-poster.webp" alt="Meet Kuro 9:16 showcase poster" width="540" height="960" loading="lazy" decoding="async">
+      <div class="kuro-cue-panel">
+       <span class="kuro-monitor-tag" data-kuro-monitor>Wide Cam · 9-Viseme Sync</span>
+       <div class="kuro-caption-box" data-kuro-caption-box>
+        <p class="kuro-caption-line" data-kuro-line-primary><strong>Maya:</strong> “Real talk — podcasts have saved so many of my commutes.”</p>
+        <p class="kuro-caption-sub" data-kuro-line-secondary><strong>Leo:</strong> “Same. That's why students download them like crazy.”</p>
+       </div>
+       <p class="kuro-caption-off" data-kuro-caption-off hidden>Captions hidden · Click CC to show synchronized transcript cues.</p>
+      </div>
+     </div>
+     <div class="kuro-beat-bar" role="group" aria-label="Showcase moments">
+      <button type="button" data-kuro-beat="studio" aria-pressed="true">Studio</button>
+      <button type="button" data-kuro-beat="classroom" aria-pressed="false">Classroom</button>
+      <button type="button" data-kuro-beat="forest" aria-pressed="false">Forest</button>
+      <button type="button" data-kuro-beat="noir" aria-pressed="false">Noir</button>
+     </div>
+    </div>
+    <div class="kuro-mascot-dock">
+     <div class="kuro-mascot-stage" data-kuro-stage>
+      <div class="kuro-25d-wrap" data-kuro-svg-host>
+       <svg class="kuro-25d-svg" viewBox="-16 -18 348 352" role="img" aria-label="Kuro 2.5D studio guide mascot">
+        <defs>
+         <radialGradient id="kov-bg" cx="50%" cy="46%" r="52%"><stop offset="0%" stop-color="#F8C868" stop-opacity=".28"/><stop offset="100%" stop-color="#141210" stop-opacity="0"/></radialGradient>
+         <linearGradient id="kov-shell-plush" x1="16%" y1="6%" x2="86%" y2="94%"><stop offset="0%" stop-color="#FFFBF2"/><stop offset="40%" stop-color="#F5E8D5"/><stop offset="100%" stop-color="#B9A183"/></linearGradient>
+         <linearGradient id="kov-shell-studio" x1="16%" y1="6%" x2="86%" y2="94%"><stop offset="0%" stop-color="#F5FAFE"/><stop offset="42%" stop-color="#D6E4F3"/><stop offset="100%" stop-color="#6F86A1"/></linearGradient>
+         <linearGradient id="kov-navy" x1="12%" y1="4%" x2="88%" y2="96%"><stop offset="0%" stop-color="#315296"/><stop offset="50%" stop-color="#1D3366"/><stop offset="100%" stop-color="#0F1B3A"/></linearGradient>
+         <linearGradient id="kov-cup" x1="14%" y1="8%" x2="88%" y2="92%"><stop offset="0%" stop-color="#6398FF"/><stop offset="45%" stop-color="#2B62EE"/><stop offset="100%" stop-color="#132D85"/></linearGradient>
+         <linearGradient id="kov-yoke" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E7EFF8"/><stop offset="55%" stop-color="#8CA2BA"/><stop offset="100%" stop-color="#4B5D73"/></linearGradient>
+         <linearGradient id="kov-gold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F5B43D"/><stop offset="40%" stop-color="#FFF0B3"/><stop offset="100%" stop-color="#E49A28"/></linearGradient>
+         <radialGradient id="kov-eye" cx="36%" cy="30%" r="72%"><stop offset="0%" stop-color="#D2FDFF"/><stop offset="48%" stop-color="#49EEFF"/><stop offset="100%" stop-color="#1AB6E0"/></radialGradient>
+        </defs>
+        <circle cx="158" cy="154" r="142" fill="url(#kov-bg)"/>
+        <g class="kuro-25d-ring"><ellipse cx="158" cy="279" rx="63" ry="15.5" fill="none" stroke="url(#kov-gold)" stroke-width="7.2"/></g>
+        <g class="kuro-25d-float">
+         <path d="M86 59 Q72 20 100 15 Q119 24 128 49 Z" fill="url(#kov-navy)" stroke="#4A74CE" stroke-width="2.2" stroke-linejoin="round"/>
+         <path d="M230 59 Q244 20 216 15 Q197 24 188 49 Z" fill="url(#kov-navy)" stroke="#4A74CE" stroke-width="2.2" stroke-linejoin="round"/>
+         <path d="M55 154 C52 60,100 34,158 34 C216 34,264 60,261 154" fill="none" stroke="url(#kov-navy)" stroke-width="20" stroke-linecap="round"/>
+         <path d="M69 166 L69 206 C69 245,110 258,158 258 C206 258,247 245,247 206 L247 166" fill="none" stroke="url(#kov-yoke)" stroke-width="10.5" stroke-linecap="round"/>
+         <rect x="146" y="254" width="24" height="16" rx="6.5" fill="url(#kov-yoke)"/>
+         <rect class="kuro-svg-shell-plush" x="78" y="64" width="160" height="174" rx="70" fill="url(#kov-shell-plush)" stroke="#FFF9EE" stroke-width="2.4" stroke-opacity=".75"/>
+         <rect class="kuro-svg-shell-studio" x="78" y="64" width="160" height="174" rx="70" fill="url(#kov-shell-studio)" stroke="#EAF3FC" stroke-width="2.4" stroke-opacity=".75"/>
+         <g fill="#16243D"><rect x="138" y="72" width="6.4" height="16" rx="3.2" transform="rotate(-10 141 80)"/><rect x="155" y="70" width="6.4" height="18" rx="3.2"/><rect x="172" y="72" width="6.4" height="16" rx="3.2" transform="rotate(10 175 80)"/><rect x="84" y="112" width="14.5" height="5" rx="2.5"/><rect x="82.5" y="125" width="15.5" height="5" rx="2.5"/><rect x="82.5" y="138" width="15.5" height="5" rx="2.5"/><rect x="84.5" y="151" width="14" height="5" rx="2.5"/><rect x="217.5" y="112" width="14.5" height="5" rx="2.5"/><rect x="218" y="125" width="15.5" height="5" rx="2.5"/><rect x="218" y="138" width="15.5" height="5" rx="2.5"/><rect x="217.5" y="151" width="14" height="5" rx="2.5"/></g>
+         <line x1="90" y1="187" x2="226" y2="187" stroke="#53617A" stroke-width="2.1" stroke-linecap="round" opacity=".48"/>
+         <rect x="130" y="198.5" width="56" height="18.5" rx="9.25" fill="#0D1628" stroke="#4C607C" stroke-width="1.3"/>
+         <g fill="#42EEFF"><rect x="140" y="205" width="3.2" height="5.5" rx="1.6"/><rect x="146.5" y="202.5" width="3.2" height="10.5" rx="1.6"/><rect x="153" y="201" width="3.2" height="13" rx="1.6"/><rect x="159.5" y="202.5" width="3.2" height="10.5" rx="1.6"/><rect x="166" y="204" width="3.2" height="7.5" rx="1.6"/><rect x="172.5" y="205.5" width="3.2" height="4.5" rx="1.6"/></g>
+         <circle cx="112" cy="207.5" r="5.5" fill="#EF6244"/><circle cx="204" cy="207.5" r="5.5" fill="#EF6244"/>
+         <rect x="100" y="100" width="116" height="76" rx="27" fill="#101B30" stroke="#FAF0E0" stroke-width="3.2"/>
+         <ellipse cx="117" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity=".28"/><ellipse cx="199" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity=".28"/>
+         <g transform="translate(134 131.5)"><g class="kuro-25d-blink"><ellipse cx="0" cy="0" rx="10.5" ry="13" fill="url(#kov-eye)"/><circle cx="3.8" cy="-4.8" r="3.4" fill="#FFF"/></g></g>
+         <g transform="translate(182 131.5)"><g class="kuro-25d-blink"><ellipse cx="0" cy="0" rx="10.5" ry="13" fill="url(#kov-eye)"/><circle cx="3.8" cy="-4.8" r="3.4" fill="#FFF"/></g></g>
+         <path d="M119 153 Q132 164 145 157 Q158 167 171 157 Q184 164 197 153" fill="none" stroke="#58F3FF" stroke-width="3.6" stroke-linecap="round"/>
+         <rect x="63" y="111" width="19.5" height="58" rx="9.75" fill="#ECE0CA"/><rect x="38" y="107" width="30" height="66" rx="15" fill="url(#kov-cup)"/><line x1="52.5" y1="120" x2="52.5" y2="160" stroke="#4CF2FF" stroke-width="2.6" stroke-linecap="round"/>
+         <rect x="233.5" y="111" width="19.5" height="58" rx="9.75" fill="#ECE0CA"/><rect x="248" y="107" width="30" height="66" rx="15" fill="url(#kov-cup)"/><line x1="263.5" y1="120" x2="263.5" y2="160" stroke="#4CF2FF" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+       </svg>
+      </div>
+      <div class="kuro-3d-host" data-kuro-3d-host hidden></div>
+     </div>
+     <div class="kuro-mascot-controls">
+      <button type="button" class="kuro-3d-btn" data-kuro-3d-toggle aria-pressed="false">Launch 3D Kuro</button>
+      <div class="kuro-finish-pill" role="group" aria-label="Kuro guide finish">
+       <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
+       <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+      </div>
+     </div>
+     <p class="kuro-mascot-status" data-kuro-status aria-live="polite">2.5D guide · Zero WebGL until launched</p>
+    </div>
+   </div>
+  </div>
+  <div data-demo-view="studio" hidden>
+   <div class="kuro-studio-layout">
+    <div class="kuro-studio-controls">
+     <div class="kuro-ctrl-row">
+      <small>ART STYLE (6 PROCEDURAL)</small>
+      <div class="kuro-chip-group" role="group" aria-label="Kuro Studio art styles">
+       <button type="button" data-kuro-art="editorial-vector" aria-pressed="true">Editorial Vector</button>
+       <button type="button" data-kuro-art="risograph" aria-pressed="false">Risograph</button>
+       <button type="button" data-kuro-art="paper-cutout" aria-pressed="false">Paper Cutout</button>
+       <button type="button" data-kuro-art="claymation" aria-pressed="false">Claymation</button>
+       <button type="button" data-kuro-art="pixel-art" aria-pressed="false">Pixel Art</button>
+       <button type="button" data-kuro-art="sketchbook" aria-pressed="false">Sketchbook</button>
+      </div>
+     </div>
+     <div class="kuro-ctrl-split">
+      <div class="kuro-ctrl-row">
+       <small>CAST</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuromates host count">
+        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Kuromates</button>
+        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Kuromates</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>GUIDE FINISH</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio guide finish">
+        <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
+        <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="kuro-studio-preview" data-kuro-studio-preview data-art="editorial-vector">
+     <div class="kuro-studio-preview-head">
+      <strong data-kuro-art-title>Editorial Vector</strong>
+      <span data-kuro-finish-badge>Plush guide</span>
+     </div>
+     <p class="kuro-studio-hint" data-kuro-art-hint>Lineless geometric silhouettes &amp; rim glow</p>
+     <div class="kuro-cast-row" data-kuro-cast-row>
+      <span class="kuro-host-chip is-maya">Maya <em>Explainer</em></span>
+      <span class="kuro-host-chip is-leo">Leo <em>Questioner</em></span>
+      <span class="kuro-host-chip is-sam" data-kuro-sam-chip hidden>Sam <em>Challenger</em></span>
+     </div>
+     <small class="kuro-studio-meta">6 art styles · 6 casts · 4 backdrops · Live 9:16 export parity</small>
+    </div>
+   </div>
+  </div>
+  <div data-demo-view="failover" hidden>
+   <div class="kuro-failover-wrap">
+    <div class="kuro-chip-group kuro-failover-tabs" role="group" aria-label="AI failover states">
+     <button type="button" data-kuro-failover="normal" aria-pressed="true">Normal: Gemini 3.8</button>
+     <button type="button" data-kuro-failover="lite" aria-pressed="false">503 → 3.5 Flash-Lite</button>
+     <button type="button" data-kuro-failover="groq" aria-pressed="false">Dual Outage: Groq</button>
+     <button type="button" data-kuro-failover="injection" aria-pressed="false">Injection Guard</button>
+    </div>
+    <ol class="kuro-pipeline" data-kuro-pipeline>
+     <li class="is-ok" data-pipe-step="fence"><small>01</small><b>Nonce Fence</b><span data-pipe-fence>Random hex</span></li>
+     <li class="is-ok" data-pipe-step="llm"><small>02</small><b>Model Chain</b><span data-pipe-llm>Gemini 3.8 Flash</span></li>
+     <li class="is-ok" data-pipe-step="zod"><small>03</small><b>Zod + Repair</b><span data-pipe-zod>Strict schema</span></li>
+     <li class="is-ok" data-pipe-step="tts"><small>04</small><b>Aura-2 TTS</b><span data-pipe-tts>24 kHz WAV</span></li>
+    </ol>
+    <div class="kuro-failover-detail" data-kuro-failover-detail>
+     <strong data-failover-title>Primary Path · Gemini 3.8 Flash + Deepgram Aura-2</strong>
+     <p data-failover-body>Study notes or PDF/DOCX text (&lt;= 4 MB, &lt;= 30 pages) are wrapped inside a per-request hex nonce before Gemini 3.8 Flash generates a strict Zod-validated script stitched into 24 kHz WAV audio inside a 52s budget.</p>
+     <small data-failover-proof>Verified WP-015: 30/30 suites (500+ assertions) · Zero databases or accounts · 3/day quota guard</small>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+         </div>
+         <div class="snippet-view" id="view-udm-radar">
 <div class="project-demo demo-radar" data-demo-project="radar">
  <div class="demo-shell"><div class="demo-sidebar"><img class="demo-logo" src="assets/evidence/udm-radar/logo-sidebar.webp" alt="UDM-RADAR" width="128" height="128" loading="lazy">
  <div class="demo-nav-static" aria-hidden="true"><b>Dashboard</b><span>Performance Trend</span><span>Grades &amp; History</span></div>
@@ -601,8 +799,8 @@
         </div>
 
         <div class="snippet-foot">
-         <span class="snippet-caption">CCS student portal reconstruction · synthetic example.</span>
-         <a class="snippet-jump" id="snippet-jump-link" href="#udm-radar"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Project details</span></a>
+         <span class="snippet-caption">Meet Kuro showcase cues &amp; on-demand 3D guide · Zero-API preview.</span>
+         <a class="snippet-jump" id="snippet-jump-link" href="#kuro"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Project details</span></a>
         </div>
        </div>
       </div>
@@ -644,6 +842,166 @@
     </div>
     <!-- Local right-edge gradient (Paper to Ink transition) - Controlled dynamically via JS -->
    </article>
+
+   <!-- ==============================================
+        PANEL: KURO (FEATURED #1)
+        ============================================== -->
+   <article class="panel" id="kuro" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">Kuro</h2></div><p class="feature-intro">Built for SLAY HACKS 2026 with John Rae Osorio (zap1104), Kuro turns topics, study notes, or PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages) into customizable 9:16 multi-host animated video podcasts with offline PWA storage, browser MP4 export, and a procedural 3D plush guide.</p></header><div class="feature-body"><figure class="chapter-preview"><figcaption>Interactive showcase reconstruction &amp; opt-in Three.js 3D guide · Zero API keys required.</figcaption><div class="project-demo demo-kuro" data-demo-project="kuro" data-kuro-finish="plush">
+ <div class="demo-topbar"><strong>Kuro<span class="kuro-dot">.</span> <em>More voices. Clearer ideas.</em></strong><span>SHOWCASE DATA · Zero-API</span></div>
+ <div class="demo-kuro-nav-static" aria-hidden="true">Broadcast Stage &nbsp; · &nbsp; Kuro Studio &nbsp; · &nbsp; AI Failover</div>
+ <div class="demo-tabs" aria-label="Kuro preview pages" hidden>
+  <button type="button" data-demo-target="stage" aria-pressed="true">Broadcast Stage</button>
+  <button type="button" data-demo-target="studio" aria-pressed="false">Kuro Studio</button>
+  <button type="button" data-demo-target="failover" aria-pressed="false">AI Failover</button>
+ </div>
+ <div class="demo-kuro-body">
+  <div data-demo-view="stage">
+   <div class="kuro-stage-grid">
+    <div class="kuro-broadcast-card" data-kuro-scene="studio">
+     <div class="kuro-broadcast-bar">
+      <span class="kuro-scene-pill" data-kuro-scene-label>Studio · Editorial Vector</span>
+      <span class="kuro-speaker-pill" data-kuro-speaker-pill>Maya</span>
+      <button type="button" class="kuro-cc-btn" data-kuro-cc-toggle aria-pressed="true" aria-label="Toggle captions">CC</button>
+     </div>
+     <div class="kuro-stage-visual">
+      <img class="kuro-poster-thumb" src="assets/evidence/kuro/meet-kuro-poster.webp" alt="Meet Kuro 9:16 showcase poster" width="540" height="960" loading="lazy" decoding="async">
+      <div class="kuro-cue-panel">
+       <span class="kuro-monitor-tag" data-kuro-monitor>Wide Cam · 9-Viseme Sync</span>
+       <div class="kuro-caption-box" data-kuro-caption-box>
+        <p class="kuro-caption-line" data-kuro-line-primary><strong>Maya:</strong> “Real talk — podcasts have saved so many of my commutes.”</p>
+        <p class="kuro-caption-sub" data-kuro-line-secondary><strong>Leo:</strong> “Same. That's why students download them like crazy.”</p>
+       </div>
+       <p class="kuro-caption-off" data-kuro-caption-off hidden>Captions hidden · Click CC to show synchronized transcript cues.</p>
+      </div>
+     </div>
+     <div class="kuro-beat-bar" role="group" aria-label="Showcase moments">
+      <button type="button" data-kuro-beat="studio" aria-pressed="true">Studio</button>
+      <button type="button" data-kuro-beat="classroom" aria-pressed="false">Classroom</button>
+      <button type="button" data-kuro-beat="forest" aria-pressed="false">Forest</button>
+      <button type="button" data-kuro-beat="noir" aria-pressed="false">Noir</button>
+     </div>
+    </div>
+    <div class="kuro-mascot-dock">
+     <div class="kuro-mascot-stage" data-kuro-stage>
+      <div class="kuro-25d-wrap" data-kuro-svg-host>
+       <svg class="kuro-25d-svg" viewBox="-16 -18 348 352" role="img" aria-label="Kuro 2.5D studio guide mascot">
+        <defs>
+         <radialGradient id="kch-bg" cx="50%" cy="46%" r="52%"><stop offset="0%" stop-color="#F8C868" stop-opacity=".28"/><stop offset="100%" stop-color="#141210" stop-opacity="0"/></radialGradient>
+         <linearGradient id="kch-shell-plush" x1="16%" y1="6%" x2="86%" y2="94%"><stop offset="0%" stop-color="#FFFBF2"/><stop offset="40%" stop-color="#F5E8D5"/><stop offset="100%" stop-color="#B9A183"/></linearGradient>
+         <linearGradient id="kch-shell-studio" x1="16%" y1="6%" x2="86%" y2="94%"><stop offset="0%" stop-color="#F5FAFE"/><stop offset="42%" stop-color="#D6E4F3"/><stop offset="100%" stop-color="#6F86A1"/></linearGradient>
+         <linearGradient id="kch-navy" x1="12%" y1="4%" x2="88%" y2="96%"><stop offset="0%" stop-color="#315296"/><stop offset="50%" stop-color="#1D3366"/><stop offset="100%" stop-color="#0F1B3A"/></linearGradient>
+         <linearGradient id="kch-cup" x1="14%" y1="8%" x2="88%" y2="92%"><stop offset="0%" stop-color="#6398FF"/><stop offset="45%" stop-color="#2B62EE"/><stop offset="100%" stop-color="#132D85"/></linearGradient>
+         <linearGradient id="kch-yoke" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E7EFF8"/><stop offset="55%" stop-color="#8CA2BA"/><stop offset="100%" stop-color="#4B5D73"/></linearGradient>
+         <linearGradient id="kch-gold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F5B43D"/><stop offset="40%" stop-color="#FFF0B3"/><stop offset="100%" stop-color="#E49A28"/></linearGradient>
+         <radialGradient id="kch-eye" cx="36%" cy="30%" r="72%"><stop offset="0%" stop-color="#D2FDFF"/><stop offset="48%" stop-color="#49EEFF"/><stop offset="100%" stop-color="#1AB6E0"/></radialGradient>
+        </defs>
+        <circle cx="158" cy="154" r="142" fill="url(#kch-bg)"/>
+        <g class="kuro-25d-ring"><ellipse cx="158" cy="279" rx="63" ry="15.5" fill="none" stroke="url(#kch-gold)" stroke-width="7.2"/></g>
+        <g class="kuro-25d-float">
+         <path d="M86 59 Q72 20 100 15 Q119 24 128 49 Z" fill="url(#kch-navy)" stroke="#4A74CE" stroke-width="2.2" stroke-linejoin="round"/>
+         <path d="M230 59 Q244 20 216 15 Q197 24 188 49 Z" fill="url(#kch-navy)" stroke="#4A74CE" stroke-width="2.2" stroke-linejoin="round"/>
+         <path d="M55 154 C52 60,100 34,158 34 C216 34,264 60,261 154" fill="none" stroke="url(#kch-navy)" stroke-width="20" stroke-linecap="round"/>
+         <path d="M69 166 L69 206 C69 245,110 258,158 258 C206 258,247 245,247 206 L247 166" fill="none" stroke="url(#kch-yoke)" stroke-width="10.5" stroke-linecap="round"/>
+         <rect x="146" y="254" width="24" height="16" rx="6.5" fill="url(#kch-yoke)"/>
+         <rect class="kuro-svg-shell-plush" x="78" y="64" width="160" height="174" rx="70" fill="url(#kch-shell-plush)" stroke="#FFF9EE" stroke-width="2.4" stroke-opacity=".75"/>
+         <rect class="kuro-svg-shell-studio" x="78" y="64" width="160" height="174" rx="70" fill="url(#kch-shell-studio)" stroke="#EAF3FC" stroke-width="2.4" stroke-opacity=".75"/>
+         <g fill="#16243D"><rect x="138" y="72" width="6.4" height="16" rx="3.2" transform="rotate(-10 141 80)"/><rect x="155" y="70" width="6.4" height="18" rx="3.2"/><rect x="172" y="72" width="6.4" height="16" rx="3.2" transform="rotate(10 175 80)"/><rect x="84" y="112" width="14.5" height="5" rx="2.5"/><rect x="82.5" y="125" width="15.5" height="5" rx="2.5"/><rect x="82.5" y="138" width="15.5" height="5" rx="2.5"/><rect x="84.5" y="151" width="14" height="5" rx="2.5"/><rect x="217.5" y="112" width="14.5" height="5" rx="2.5"/><rect x="218" y="125" width="15.5" height="5" rx="2.5"/><rect x="218" y="138" width="15.5" height="5" rx="2.5"/><rect x="217.5" y="151" width="14" height="5" rx="2.5"/></g>
+         <line x1="90" y1="187" x2="226" y2="187" stroke="#53617A" stroke-width="2.1" stroke-linecap="round" opacity=".48"/>
+         <rect x="130" y="198.5" width="56" height="18.5" rx="9.25" fill="#0D1628" stroke="#4C607C" stroke-width="1.3"/>
+         <g fill="#42EEFF"><rect x="140" y="205" width="3.2" height="5.5" rx="1.6"/><rect x="146.5" y="202.5" width="3.2" height="10.5" rx="1.6"/><rect x="153" y="201" width="3.2" height="13" rx="1.6"/><rect x="159.5" y="202.5" width="3.2" height="10.5" rx="1.6"/><rect x="166" y="204" width="3.2" height="7.5" rx="1.6"/><rect x="172.5" y="205.5" width="3.2" height="4.5" rx="1.6"/></g>
+         <circle cx="112" cy="207.5" r="5.5" fill="#EF6244"/><circle cx="204" cy="207.5" r="5.5" fill="#EF6244"/>
+         <rect x="100" y="100" width="116" height="76" rx="27" fill="#101B30" stroke="#FAF0E0" stroke-width="3.2"/>
+         <ellipse cx="117" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity=".28"/><ellipse cx="199" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity=".28"/>
+         <g transform="translate(134 131.5)"><g class="kuro-25d-blink"><ellipse cx="0" cy="0" rx="10.5" ry="13" fill="url(#kch-eye)"/><circle cx="3.8" cy="-4.8" r="3.4" fill="#FFF"/></g></g>
+         <g transform="translate(182 131.5)"><g class="kuro-25d-blink"><ellipse cx="0" cy="0" rx="10.5" ry="13" fill="url(#kch-eye)"/><circle cx="3.8" cy="-4.8" r="3.4" fill="#FFF"/></g></g>
+         <path d="M119 153 Q132 164 145 157 Q158 167 171 157 Q184 164 197 153" fill="none" stroke="#58F3FF" stroke-width="3.6" stroke-linecap="round"/>
+         <rect x="63" y="111" width="19.5" height="58" rx="9.75" fill="#ECE0CA"/><rect x="38" y="107" width="30" height="66" rx="15" fill="url(#kch-cup)"/><line x1="52.5" y1="120" x2="52.5" y2="160" stroke="#4CF2FF" stroke-width="2.6" stroke-linecap="round"/>
+         <rect x="233.5" y="111" width="19.5" height="58" rx="9.75" fill="#ECE0CA"/><rect x="248" y="107" width="30" height="66" rx="15" fill="url(#kch-cup)"/><line x1="263.5" y1="120" x2="263.5" y2="160" stroke="#4CF2FF" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+       </svg>
+      </div>
+      <div class="kuro-3d-host" data-kuro-3d-host hidden></div>
+     </div>
+     <div class="kuro-mascot-controls">
+      <button type="button" class="kuro-3d-btn" data-kuro-3d-toggle aria-pressed="false">Launch 3D Kuro</button>
+      <div class="kuro-finish-pill" role="group" aria-label="Kuro guide finish">
+       <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
+       <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+      </div>
+     </div>
+     <p class="kuro-mascot-status" data-kuro-status aria-live="polite">2.5D guide · Zero WebGL until launched</p>
+    </div>
+   </div>
+  </div>
+  <div data-demo-view="studio" hidden>
+   <div class="kuro-studio-layout">
+    <div class="kuro-studio-controls">
+     <div class="kuro-ctrl-row">
+      <small>ART STYLE (6 PROCEDURAL)</small>
+      <div class="kuro-chip-group" role="group" aria-label="Kuro Studio art styles">
+       <button type="button" data-kuro-art="editorial-vector" aria-pressed="true">Editorial Vector</button>
+       <button type="button" data-kuro-art="risograph" aria-pressed="false">Risograph</button>
+       <button type="button" data-kuro-art="paper-cutout" aria-pressed="false">Paper Cutout</button>
+       <button type="button" data-kuro-art="claymation" aria-pressed="false">Claymation</button>
+       <button type="button" data-kuro-art="pixel-art" aria-pressed="false">Pixel Art</button>
+       <button type="button" data-kuro-art="sketchbook" aria-pressed="false">Sketchbook</button>
+      </div>
+     </div>
+     <div class="kuro-ctrl-split">
+      <div class="kuro-ctrl-row">
+       <small>CAST</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuromates host count">
+        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Kuromates</button>
+        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Kuromates</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>GUIDE FINISH</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio guide finish">
+        <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
+        <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="kuro-studio-preview" data-kuro-studio-preview data-art="editorial-vector">
+     <div class="kuro-studio-preview-head">
+      <strong data-kuro-art-title>Editorial Vector</strong>
+      <span data-kuro-finish-badge>Plush guide</span>
+     </div>
+     <p class="kuro-studio-hint" data-kuro-art-hint>Lineless geometric silhouettes &amp; rim glow</p>
+     <div class="kuro-cast-row" data-kuro-cast-row>
+      <span class="kuro-host-chip is-maya">Maya <em>Explainer</em></span>
+      <span class="kuro-host-chip is-leo">Leo <em>Questioner</em></span>
+      <span class="kuro-host-chip is-sam" data-kuro-sam-chip hidden>Sam <em>Challenger</em></span>
+     </div>
+     <small class="kuro-studio-meta">6 art styles · 6 casts · 4 backdrops · Live 9:16 export parity</small>
+    </div>
+   </div>
+  </div>
+  <div data-demo-view="failover" hidden>
+   <div class="kuro-failover-wrap">
+    <div class="kuro-chip-group kuro-failover-tabs" role="group" aria-label="AI failover states">
+     <button type="button" data-kuro-failover="normal" aria-pressed="true">Normal: Gemini 3.8</button>
+     <button type="button" data-kuro-failover="lite" aria-pressed="false">503 → 3.5 Flash-Lite</button>
+     <button type="button" data-kuro-failover="groq" aria-pressed="false">Dual Outage: Groq</button>
+     <button type="button" data-kuro-failover="injection" aria-pressed="false">Injection Guard</button>
+    </div>
+    <ol class="kuro-pipeline" data-kuro-pipeline>
+     <li class="is-ok" data-pipe-step="fence"><small>01</small><b>Nonce Fence</b><span data-pipe-fence>Random hex</span></li>
+     <li class="is-ok" data-pipe-step="llm"><small>02</small><b>Model Chain</b><span data-pipe-llm>Gemini 3.8 Flash</span></li>
+     <li class="is-ok" data-pipe-step="zod"><small>03</small><b>Zod + Repair</b><span data-pipe-zod>Strict schema</span></li>
+     <li class="is-ok" data-pipe-step="tts"><small>04</small><b>Aura-2 TTS</b><span data-pipe-tts>24 kHz WAV</span></li>
+    </ol>
+    <div class="kuro-failover-detail" data-kuro-failover-detail>
+     <strong data-failover-title>Primary Path · Gemini 3.8 Flash + Deepgram Aura-2</strong>
+     <p data-failover-body>Study notes or PDF/DOCX text (&lt;= 4 MB, &lt;= 30 pages) are wrapped inside a per-request hex nonce before Gemini 3.8 Flash generates a strict Zod-validated script stitched into 24 kHz WAV audio inside a 52s budget.</p>
+     <small data-failover-proof>Verified WP-015: 30/30 suites (500+ assertions) · Zero databases or accounts · 3/day quota guard</small>
+    </div>
+   </div>
+  </div>
+ </div>
+</div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-kuro"><dl class="f"><div><dt>Role</dt><dd>Co-Creator &amp; Lead · SLAY HACKS 2026 (with John Rae Osorio / zap1104)</dd></div><div><dt>Contribution</dt><dd>Studio UI/UX, 3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and QA.</dd></div><div><dt>Evidence</dt><dd>30/30 suites (500+ assertions), 14/14 Chromium QA (0 errors, 0px overflow at 320px), 8/8 injection tests, 9.5s live Groq failover.</dd></div><div><dt>Limit</dt><dd>Early preview enforces a 3/day generation quota under free-tier Gemini limits; the 2:09 Meet Kuro showcase runs with zero keys.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Hackathon flagship</dd></div><div><dt>Stack</dt><dd>Next.js 16 · React · TS · Three.js · Zod</dd></div><div><dt>Status</dt><dd>Live early preview (zero DB · PWA)</dd></div></dl><div class="rail rail-compact"><div class="rail-l"><a class="act act-live" href="https://meetkuro.vercel.app" target="_blank" rel="noopener noreferrer" aria-label="Launch Live App: Kuro, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14 20 4M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></svg><span>Launch Live App ↗</span></a><a class="act repo-action" href="https://github.com/jendrickcon/kuro" target="_blank" rel="noopener noreferrer" aria-label="View repository: Kuro, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a><a class="act" href="https://youtu.be/3PiPljCNHw4" target="_blank" rel="noopener noreferrer" aria-label="Watch 3:00 Kuro demo video on YouTube, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Watch 3:00 Demo ↗</span></a></div><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Read how it was built</button><a class="act rail-next" href="#udm-radar"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>Next: UDM-RADAR</a></div></div><section class="case-state case-detail" id="det-kuro" aria-labelledby="det-kuro-h"><h3 id="det-kuro-h" tabindex="-1">Kuro · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Paste notes or upload PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages), pick 2 or 3 Kuromates (Maya, Leo, Sam), customize 6 art styles, 6 casts, and 4 backdrops, then play offline (IndexedDB PWA) or export 9:16 MP4 via WebCodecs + mediabunny.</p><p><strong>Resilience:</strong> Gemini 3.8 Flash → Gemini 3.5 Flash-Lite → optional Groq failover (openai/gpt-oss-120b) inside a 52s budget, paired with Deepgram Aura-2 24 kHz stitched WAV audio.</p><p><strong>Security:</strong> Randomized hex-nonce &lt;study_material&gt; boundaries, strict Zod schemas, bounded repair, zero databases/accounts, and a 3/day quota guard passed 8/8 prompt-injection defenses.</p><p><strong>Verification:</strong> WP-015 passed 30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), and a 9.5s live Groq failover run.</p><p><strong>Team &amp; limits:</strong> Built for SLAY HACKS 2026 by Jendrick Coniconde &amp; John Rae Osorio (zap1104). Live generation uses a 3/day quota; the 2:09 Meet Kuro showcase runs with zero API keys.</p></div><button type="button" class="case-back" aria-controls="sum-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
 
    <!-- ==============================================
         PANEL: UDM-RADAR
@@ -690,7 +1048,7 @@
      <article class="media-entry media-gallery"><figure><a class="media-image-link" href="assets/evidence/supporting/art-gallery-exhibition.webp" aria-label="View Enuhri Art Gallery exhibition screenshot" data-media-title="Enuhri Art Gallery exhibition" data-media-width="1280" data-media-height="635"><img src="assets/evidence/supporting/art-gallery-exhibition.webp" alt="Built-in artwork displayed along the Enuhri Art Gallery exhibition hall, with the visitor avatar in the foreground" width="1280" height="635" loading="lazy" decoding="async"></a></figure><div class="media-copy"><span class="media-status">Experiment · Work remains</span><h4>Enuhri Art Gallery</h4><p>Interactive gallery with Firebase/Firestore features; security and rendering work remains.</p><div class="media-actions"><a class="media-primary-link" href="/art-gallery/"><span>Open Enuhri Art Gallery</span> <span aria-hidden="true">▸</span></a><a class="repo-action" href="https://github.com/jendrickcon/portfolio-hub/tree/main/art-gallery" target="_blank" rel="noopener noreferrer" aria-label="View repository: Enuhri Art Gallery, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></div></article>
      <article class="media-entry media-compact has-shot"><figure><a class="cyberdefender-image-link media-image-link" href="assets/evidence/supporting/cyberdefender.png" aria-label="View Cyber Defender project screenshot" data-media-title="Cyber Defender · Project screenshot" data-media-alt="Cyber Defender turn-based combat scene showing the player avatar confronting Spyware malware during System Overload" data-media-width="429" data-media-height="249"><img src="assets/evidence/supporting/cyberdefender.png" alt="Cyber Defender turn-based combat scene showing the player avatar confronting Spyware malware during System Overload" width="429" height="249" loading="lazy" decoding="async"></a></figure><div class="media-copy"><span class="media-status">Educational cybersecurity simulation game</span><h4>Cyber Defender</h4><p>A Godot 4 and GDScript mobile simulation game where players explore system environments, identify malware behaviors, and choose defensive responses through tactical turn-based encounters. Includes a browser-playable portfolio adaptation.</p><div class="media-actions"><a class="media-primary-link" href="/cyberdefender/"><span>Play Cyber Defender</span> <span aria-hidden="true">▸</span></a><a class="repo-action" href="https://github.com/jendrickcon/portfolio-hub/tree/main/cyberdefender" target="_blank" rel="noopener noreferrer" aria-label="View repository: Cyber Defender, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></div></article>
      <article class="media-entry media-compact has-shot"><figure><a class="sandbox-image-link media-image-link" href="/assets/projects/sandbox-workstation.webp" aria-label="View Sandbox project screenshot" data-media-title="Sandbox · Project screenshot" data-media-alt="Sandbox material simulation showing a water pool, falling water, layered terrain, a tree, and autonomous entities." data-media-width="1020" data-media-height="499"><img src="/assets/projects/sandbox-workstation.webp" alt="Sandbox material simulation showing a water pool, falling water, layered terrain, a tree, and autonomous entities." width="1020" height="499" loading="lazy" decoding="async"></a></figure><div class="media-copy"><span class="media-status">Interactive experiment</span><h4>Sandbox</h4><p>Interactive falling-sand and material simulation with reactions, discovery, presets, and autonomous entities.</p><div class="media-actions"><a class="media-primary-link" href="/sandbox/"><span>Open Sandbox</span> <span aria-hidden="true">▸</span></a><a class="repo-action" href="https://github.com/jendrickcon/portfolio-hub/tree/main/sandbox" target="_blank" rel="noopener noreferrer" aria-label="View repository: Sandbox, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></div></article>
-     <article class="media-entry media-compact"><div class="media-copy"><span class="media-status">Development paused</span><h4>DevPath</h4><p>Architecture and decision-graph prototype; broader domains are incomplete.</p><p class="media-pending">No capture yet.</p><a class="repo-action" href="https://github.com/jendrickcon/portfolio-hub/tree/main/devpath" target="_blank" rel="noopener noreferrer" aria-label="View repository: DevPath, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></article>
+     <article class="media-entry media-compact has-shot"><figure><a class="devpath-image-link media-image-link" href="assets/evidence/supporting/devpath.webp" aria-label="View DevPath project screenshot" data-media-title="DevPath · Project screenshot" data-media-alt="DevPath interactive Game Architecture decision-graph workspace showing root nodes and stack trade-off branches." data-media-width="1024" data-media-height="512"><img src="assets/evidence/supporting/devpath.webp" alt="DevPath interactive Game Architecture decision-graph workspace showing root nodes and stack trade-off branches." width="1024" height="512" loading="lazy" decoding="async"></a></figure><div class="media-copy"><span class="media-status">Development paused</span><h4>DevPath</h4><p>Architecture and decision-graph prototype; Game Architecture is interactive while broader domains remain incomplete.</p><div class="media-actions"><a class="media-primary-link" href="/devpath/"><span>Open DevPath</span> <span aria-hidden="true">▸</span></a><a class="repo-action" href="https://github.com/jendrickcon/portfolio-hub/tree/main/devpath" target="_blank" rel="noopener noreferrer" aria-label="View repository: DevPath, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></div></article>
     </div></section><a class="next media-next" href="#capabilities">Next: Capabilities <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></a>
     <dialog class="media-lightbox" id="media-lightbox" aria-labelledby="media-lightbox-title"><div class="media-lightbox-bar"><p id="media-lightbox-title">Audiary · Full screenshot</p><button type="button" aria-label="Close screenshot">Close ✕</button></div><img class="media-lightbox-img" src="assets/evidence/supporting/audiary-explore.webp" alt="Full Audiary Explore screen showing its offline demo collection" width="495" height="1100" loading="lazy"></dialog>
    </div></article>
@@ -834,6 +1192,7 @@
   <li><span class="mono">Certification</span><p>TESDA · Computer Systems Servicing NC II · June 2023</p></li>
   <li><span class="mono">Course</span><p>AWS · Foundations of Prompt Engineering (completion) · October 2026</p></li>
   <li><span class="mono">Participation</span><p><strong>University of Makati IT Skills Olympics 2026 (ITSO)</strong><br>Python Category Participant · November 2026</p></li>
+  <li><span class="mono">Hackathon</span><p><strong>SLAY HACKS 2026 — Kuro</strong><br>Co-Creator with John Rae Osorio (zap1104) · December 2026</p></li>
  </ul>
 </div></section>
 
@@ -842,12 +1201,17 @@
      ============================================== -->
 <section id="contact" class="ink contact sec"><div class="wrap">
  <h2>Contact</h2>
- <p class="contact-intro">I’m preparing for a 486-hour OJT placement focused on UI/UX, front-end development, QA, or related technology work.</p>
+ <p class="contact-intro">Available immediately for a 486-hour OJT placement focused on UI/UX, front-end development, QA, or systems integration.</p>
  <div class="links">
   <a class="btn btn-primary" href="mailto:conicondejendrick@gmail.com">
    <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
    <span>Email conicondejendrick@gmail.com</span>
-   </a>
+  </a>
+  <button type="button" class="btn btn-secondary contact-copy-btn" data-copy-email="conicondejendrick@gmail.com" aria-label="Copy email address conicondejendrick@gmail.com">
+   <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+   <span data-copy-label>Copy email</span>
+  </button>
+  <span class="sr-only" id="contact-copy-status" aria-live="polite" aria-atomic="true"></span>
   <a class="contact-link" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
    <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.72.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.89 1.57 2.34 1.12 2.91.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.05 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.92-2.34 4.78-4.57 5.04.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.8 0 .27.18.59.69.49A10.25 10.25 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg>
    <span>GitHub</span>

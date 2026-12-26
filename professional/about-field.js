@@ -1,8 +1,7 @@
-/* One decorative, theme-aware routing field for the complete portfolio.
-   Lightweight by design: one fixed canvas, plain strokes plus at most one
-   restrained local route halo (one blurred pass + one crisp highlight pass on
-   the single nearest route), direct distance projection (no trailing center),
-   and a single shared requestAnimationFrame loop that stops when idle. */
+/* Fluid, theme-aware interactive routing field for the Professional Portfolio.
+   Upgraded with spring-damped liquid cursor halo, multi-route proximity glow
+   (up to 3 nearest orthogonal traces), subtle traveling signal packets spawned
+   on pointer motion, and automatic 0-FPS idle sleep once motion settles. */
 (() => {
   const canvas = document.getElementById('page-field');
   if (!canvas) return;
@@ -13,18 +12,33 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = matchMedia('(pointer: coarse)');
   const noHover = matchMedia('(hover: none)');
-  const PARALLAX = 8;             // total horizontal travel (CSS px: 0px at Overview start to 8px at Projects end)
-  const BOUNDARY_MS = 130;        // exit/re-entry boundary interpolation (100-140ms) at Projects <-> Capabilities
-  const HOLD = 70;                // ms before halo begins fading out after last pointer move
-  const FADE_IN_MS = 180;         // halo fade-in duration
-  const FADE_OUT_MS = 320;        // halo fade-out duration (70+320=390ms idle stop)
-  const HALO_LEN = 85;            // local route highlight length (CSS px)
-  const MAX_HALO_DIST = 110;      // max pointer-to-route capture radius (CSS px; falloff reaches 0 cleanly)
+
+  const PARALLAX = 8;
+  const BOUNDARY_MS = 130;
+  const HOLD = 140;
+  const FADE_IN_MS = 160;
+  const FADE_OUT_MS = 460;
+  const HALO_LEN = 115;
+  const MAX_HALO_DIST = 165;
+  const MAX_PACKETS = 5;
+
   let width = 0, height = 0, nodes = [], routes = [];
   let connected = false, frame = 0, lastOffsetX = 0, lastTick = 0;
-  let haloRoute = -1, haloIntensity = 0, haloTarget = 0;
+  let haloIntensity = 0, haloTarget = 0;
   let boundaryBlend = 0, blendFrom = 0, blendTo = 0, blendStart = 0, lastActiveProgress = 0, lastWorkOn = false;
-  const pointer = { x: 0, y: 0, lastMove: 0, inside: false };
+  let lastPacketSpawn = 0;
+  const packets = [];
+
+  const pointer = {
+    x: 0, y: 0,
+    sx: 0, sy: 0,
+    tx: 0, ty: 0,
+    vx: 0, vy: 0,
+    lastMove: 0,
+    inside: false,
+    initialized: false,
+  };
+
   const clamp = v => Math.max(0, Math.min(1, v));
   const seed = n => { const value = Math.sin(n * 91.437) * 43758.5453; return value - Math.floor(value); };
   const animated = () => connected && !document.hidden && !reduced.matches && !coarse.matches && !noHover.matches && width >= 769 && height >= 300;
@@ -32,7 +46,6 @@
   const workOn = () => animated() && html.classList.contains('enh') && window.__portfolioWorkActive === true;
   const workProgress = () => clamp(window.__portfolioWorkProgress || 0);
 
-  // Exact cubic-bezier(.2, .7, .2, 1) easing without overshoot for boundary return only.
   function easeStandard(x) {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
@@ -59,7 +72,6 @@
     if (active !== lastWorkOn) {
       lastWorkOn = active;
       const target = active ? 1 : 0;
-      // Direct at Overview boundary (prog near 0 and current offset near 0); interpolate only at Capabilities boundary.
       if (active && prog <= .5 && Math.abs(lastOffsetX) <= .5) {
         boundaryBlend = 1; blendFrom = 1; blendTo = 1; blendStart = 0;
       } else if (!active && lastActiveProgress <= .15 && Math.abs(lastOffsetX) <= 1.2) {
@@ -86,7 +98,6 @@
     return baseProg * boundaryBlend * PARALLAX;
   }
 
-  // Theme changes and Work progress updates repaint at the current geometry.
   window.onFieldThemeChange = () => { if (!document.hidden) paint(performance.now()); };
   window.onFieldWorkChange = () => {
     if (!animated()) return;
@@ -127,7 +138,7 @@
       minX: Math.min(a.x, x1, x2, b.x),
       maxX: Math.max(a.x, x1, x2, b.x),
       minY: Math.min(a.y, y1, y2, b.y),
-      maxY: Math.max(a.y, y1, y2, b.y)
+      maxY: Math.max(a.y, y1, y2, b.y),
     };
   }
 
@@ -150,11 +161,27 @@
     return { d2: bestD2, s: bestS };
   }
 
+  function samplePointOnRoute(route, s) {
+    const clampedS = Math.max(0, Math.min(route.totalLen, s));
+    for (let seg = 0; seg < 3; seg++) {
+      const len = route.lens[seg];
+      if (len <= 0) continue;
+      if (clampedS <= route.cum[seg + 1] + 0.001 || seg === 2) {
+        const t = clamp((clampedS - route.cum[seg]) / len);
+        const ax = route.pts[seg * 2], ay = route.pts[seg * 2 + 1];
+        const bx = route.pts[seg * 2 + 2], by = route.pts[seg * 2 + 3];
+        return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t };
+      }
+    }
+    return { x: route.pts[0], y: route.pts[1] };
+  }
+
   function buildField() {
-    const cols = width >= 1280 ? 10 : width >= 769 ? 9 : 6;
-    const rows = width >= 1280 ? 6 : 5;
+    const cols = width >= 1280 ? 11 : width >= 769 ? 9 : 6;
+    const rows = width >= 1280 ? 7 : 5;
     nodes = [];
     routes = [];
+    packets.length = 0;
     const seen = new Set();
     const candidates = [];
     const addEdge = (u, v) => {
@@ -170,23 +197,22 @@
       for (let x = 0; x < cols; x++) {
         const id = y * cols + x;
         nodes.push({
-          x: width * (.04 + .92 * x / (cols - 1)) + (seed(id + 1) - .5) * 20,
-          y: height * (.09 + .82 * y / (rows - 1)) + (seed(id + 61) - .5) * 20,
-          tone: seed(id + 201), active: 0
+          x: width * (.04 + .92 * x / (cols - 1)) + (seed(id + 1) - .5) * 22,
+          y: height * (.08 + .84 * y / (rows - 1)) + (seed(id + 61) - .5) * 22,
+          tone: seed(id + 201),
         });
         if (x > 0) {
           if ((x + y) % 3 !== 0) addEdge(id - 1, id);
-          else candidates.push({ u: id - 1, v: id, order: candidates.length });
+          else candidates.push({ u: id - 1, v: id });
         }
         if (y > 0) {
           if ((x + y * 2) % 4 === 0) addEdge(id - cols, id);
-          else candidates.push({ u: id - cols, v: id, order: candidates.length });
+          else candidates.push({ u: id - cols, v: id });
         }
       }
     }
 
-    // Dead-zone-aware orthogonal bridges (~15% extra routes) to reduce large empty regions without clutter.
-    const targetExtra = Math.round(routes.length * .15);
+    const targetExtra = Math.round(routes.length * .18);
     for (const c of candidates) {
       const a = nodes[c.u], b = nodes[c.v];
       c.mx = (a.x + b.x) / 2;
@@ -214,24 +240,23 @@
     }
   }
 
-  // Direct nearest-point projection across routes: returns at most 1 route and arc length.
-  function projectNearest(px, py) {
-    let bestIdx = -1, bestS = 0, bestDist2 = MAX_HALO_DIST * MAX_HALO_DIST;
+  function projectNearbyRoutes(px, py) {
+    const maxD2 = MAX_HALO_DIST * MAX_HALO_DIST;
+    const hits = [];
     for (let i = 0; i < routes.length; i++) {
       const r = routes[i];
       if (r.totalLen < 20) continue;
       if (px < r.minX - MAX_HALO_DIST || px > r.maxX + MAX_HALO_DIST ||
           py < r.minY - MAX_HALO_DIST || py > r.maxY + MAX_HALO_DIST) continue;
       const hit = nearestOnRoute(r, px, py);
-      if (hit.d2 < bestDist2) {
-        bestDist2 = hit.d2;
-        bestIdx = i;
-        bestS = hit.s;
+      if (hit.d2 < maxD2) {
+        const dist = Math.sqrt(hit.d2);
+        const falloff = Math.pow(clamp(1 - dist / MAX_HALO_DIST), 1.35);
+        hits.push({ routeIndex: i, sProj: hit.s, falloff });
       }
     }
-    if (bestIdx < 0) return null;
-    const dist = Math.sqrt(bestDist2);
-    return { routeIndex: bestIdx, sProj: bestS, falloff: clamp(1 - dist / MAX_HALO_DIST) };
+    hits.sort((a, b) => b.falloff - a.falloff);
+    return hits.slice(0, 3);
   }
 
   function extractSegment(route, s0, s1) {
@@ -264,83 +289,142 @@
     const fieldOffsetX = typeof offset === 'number' ? offset : syncBoundary(now);
     lastOffsetX = fieldOffsetX;
 
-    const px = pointer.x - fieldOffsetX;
-    const py = pointer.y;
-    const proj = animated() && haloIntensity > 0 ? projectNearest(px, py) : null;
+    const px = pointer.sx - fieldOffsetX;
+    const py = pointer.sy;
+    const activeAnim = animated();
+    const hits = activeAnim && haloIntensity > 0.005 ? projectNearbyRoutes(px, py) : [];
+
+    // 0. Dual-layer fluid ambient cursor aura (soft trailing wake + crisp luminous core)
+    if (activeAnim && haloIntensity > 0.006 && pointer.initialized) {
+      const speed = Math.hypot(pointer.vx, pointer.vy);
+      const trailRad = 290 + Math.min(95, speed * 0.055);
+      const trailAlpha = (isLight ? 0.08 : 0.12) * haloIntensity;
+      const trailGrad = ctx.createRadialGradient(pointer.tx, pointer.ty, 0, pointer.tx, pointer.ty, trailRad);
+      if (isLight) {
+        trailGrad.addColorStop(0, `rgba(49, 102, 214, ${trailAlpha.toFixed(3)})`);
+        trailGrad.addColorStop(0.5, `rgba(22, 134, 152, ${(trailAlpha * 0.45).toFixed(3)})`);
+        trailGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        trailGrad.addColorStop(0, `rgba(112, 156, 255, ${trailAlpha.toFixed(3)})`);
+        trailGrad.addColorStop(0.5, `rgba(60, 210, 238, ${(trailAlpha * 0.42).toFixed(3)})`);
+        trailGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      ctx.save();
+      ctx.fillStyle = trailGrad;
+      ctx.fillRect(pointer.tx - trailRad, pointer.ty - trailRad, trailRad * 2, trailRad * 2);
+
+      const coreRad = 155 + Math.min(55, speed * 0.035);
+      const coreAlpha = (isLight ? 0.11 : 0.17) * haloIntensity;
+      const coreGrad = ctx.createRadialGradient(pointer.sx, pointer.sy, 0, pointer.sx, pointer.sy, coreRad);
+      if (isLight) {
+        coreGrad.addColorStop(0, `rgba(33, 82, 198, ${coreAlpha.toFixed(3)})`);
+        coreGrad.addColorStop(0.45, `rgba(22, 134, 152, ${(coreAlpha * 0.4).toFixed(3)})`);
+        coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        coreGrad.addColorStop(0, `rgba(138, 184, 255, ${coreAlpha.toFixed(3)})`);
+        coreGrad.addColorStop(0.45, `rgba(73, 224, 245, ${(coreAlpha * 0.46).toFixed(3)})`);
+        coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(pointer.sx - coreRad, pointer.sy - coreRad, coreRad * 2, coreRad * 2);
+      ctx.restore();
+    }
 
     ctx.save();
     if (fieldOffsetX !== 0) ctx.translate(fieldOffsetX, 0);
 
-    // 1. Calm static routing lines (no whole-route brightening).
+    // 1. Calm static routing lines
     ctx.lineWidth = 1;
-    ctx.strokeStyle = isLight ? 'rgba(52, 82, 138, .15)' : 'rgba(151, 173, 193, .075)';
+    ctx.strokeStyle = isLight ? 'rgba(52, 82, 138, .14)' : 'rgba(151, 173, 193, .085)';
     for (const r of routes) {
       tracePolyline(r.pts);
       ctx.stroke();
     }
 
-    // 2. Local route halo around the direct nearest-point projection on max 1 route.
-    if (proj && haloIntensity > .005) {
-      const route = routes[proj.routeIndex];
-      const half = HALO_LEN / 2;
-      const s0 = Math.max(0, proj.sProj - half);
-      const s1 = Math.min(route.totalLen, proj.sProj + half);
-      const seg = extractSegment(route, s0, s1);
-      if (seg.length >= 4) {
+    // 2. Multi-route fluid local glow across nearest 1-3 traces
+    if (hits.length && haloIntensity > .005) {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let h = 0; h < hits.length; h++) {
+        const proj = hits[h];
+        const route = routes[proj.routeIndex];
+        const half = (HALO_LEN * (h === 0 ? 1 : 0.78)) / 2;
+        const s0 = Math.max(0, proj.sProj - half);
+        const s1 = Math.min(route.totalLen, proj.sProj + half);
+        const seg = extractSegment(route, s0, s1);
+        if (seg.length < 4) continue;
         const sx = seg[0], sy = seg[1], ex = seg[seg.length - 2], ey = seg[seg.length - 1];
-        if (Math.hypot(ex - sx, ey - sy) >= 2) {
-          const strength = haloIntensity * proj.falloff;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
+        if (Math.hypot(ex - sx, ey - sy) < 2) continue;
 
-          // Pass 1: single outer bloom pass with fixed shadowColor alpha so bloom does not fade quadratically.
-          const glowGrad = ctx.createLinearGradient(sx, sy, ex, ey);
-          const gCol = isLight
-            ? `rgba(52, 98, 204, ${(0.36 * strength).toFixed(3)})`
-            : `rgba(140, 182, 242, ${(0.44 * strength).toFixed(3)})`;
-          glowGrad.addColorStop(0, 'rgba(0,0,0,0)');
-          glowGrad.addColorStop(.22, gCol);
-          glowGrad.addColorStop(.78, gCol);
-          glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        const strength = haloIntensity * proj.falloff * (h === 0 ? 1 : 0.62);
+        const glowGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+        const gCol = isLight
+          ? `rgba(46, 94, 204, ${(0.42 * strength).toFixed(3)})`
+          : `rgba(128, 188, 255, ${(0.52 * strength).toFixed(3)})`;
+        glowGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        glowGrad.addColorStop(.2, gCol);
+        glowGrad.addColorStop(.8, gCol);
+        glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
 
-          ctx.save();
-          ctx.lineWidth = isLight ? 1.25 : 1.3;
-          ctx.shadowBlur = isLight ? 4 : 5;
-          ctx.shadowColor = isLight
-            ? 'rgba(52, 98, 204, 0.78)'
-            : 'rgba(145, 180, 226, 0.86)';
-          ctx.strokeStyle = glowGrad;
+        ctx.save();
+        ctx.lineWidth = h === 0 ? 1.7 : 1.25;
+        ctx.shadowBlur = h === 0 ? 7 : 4;
+        ctx.shadowColor = isLight ? 'rgba(46, 94, 204, 0.72)' : 'rgba(115, 195, 255, 0.85)';
+        ctx.strokeStyle = glowGrad;
+        tracePolyline(seg);
+        ctx.stroke();
+        ctx.restore();
+
+        const coreGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+        const cCol = isLight
+          ? `rgba(28, 74, 188, ${(0.62 * strength).toFixed(3)})`
+          : `rgba(218, 236, 255, ${(0.66 * strength).toFixed(3)})`;
+        coreGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        coreGrad.addColorStop(.22, cCol);
+        coreGrad.addColorStop(.78, cCol);
+        coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = coreGrad;
+        tracePolyline(seg);
+        ctx.stroke();
+      }
+    }
+
+    // 3. Traveling light packets spawned along hovered routes
+    if (activeAnim && packets.length) {
+      ctx.lineCap = 'round';
+      for (const p of packets) {
+        const route = routes[p.routeIndex];
+        if (!route) continue;
+        const tailS = p.s - p.dir * 34;
+        const s0 = Math.max(0, Math.min(p.s, tailS));
+        const s1 = Math.min(route.totalLen, Math.max(p.s, tailS));
+        const seg = extractSegment(route, s0, s1);
+        const alpha = Math.sin(clamp(p.life) * Math.PI) * (isLight ? 0.62 : 0.76);
+        if (seg.length >= 4 && alpha > 0.02) {
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = p.cyan
+            ? (isLight ? `rgba(14, 118, 138, ${alpha.toFixed(3)})` : `rgba(88, 224, 245, ${alpha.toFixed(3)})`)
+            : (isLight ? `rgba(38, 86, 198, ${alpha.toFixed(3)})` : `rgba(146, 188, 255, ${alpha.toFixed(3)})`);
           tracePolyline(seg);
           ctx.stroke();
-          ctx.restore();
-
-          // Pass 2: crisp 0.95-1.0px local core highlight (no blur).
-          const coreGrad = ctx.createLinearGradient(sx, sy, ex, ey);
-          const cCol = isLight
-            ? `rgba(37, 82, 192, ${(0.52 * strength).toFixed(3)})`
-            : `rgba(205, 226, 252, ${(0.54 * strength).toFixed(3)})`;
-          coreGrad.addColorStop(0, 'rgba(0,0,0,0)');
-          coreGrad.addColorStop(.22, cCol);
-          coreGrad.addColorStop(.78, cCol);
-          coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
-
-          ctx.lineWidth = isLight ? .95 : 1;
-          ctx.strokeStyle = coreGrad;
-          tracePolyline(seg);
-          ctx.stroke();
+          const head = samplePointOnRoute(route, p.s);
+          ctx.fillStyle = isLight ? `rgba(24, 68, 178, ${alpha.toFixed(3)})` : `rgba(232, 245, 255, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 2, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }
 
-    // 3. Nodes with modest local proximity (no shadowBlur on nodes).
+    // 4. Intersection nodes with fluid proximity pulse
     for (const node of nodes) {
-      const act = animated() && haloIntensity > 0
-        ? Math.max(0, 1 - Math.hypot(node.x - px, node.y - py) / 96) * haloIntensity
-        : 0;
+      const dist = activeAnim && haloIntensity > 0 ? Math.hypot(node.x - px, node.y - py) : 999;
+      const act = dist < 135 ? Math.pow(1 - dist / 135, 1.4) * haloIntensity : 0;
       ctx.fillStyle = isLight
-        ? (node.tone > .86 ? 'rgba(45, 106, 79, ' + (.36 + act * .18) + ')' : 'rgba(52, 82, 138, ' + (.28 + act * .16) + ')')
-        : (node.tone > .86 ? 'rgba(125, 184, 150, ' + (.17 + act * .18) + ')' : 'rgba(161, 182, 200, ' + (.12 + act * .15) + ')');
-      const size = node.tone > .86 ? 3 : 2;
+        ? (node.tone > .84 ? `rgba(45, 106, 79, ${(.34 + act * .42).toFixed(3)})` : `rgba(52, 82, 138, ${(.24 + act * .38).toFixed(3)})`)
+        : (node.tone > .84 ? `rgba(116, 210, 172, ${(.18 + act * .48).toFixed(3)})` : `rgba(154, 184, 226, ${(.13 + act * .45).toFixed(3)})`);
+      const size = (node.tone > .84 ? 3 : 2) + act * 1.8;
       ctx.fillRect(node.x - size / 2, node.y - size / 2, size, size);
     }
 
@@ -353,45 +437,82 @@
     lastTick = 0;
   }
 
-  // The only animation loop. Runs while halo is active/fading or boundary transition is running;
-  // stops cleanly <= 410ms after pointer stops or leaves, and <= 140ms on boundary exit.
   function tick(now) {
     frame = 0;
     if (!animated()) return;
 
     const dt = lastTick ? Math.min(50, Math.max(1, now - lastTick)) : 16.7;
+    const dtSec = dt / 1000;
     lastTick = now;
+
+    // Dual-spring fluid chase: responsive primary aura + softer trailing wake
+    const follow = 1 - Math.exp(-14.0 * dtSec);
+    const nextSx = pointer.sx + (pointer.x - pointer.sx) * follow;
+    const nextSy = pointer.sy + (pointer.y - pointer.sy) * follow;
+    pointer.vx = (nextSx - pointer.sx) / dtSec;
+    pointer.vy = (nextSy - pointer.sy) / dtSec;
+    pointer.sx = nextSx;
+    pointer.sy = nextSy;
+    const trailFollow = 1 - Math.exp(-5.4 * dtSec);
+    pointer.tx += (pointer.sx - pointer.tx) * trailFollow;
+    pointer.ty += (pointer.sy - pointer.ty) * trailFollow;
 
     const fieldOffsetX = syncBoundary(now);
     const offsetChanged = Math.abs(fieldOffsetX - lastOffsetX) > .0005;
 
     const hold = pointer.inside && now - pointer.lastMove < HOLD;
-    const px = pointer.x - fieldOffsetX;
-    const proj = (hold || haloIntensity > 0) && pointer.inside ? projectNearest(px, pointer.y) : null;
-
-    if (hold && proj) {
-      if (proj.routeIndex !== haloRoute) {
-        // Immediate switch (max 1 route); preserve partial fade continuity across neighboring routes.
-        haloIntensity = haloRoute >= 0 ? haloIntensity * .65 : 0;
-        haloRoute = proj.routeIndex;
-      }
-      haloTarget = 1;
-    } else {
-      haloTarget = 0;
-    }
+    haloTarget = hold ? 1 : 0;
 
     const prevIntensity = haloIntensity;
     if (haloIntensity < haloTarget) {
       haloIntensity = Math.min(haloTarget, haloIntensity + dt / FADE_IN_MS);
     } else if (haloIntensity > haloTarget) {
       haloIntensity = Math.max(haloTarget, haloIntensity - dt / FADE_OUT_MS);
-      if (haloIntensity === 0) haloRoute = -1;
     }
 
-    if (haloIntensity > 0 || prevIntensity > 0 || offsetChanged) paint(now, fieldOffsetX);
+    // Spawn occasional gentle traveling signal packet near moving cursor
+    const pointerSpeed = Math.hypot(pointer.vx, pointer.vy);
+    if (hold && pointerSpeed > 70 && now - lastPacketSpawn > 240 && packets.length < MAX_PACKETS) {
+      const hits = projectNearbyRoutes(pointer.sx - fieldOffsetX, pointer.sy);
+      if (hits.length) {
+        const pick = hits[0];
+        const route = routes[pick.routeIndex];
+        if (route && route.totalLen > 60) {
+          lastPacketSpawn = now;
+          packets.push({
+            routeIndex: pick.routeIndex,
+            s: pick.sProj,
+            dir: pointer.vx + pointer.vy >= 0 ? 1 : -1,
+            speed: 140 + Math.random() * 75,
+            life: 0.01,
+            cyan: packets.length % 2 === 1,
+          });
+        }
+      }
+    }
 
-    if (haloTarget > 0 || haloIntensity > 0 || blendStart > 0) frame = requestAnimationFrame(tick);
-    else lastTick = 0;
+    // Advance packets
+    for (let i = packets.length - 1; i >= 0; i--) {
+      const p = packets[i];
+      const route = routes[p.routeIndex];
+      p.s += p.dir * p.speed * dtSec;
+      p.life += dtSec * 1.15;
+      if (!route || p.life >= 1 || p.s < -10 || p.s > route.totalLen + 10) {
+        packets.splice(i, 1);
+      }
+    }
+
+    const posPending = Math.hypot(pointer.x - pointer.sx, pointer.y - pointer.sy) > 0.35 ||
+      Math.hypot(pointer.sx - pointer.tx, pointer.sy - pointer.ty) > 0.5;
+    if (haloIntensity > 0 || prevIntensity > 0 || packets.length > 0 || posPending || offsetChanged) {
+      paint(now, fieldOffsetX);
+    }
+
+    if (haloTarget > 0 || haloIntensity > 0 || packets.length > 0 || (pointer.inside && posPending) || blendStart > 0) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      lastTick = 0;
+    }
   }
 
   function schedule() {
@@ -407,7 +528,6 @@
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     haloIntensity = 0;
     haloTarget = 0;
-    haloRoute = -1;
     blendStart = 0;
     buildField();
     stop();
@@ -418,6 +538,13 @@
     if (!animated() || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
+    if (!pointer.initialized) {
+      pointer.sx = pointer.x;
+      pointer.sy = pointer.y;
+      pointer.tx = pointer.x;
+      pointer.ty = pointer.y;
+      pointer.initialized = true;
+    }
     pointer.lastMove = performance.now();
     pointer.inside = true;
     schedule();
@@ -426,10 +553,9 @@
   function onLeave() {
     pointer.inside = false;
     haloTarget = 0;
-    if (haloIntensity > 0) schedule();
+    if (haloIntensity > 0 || packets.length > 0) schedule();
   }
 
-  // Work progress is published by script.js via window.onFieldWorkChange().
   function onScroll() {
     if (animated() && blendStart > 0) schedule();
   }
@@ -439,7 +565,7 @@
     else {
       haloIntensity = 0;
       haloTarget = 0;
-      haloRoute = -1;
+      packets.length = 0;
       blendStart = 0;
       paint(performance.now());
     }
@@ -450,7 +576,7 @@
     pointer.inside = false;
     haloIntensity = 0;
     haloTarget = 0;
-    haloRoute = -1;
+    packets.length = 0;
     boundaryBlend = 0; blendFrom = 0; blendTo = 0; blendStart = 0;
     lastActiveProgress = 0; lastWorkOn = false;
     paint(performance.now());

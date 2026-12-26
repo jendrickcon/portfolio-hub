@@ -62,10 +62,10 @@ The [explore/](explore/index.html) route (`/explore/`) hosts the dual-mode **Exp
 | Project                                   | Status                                  | Portfolio role                  | Notes                                                                                              |
 | ----------------------------------------- | --------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Professional Portfolio                    | Implemented (Live)                      | Primary hiring-facing portfolio | Canonical root experience live on `https://www.jendrick.dev/`                                      |
-| [Kuro](https://meetkuro.vercel.app)       | Live early preview (SLAY HACKS 2026)    | Featured #1 & Explore Slot `02` | Co-created with John Rae Osorio (`zap1104`); 9:16 multi-host animated video podcasts, 3-tier Gemini/Groq failover, Deepgram Aura-2 WAV, offline PWA, WebCodecs MP4 export, and opt-in procedural 3D plush guide (`3/day` live quota; `2:09` showcase requires zero keys) |
-| UDM-RADAR                                 | Functional capstone system              | Featured project                | Synthetic academic data; decision-tree-regressor projections are advisory and support human review |
-| StudyQuest                                | Functional team project                 | Featured project                | Course, assessment, learning-path, and progress workflows using Gemini API with Pydantic validation |
-| Mini PCS                                  | Completed practical-assessment workflow | Featured project                | Airtable-backed implementation; public reconstruction uses fictional records                       |
+| [Kuro](https://meetkuro.vercel.app)       | Live early preview (SLAY HACKS 2026)    | Featured #1 & Explore Slot `02` | Co-created with John Rae Osorio (`zap1104`); 9:16 multi-host animated video podcasts, 3-tier Gemini/Groq failover, interactive Kuro Studio stage (6 art styles, 6 casts, 4 backdrops), opt-in procedural 3D plush guide, and expandable modal preview (`3/day` live quota; `2:09` showcase requires zero keys) |
+| UDM-RADAR                                 | Functional capstone system              | Featured #2 & Explore Slot `03` | Synthetic academic data; decision-tree-regressor projections are advisory and support human review |
+| StudyQuest                                | Functional team project                 | Featured #3 & Explore Slot `04` | Course, assessment, learning-path, and progress workflows using Gemini API with Pydantic validation |
+| Mini PCS                                  | Completed practical-assessment workflow | Smaller builds (`#other-projects`) | Airtable-backed practical assessment; records remain private |
 | Audiary                                   | Supporting personal project             | Supporting project              | Real capture available                                                                             |
 | LAYA                                      | Android prerelease                      | Supporting project              | AR garden and balance-puzzle prototype; device verification pending                                |
 | Waffle's Nine Lives                       | Android MVP                             | Supporting project              | Top-down action roguelike with rooms, enemies and nine lives                                       |
@@ -121,7 +121,7 @@ Open `http://localhost:8848/`. For a routing smoke test, visit each of these pat
 | `/explore/`, `/explore/#menu`, `/explore/#app=professional`, `/explore/#app=kuro`, `/explore/#app=devpath` | Standby, Catalog, Professional Embed, Kuro dossier, and legacy DevPath dossier |
 | `/professional/`, `/portfolio/` | HTTP 308 redirect to `/` |
 | `/art-gallery/`, `/cyberdefender/`, `/sandbox/`, `/devpath/` | Standalone project routes |
-| `/style.css`, `/script.js`, `/kuro-mascot-3d.js`, `/kuro-mascot-rig.js`, `/assets/evidence/kuro/meet-kuro-poster.webp` | Root rewrites to Professional assets and lazy 3D Kuro modules |
+| `/style.css`, `/script.js`, `/kuro-mascot-3d.js`, `/kuro-mascot-rig.js`, `/kuro-studio-stage.js`, `/assets/evidence/kuro/meet-kuro-poster.webp` | Root rewrites to Professional assets and lazy Kuro interactive modules |
 
 A plain static file server can open individual files for isolated checks. The integrated flow requires the redirects and rewrites in `vercel.json`. Testing Gallery locally can reach the configured Firebase project. Use intercepted requests or an authorized disposable project for cloud-write tests.
 

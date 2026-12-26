@@ -21,14 +21,31 @@
     const focusables = [primaryBtn, exploreLink];
     const svgEl = gate.querySelector('.entry-signal-svg');
     const haloCircle = document.getElementById('pointer-halo-circle');
+    const fluidHaloEl = document.getElementById('entry-fluid-halo');
+    const fluidTrailEl = document.getElementById('entry-fluid-halo-trail');
+    const choiceCards = [...gate.querySelectorAll('.entry-choice')];
     let pointerRaf = 0;
-    let pointerClientX = 0;
-    let pointerClientY = 0;
-    let pointerNormX = 0.5;
-    let pointerInPanel = false;
-    let pointerActive = false;
+    let lastFrameMs = 0;
+    let targetX = window.innerWidth * 0.5;
+    let targetY = window.innerHeight * 0.5;
+    let curX = targetX;
+    let curY = targetY;
+    let trailX = targetX;
+    let trailY = targetY;
+    let velX = 0;
+    let velY = 0;
+    let curDx = 0;
+    let curDy = 0;
     let targetDx = 0;
     let targetDy = 0;
+    let curOpacity = 0;
+    let targetOpacity = 0;
+    let curSvgOpacity = 0;
+    let targetSvgOpacity = 0;
+    let curRadius = 195;
+    let pointerInside = false;
+    let pointerInPanel = false;
+    let hasMoved = false;
 
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
@@ -45,80 +62,183 @@
       }
     }
 
-    function hideHalo() {
-      if (!pointerActive) return;
-      pointerActive = false;
-      gate.style.setProperty('--entry-halo-opacity', '0');
-      delete gate.dataset.haloZone;
-    }
-
     function clearPointerEffects() {
       if (pointerRaf) {
         window.cancelAnimationFrame(pointerRaf);
         pointerRaf = 0;
       }
-      pointerActive = false;
+      lastFrameMs = 0;
+      pointerInside = false;
+      curOpacity = 0;
+      targetOpacity = 0;
+      curSvgOpacity = 0;
+      targetSvgOpacity = 0;
+      velX = 0;
+      velY = 0;
       gate.style.removeProperty('--signal-dx');
       gate.style.removeProperty('--signal-dy');
       gate.style.removeProperty('--entry-pointer-x');
       gate.style.removeProperty('--entry-pointer-y');
       gate.style.removeProperty('--entry-halo-opacity');
+      gate.style.removeProperty('--entry-svg-halo-opacity');
+      if (fluidHaloEl) {
+        fluidHaloEl.style.opacity = '0';
+        fluidHaloEl.style.transform = '';
+      }
+      if (fluidTrailEl) {
+        fluidTrailEl.style.opacity = '0';
+        fluidTrailEl.style.transform = '';
+      }
       delete gate.dataset.haloZone;
     }
 
-    function updateHaloPosition() {
-      gate.style.setProperty('--entry-pointer-x', `${pointerClientX.toFixed(1)}px`);
-      gate.style.setProperty('--entry-pointer-y', `${pointerClientY.toFixed(1)}px`);
-      gate.dataset.haloZone = pointerNormX < 0.44 ? 'pro' : (pointerNormX > 0.56 ? 'exp' : 'center');
-      gate.style.setProperty('--entry-halo-opacity', '1');
-      pointerActive = true;
-
-      if (!svgEl || !haloCircle || typeof svgEl.createSVGPoint !== 'function') return;
-      const ctm = svgEl.getScreenCTM();
-      if (!ctm) return;
-      try {
-        const pt = svgEl.createSVGPoint();
-        pt.x = pointerClientX;
-        pt.y = pointerClientY;
-        const svgPt = pt.matrixTransform(ctm.inverse());
-        haloCircle.setAttribute('cx', svgPt.x.toFixed(1));
-        haloCircle.setAttribute('cy', svgPt.y.toFixed(1));
-      } catch {
-        // Ignore non-invertible CTM during layout transition.
-      }
-    }
-
-    function applyPointerEffects() {
+    function stepFluidHalo(now) {
       pointerRaf = 0;
       if (motionMq.matches || !finePointerMq.matches || gate.hidden || document.hidden) {
         clearPointerEffects();
         return;
       }
-      gate.style.setProperty('--signal-dx', targetDx.toFixed(4));
-      gate.style.setProperty('--signal-dy', targetDy.toFixed(4));
-      if (pointerInPanel) hideHalo();
-      else updateHaloPosition();
+
+      const dt = lastFrameMs ? Math.min(0.05, Math.max(0.004, (now - lastFrameMs) / 1000)) : 0.016;
+      lastFrameMs = now;
+
+      // Dual-spring fluid chase: crisp primary core + soft trailing liquid wake
+      const posFollow = 1 - Math.exp(-14.0 * dt);
+      const nextX = curX + (targetX - curX) * posFollow;
+      const nextY = curY + (targetY - curY) * posFollow;
+      velX = (nextX - curX) / dt;
+      velY = (nextY - curY) / dt;
+      curX = nextX;
+      curY = nextY;
+
+      const trailFollow = 1 - Math.exp(-5.4 * dt);
+      trailX += (curX - trailX) * trailFollow;
+      trailY += (curY - trailY) * trailFollow;
+
+      const speed = Math.hypot(velX, velY);
+      const stretch = Math.min(0.32, speed / 3000);
+      const angle = speed > 16 ? Math.atan2(velY, velX) : 0;
+
+      const tiltFollow = 1 - Math.exp(-8.5 * dt);
+      curDx += (targetDx - curDx) * tiltFollow;
+      curDy += (targetDy - curDy) * tiltFollow;
+
+      const opFollow = 1 - Math.exp(-16.0 * dt);
+      curOpacity += (targetOpacity - curOpacity) * opFollow;
+      curSvgOpacity += (targetSvgOpacity - curSvgOpacity) * opFollow;
+
+      const targetRadius = 195 + Math.min(82, speed * 0.05);
+      curRadius += (targetRadius - curRadius) * (1 - Math.exp(-9 * dt));
+
+      const w = Math.max(window.innerWidth, 1);
+      const normX = curX / w;
+      gate.dataset.haloZone = normX < 0.44 ? 'pro' : (normX > 0.56 ? 'exp' : 'center');
+      gate.style.setProperty('--signal-dx', curDx.toFixed(4));
+      gate.style.setProperty('--signal-dy', curDy.toFixed(4));
+      gate.style.setProperty('--entry-pointer-x', `${curX.toFixed(1)}px`);
+      gate.style.setProperty('--entry-pointer-y', `${curY.toFixed(1)}px`);
+      gate.style.setProperty('--entry-halo-opacity', curOpacity.toFixed(3));
+      gate.style.setProperty('--entry-svg-halo-opacity', curSvgOpacity.toFixed(3));
+
+      if (fluidHaloEl) {
+        const sx = (1 + stretch).toFixed(3);
+        const sy = (1 - stretch * 0.42).toFixed(3);
+        const deg = (angle * 180 / Math.PI).toFixed(1);
+        fluidHaloEl.style.opacity = curOpacity.toFixed(3);
+        fluidHaloEl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${deg}deg) scale(${sx}, ${sy})`;
+      }
+      if (fluidTrailEl) {
+        const lagDist = Math.hypot(curX - trailX, curY - trailY);
+        const trailScale = (1 + Math.min(0.24, lagDist / 260)).toFixed(3);
+        fluidTrailEl.style.opacity = (curOpacity * 0.85).toFixed(3);
+        fluidTrailEl.style.transform = `translate3d(${trailX.toFixed(1)}px, ${trailY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${trailScale})`;
+      }
+
+      if (svgEl && haloCircle && typeof svgEl.createSVGPoint === 'function' && curSvgOpacity > 0.01) {
+        const ctm = svgEl.getScreenCTM();
+        if (ctm) {
+          try {
+            const pt = svgEl.createSVGPoint();
+            pt.x = curX;
+            pt.y = curY;
+            const svgPt = pt.matrixTransform(ctm.inverse());
+            haloCircle.setAttribute('cx', svgPt.x.toFixed(1));
+            haloCircle.setAttribute('cy', svgPt.y.toFixed(1));
+            haloCircle.setAttribute('r', curRadius.toFixed(1));
+          } catch {
+            // Ignore non-invertible CTM during layout transition.
+          }
+        }
+      }
+
+      const settled =
+        Math.hypot(targetX - curX, targetY - curY) < 0.35 &&
+        Math.hypot(curX - trailX, curY - trailY) < 0.5 &&
+        Math.abs(targetDx - curDx) < 0.001 &&
+        Math.abs(targetDy - curDy) < 0.001 &&
+        Math.abs(targetOpacity - curOpacity) < 0.004 &&
+        Math.abs(targetSvgOpacity - curSvgOpacity) < 0.004 &&
+        Math.abs(targetRadius - curRadius) < 0.5;
+
+      if (!settled) {
+        pointerRaf = window.requestAnimationFrame(stepFluidHalo);
+      } else {
+        lastFrameMs = 0;
+        if (targetOpacity === 0) {
+          if (fluidHaloEl) fluidHaloEl.style.opacity = '0';
+          if (fluidTrailEl) fluidTrailEl.style.opacity = '0';
+        }
+      }
+    }
+
+    function scheduleFluidHalo() {
+      if (!pointerRaf && !motionMq.matches && finePointerMq.matches && !gate.hidden && !document.hidden) {
+        pointerRaf = window.requestAnimationFrame(stepFluidHalo);
+      }
     }
 
     function onPointerMove(event) {
       if (event.pointerType === 'touch' || motionMq.matches || !finePointerMq.matches || gate.hidden || document.hidden) return;
       const w = Math.max(window.innerWidth, 1);
       const h = Math.max(window.innerHeight, 1);
-      pointerClientX = event.clientX;
-      pointerClientY = event.clientY;
-      pointerNormX = pointerClientX / w;
+      targetX = event.clientX;
+      targetY = event.clientY;
+      if (!hasMoved) {
+        curX = targetX;
+        curY = targetY;
+        trailX = targetX;
+        trailY = targetY;
+        hasMoved = true;
+      }
+      pointerInside = true;
       pointerInPanel = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('.entry-panel'));
-      targetDx = (pointerNormX - 0.5) * 2;
-      targetDy = ((pointerClientY / h) - 0.5) * 2;
-      if (!pointerRaf) pointerRaf = window.requestAnimationFrame(applyPointerEffects);
+      targetDx = ((targetX / w) - 0.5) * 2;
+      targetDy = ((targetY / h) - 0.5) * 2;
+      targetOpacity = pointerInPanel ? 0.34 : 1;
+      targetSvgOpacity = pointerInPanel ? 0.28 : 1;
+
+      // Subtle localized sheen on hovered choice card
+      const hoveredCard = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('.entry-choice')
+        : null;
+      choiceCards.forEach(card => {
+        if (card === hoveredCard) {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--card-mx', `${(event.clientX - r.left).toFixed(1)}px`);
+          card.style.setProperty('--card-my', `${(event.clientY - r.top).toFixed(1)}px`);
+        }
+      });
+
+      scheduleFluidHalo();
     }
 
     function onPointerLeave() {
-      if (pointerRaf) {
-        window.cancelAnimationFrame(pointerRaf);
-        pointerRaf = 0;
-      }
-      hideHalo();
+      pointerInside = false;
+      targetOpacity = 0;
+      targetSvgOpacity = 0;
+      targetDx = 0;
+      targetDy = 0;
+      scheduleFluidHalo();
     }
 
     function onMotionOrPointerChange() {
@@ -284,12 +404,20 @@
 
   const activeKuroControllers = new Set();
   let kuro3dModulePromise = null;
+  let kuroStudioModulePromise = null;
 
   function loadKuro3dModule() {
     if (!kuro3dModulePromise) {
       kuro3dModulePromise = import('./kuro-mascot-3d.js').catch(() => import('/professional/kuro-mascot-3d.js'));
     }
     return kuro3dModulePromise;
+  }
+
+  function loadKuroStudioModule() {
+    if (!kuroStudioModulePromise) {
+      kuroStudioModulePromise = import('./kuro-studio-stage.js').catch(() => import('/professional/kuro-studio-stage.js'));
+    }
+    return kuroStudioModulePromise;
   }
 
   function initKuroDemos(rootEl, { scoped = false, notifyHeight = null } = {}) {
@@ -321,12 +449,10 @@
       const finishBtns = [...demo.querySelectorAll('[data-kuro-finish]')];
 
       const artBtns = [...demo.querySelectorAll('[data-kuro-art]')];
+      const backdropBtns = [...demo.querySelectorAll('[data-kuro-backdrop]')];
+      const castBtns = [...demo.querySelectorAll('[data-kuro-cast]')];
       const hostCountBtns = [...demo.querySelectorAll('[data-kuro-hosts]')];
-      const studioPreview = demo.querySelector('[data-kuro-studio-preview]');
-      const artTitleEl = demo.querySelector('[data-kuro-art-title]');
-      const artHintEl = demo.querySelector('[data-kuro-art-hint]');
-      const finishBadgeEl = demo.querySelector('[data-kuro-finish-badge]');
-      const samChip = demo.querySelector('[data-kuro-sam-chip]');
+      const studioStageMount = demo.querySelector('[data-kuro-studio-stage]');
 
       const failoverBtns = [...demo.querySelectorAll('[data-kuro-failover]')];
       const pipeEl = demo.querySelector('[data-kuro-pipeline]');
@@ -339,6 +465,53 @@
       let isLaunching = false;
       let crtMode = scoped ? (html.dataset.crtMode || null) : null;
       let squishTimer = 0;
+      const studioState = {
+        artStyle: 'editorial-vector',
+        backdrop: 'classic-studio',
+        castStyle: 'classic',
+        hostCount: 2,
+        speaker: 'maya',
+      };
+      let studioRenderer = null;
+
+      const renderStudioStage = () => {
+        if (!studioStageMount) return;
+        const paint = (mod) => {
+          studioRenderer = mod.renderKuroStudioStage;
+          studioRenderer(studioStageMount, {
+            ...studioState,
+            reducedMotion: motionMq.matches,
+          });
+          if (notifyHeight) notifyHeight();
+        };
+        if (studioRenderer) paint({ renderKuroStudioStage: studioRenderer });
+        else loadKuroStudioModule().then(paint).catch(() => {});
+      };
+
+      if (studioStageMount) {
+        const selectStageHost = (hostKey) => {
+          if (!hostKey || hostKey === studioState.speaker) return;
+          if (hostKey === 'sam' && studioState.hostCount !== 3) return;
+          studioState.speaker = hostKey;
+          renderStudioStage();
+        };
+        studioStageMount.addEventListener('click', (event) => {
+          const actor = event.target && typeof event.target.closest === 'function'
+            ? event.target.closest('[data-kuro-stage-host]')
+            : null;
+          if (actor) selectStageHost(actor.dataset.kuroStageHost);
+        });
+        studioStageMount.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          const actor = event.target && typeof event.target.closest === 'function'
+            ? event.target.closest('[data-kuro-stage-host]')
+            : null;
+          if (actor) {
+            event.preventDefault();
+            selectStageHost(actor.dataset.kuroStageHost);
+          }
+        });
+      }
 
       const setStatus = text => {
         if (statusEl) statusEl.textContent = text;
@@ -375,7 +548,6 @@
         currentFinish = mode === 'studio' ? 'studio' : 'plush';
         demo.dataset.kuroFinish = currentFinish;
         finishBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroFinish === currentFinish)));
-        if (finishBadgeEl) finishBadgeEl.textContent = currentFinish === 'plush' ? 'Plush guide' : 'Studio guide';
         if (notifyThree && threeInstance) {
           threeInstance.setFinishMode(currentFinish);
         }
@@ -544,24 +716,44 @@
       artBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           const art = btn.dataset.kuroArt;
-          const info = KURO_ART_STYLES[art];
-          if (!info) return;
+          if (!art || !(art in KURO_ART_STYLES)) return;
           artBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-          if (studioPreview) studioPreview.dataset.art = art;
-          if (artTitleEl) artTitleEl.textContent = info.title;
-          if (artHintEl) artHintEl.textContent = info.hint;
-          if (notifyHeight) notifyHeight();
+          studioState.artStyle = art;
+          renderStudioStage();
+        });
+      });
+
+      backdropBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bg = btn.dataset.kuroBackdrop;
+          if (!bg) return;
+          backdropBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          studioState.backdrop = bg;
+          renderStudioStage();
+        });
+      });
+
+      castBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cast = btn.dataset.kuroCast;
+          if (!cast) return;
+          castBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          studioState.castStyle = cast;
+          renderStudioStage();
         });
       });
 
       hostCountBtns.forEach(btn => {
         btn.addEventListener('click', () => {
-          const count = btn.dataset.kuroHosts;
+          const count = btn.dataset.kuroHosts === '3' ? 3 : 2;
           hostCountBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-          if (samChip) samChip.hidden = count !== '3';
-          if (notifyHeight) notifyHeight();
+          studioState.hostCount = count;
+          if (count !== 3 && studioState.speaker === 'sam') studioState.speaker = 'maya';
+          renderStudioStage();
         });
       });
+
+      renderStudioStage();
 
       failoverBtns.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -589,6 +781,7 @@
       const onMotionChange = () => {
         if (threeInstance) threeInstance.setReducedMotion(motionMq.matches);
         else syncLaunchGuard();
+        renderStudioStage();
       };
       if (typeof motionMq.addEventListener === 'function') {
         motionMq.addEventListener('change', onMotionChange);
@@ -812,7 +1005,7 @@
       clearTimeout(themeTransitionTimer);
       themeTransitionTimer = setTimeout(() => {
         html.classList.remove('theme-transitioning');
-      }, 240);
+      }, 200);
     }
 
     html.setAttribute('data-theme', resolved);
@@ -829,23 +1022,13 @@
       localStorage.setItem(themeKey, resolved);
     } catch (e) {}
 
-    // Notify field canvas for smooth palette interpolation
+    // Notify field canvas for smooth palette update without forcing expensive DOM clones
     if (typeof window.onFieldThemeChange === 'function') {
       window.onFieldThemeChange(resolved, animate && !motion.matches);
     }
 
-    // Work layout recomputation after theme switch
     if (animate) requestAnimationFrame(() => {
-      finishAllPreviewResizes();
-      layout();
-      if (workPosition && (workPosition.wasEnhanced || enh)) {
-        const destination = enh
-          ? top(run) - hdr.offsetHeight + (workPosition.progress === null
-            ? panelStarts[workPosition.nearest] / maxX : workPosition.progress) * span()
-          : top(panels[workPosition.nearest]) - hdr.offsetHeight - 8;
-        scrollTo({ top: Math.max(0, destination), behavior: 'instant' });
-        update();
-      }
+      update();
     });
   }
 
@@ -1382,8 +1565,7 @@
   const snippetData = {
     'kuro': { tag: 'Kuro · Broadcast studio', href: '#kuro', caption: 'Meet Kuro showcase cues & on-demand 3D guide · Zero-API preview.' },
     'udm-radar': { tag: 'UDM-RADAR · Student portal', href: '#udm-radar', caption: 'Current CCS student interface · fictional demo data.' },
-    'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' },
-    'mini-pcs': { tag: 'Mini PCS · Batch workflow', href: '#mini-pcs', caption: 'Batch and task workflow · fictional demo records.' }
+    'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' }
   };
   const frows = $$('.frow'), views = $$('.snippet-view'), mtabs = $$('.mtab');
   const mobileTabs = document.querySelector('.mobile-tabs');
@@ -1430,6 +1612,10 @@
 
   function setSnippet(key) {
     if (!snippetData[key]) return;
+    if (key !== 'kuro') {
+      const ovKuro = document.querySelector('#view-kuro .demo-kuro');
+      ovKuro?._kuroController?.teardown3D?.(false);
+    }
     frows.forEach(r => {
       const match = r.dataset.target === key;
       r.classList.toggle('active', match);
@@ -1523,6 +1709,99 @@
   });
 
   initKuroDemos(document, { scoped: false });
+
+  /* Expandable Floating Snippet Modal (Live DOM teleportation so state & 3D Kuro survive expand/collapse) */
+  (() => {
+    const modal = document.getElementById('snippet-expand-dialog');
+    const mount = document.getElementById('snippet-modal-mount');
+    const titleEl = modal?.querySelector('[data-snippet-modal-title]');
+    const closeBtn = modal?.querySelector('[data-snippet-modal-close]');
+    const expandBtns = $$('[data-snippet-expand]');
+    if (!modal || !mount || typeof modal.showModal !== 'function' || !expandBtns.length) return;
+
+    let activeSession = null;
+    let closingTimer = 0;
+
+    const finalizeClose = () => {
+      if (!activeSession) return;
+      clearTimeout(closingTimer);
+      const { demo, placeholder, trigger, pageScroll, pageScrollX } = activeSession;
+      activeSession = null;
+      modal.classList.remove('is-open', 'is-closing');
+      demo.classList.remove('is-expanded');
+      if (placeholder && placeholder.parentNode) {
+        placeholder.parentNode.insertBefore(demo, placeholder);
+        placeholder.remove();
+      }
+      if (modal.open) modal.close();
+      window.dispatchEvent(new Event('resize'));
+      if (trigger && typeof trigger.focus === 'function') trigger.focus({ preventScroll: true });
+      if (scrollY !== pageScroll) scrollTo({ top: pageScroll, left: pageScrollX, behavior: 'instant' });
+    };
+
+    const closeExpanded = () => {
+      if (!activeSession || modal.classList.contains('is-closing')) return;
+      if (motion.matches) {
+        finalizeClose();
+        return;
+      }
+      modal.classList.add('is-closing');
+      modal.classList.remove('is-open');
+      closingTimer = window.setTimeout(finalizeClose, 145);
+    };
+
+    const openExpanded = (trigger) => {
+      if (activeSession || modal.open) return;
+      const mode = trigger.dataset.snippetExpand;
+      let demo = null;
+      let heading = trigger.dataset.expandTitle || 'Interactive Preview';
+
+      if (mode === 'overview') {
+        const activeView = document.querySelector('#overview .snippet-view.active');
+        demo = activeView ? activeView.querySelector('.project-demo') : null;
+        if (snippetTag && snippetTag.textContent.trim()) heading = snippetTag.textContent.trim();
+      } else {
+        const figure = trigger.closest('.chapter-preview');
+        demo = figure ? figure.querySelector('.project-demo') : null;
+      }
+      if (!demo || !demo.parentNode) return;
+
+      const pageScroll = scrollY;
+      const pageScrollX = scrollX;
+      const rect = demo.getBoundingClientRect();
+      const placeholder = document.createElement('div');
+      placeholder.className = 'snippet-teleport-placeholder';
+      placeholder.style.minHeight = `${Math.max(220, Math.round(rect.height))}px`;
+      placeholder.setAttribute('aria-hidden', 'true');
+
+      demo.parentNode.insertBefore(placeholder, demo);
+      mount.replaceChildren(demo);
+      demo.classList.add('is-expanded');
+      if (titleEl) titleEl.textContent = heading;
+
+      activeSession = { demo, placeholder, trigger, pageScroll, pageScrollX };
+      modal.classList.remove('is-closing');
+      modal.showModal();
+      requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+        window.dispatchEvent(new Event('resize'));
+      });
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+      if (scrollY !== pageScroll) scrollTo({ top: pageScroll, left: pageScrollX, behavior: 'instant' });
+    };
+
+    expandBtns.forEach(btn => {
+      btn.addEventListener('click', () => openExpanded(btn));
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeExpanded);
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeExpanded();
+    });
+    modal.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeExpanded();
+    });
+  })();
 
   /* Contact quick-copy email button with polite live announcement & fallback */
   (() => {

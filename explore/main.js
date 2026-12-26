@@ -203,7 +203,7 @@ const CATALOG_SLOTS = [
     status: 'LIVE',
     category: 'Primary Hiring-Facing Portfolio',
     tagline: 'Evidence-Backed Case Studies, Public Résumé & System Reconstructions',
-    summary: 'The canonical hiring-facing portfolio served at /, presenting Kuro, UDM-RADAR, StudyQuest, Mini PCS, supporting media, project-linked capabilities, and a phone-free public résumé.',
+    summary: 'The canonical hiring-facing portfolio served at /, presenting Kuro, UDM-RADAR, StudyQuest, supporting media, project-linked capabilities, and a phone-free public résumé.',
     devStatus: 'LIVE — Primary Portfolio at /',
     link: '/',
   },

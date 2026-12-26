@@ -33,10 +33,17 @@
 
 <!-- Portfolio Entry Gate: session-scoped choice between focused portfolio and CRT workstation -->
 <div id="entry-gate" class="entry-gate" role="dialog" aria-modal="true" aria-labelledby="entry-heading" aria-describedby="entry-desc" hidden>
+ <div class="entry-ambient-orbs" aria-hidden="true">
+  <span class="entry-orb entry-orb--pro"></span>
+  <span class="entry-orb entry-orb--exp"></span>
+  <span class="entry-orb entry-orb--center"></span>
+ </div>
+ <div class="entry-fluid-halo entry-fluid-halo--trail" id="entry-fluid-halo-trail" aria-hidden="true"></div>
+ <div class="entry-fluid-halo" id="entry-fluid-halo" aria-hidden="true"></div>
  <svg class="entry-signal-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
-   <filter id="entryLineGlow" x="-20%" y="-20%" width="140%" height="140%">
-    <feGaussianBlur stdDeviation="2.4" result="blur"/>
+   <filter id="entryLineGlow" x="-25%" y="-25%" width="150%" height="150%">
+    <feGaussianBlur stdDeviation="3.2" result="blur"/>
     <feMerge>
      <feMergeNode in="blur"/>
      <feMergeNode in="SourceGraphic"/>
@@ -45,13 +52,19 @@
 
    <radialGradient id="pointerHaloGradient">
     <stop offset="0%" stop-color="white" stop-opacity="1"/>
-    <stop offset="48%" stop-color="white" stop-opacity="0.38"/>
+    <stop offset="45%" stop-color="white" stop-opacity="0.52"/>
+    <stop offset="78%" stop-color="white" stop-opacity="0.14"/>
     <stop offset="100%" stop-color="black" stop-opacity="0"/>
    </radialGradient>
 
    <mask id="pointerHaloMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="900">
-    <circle id="pointer-halo-circle" cx="720" cy="450" r="145" fill="url(#pointerHaloGradient)"/>
+    <circle id="pointer-halo-circle" cx="720" cy="450" r="190" fill="url(#pointerHaloGradient)"/>
    </mask>
+
+   <!-- Ambient subtle dot matrix -->
+   <pattern id="entryDotMatrix" width="36" height="36" patternUnits="userSpaceOnUse">
+    <circle cx="18" cy="18" r="1" fill="var(--entry-svg-grid)" opacity="0.28"/>
+   </pattern>
 
    <!-- Reusable Core Origin Bifurcation Paths -->
    <g id="entry-core-origin" fill="none">
@@ -59,9 +72,9 @@
     <circle cx="720" cy="76" r="11" stroke="var(--entry-svg-pro)" stroke-width="1.35"/>
     <rect x="717" y="73" width="6" height="6" fill="var(--entry-svg-exp)" shape-rendering="crispEdges"/>
     <!-- Left spine -> Focused Professional Portfolio (blue 45deg chamfer) -->
-    <path d="M709 76H196L152 120V176" stroke="var(--entry-svg-pro)" stroke-width="1.3"/>
+    <path id="entry-spine-pro" d="M709 76H196L152 120V176" stroke="var(--entry-svg-pro)" stroke-width="1.35"/>
     <!-- Right spine -> Interactive Explore Workstation (phosphor orthogonal steps) -->
-    <path d="M731 76H1244V116H1288V176" stroke="var(--entry-svg-exp)" stroke-width="1.3" shape-rendering="crispEdges"/>
+    <path id="entry-spine-exp" d="M731 76H1244V116H1288V176" stroke="var(--entry-svg-exp)" stroke-width="1.35" shape-rendering="crispEdges"/>
    </g>
 
    <!-- Reusable Peripheral Domain Schematics (~12% enlarged, brought inward to frame large desktop panels tightly) -->
@@ -131,7 +144,7 @@
      <rect x="1383" y="256" width="22" height="18" stroke="var(--entry-svg-amber)" stroke-width="1.05" stroke-dasharray="2 2"/>
      <text class="entry-svg-label entry-svg-label--exp" x="1308" y="336">APPS 01&#8211;06</text>
 
-     <!-- DEVPATH: stepped 3-node decision fork -->
+     <!-- KURO STUDIO: 3-node studio pipeline fork -->
      <path d="M1288 416H1308" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
      <rect x="1285" y="413" width="6" height="6" fill="var(--entry-svg-exp)"/>
      <rect x="1308" y="411" width="10" height="10" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
@@ -139,7 +152,7 @@
      <rect x="1392" y="390" width="7" height="7" fill="var(--entry-svg-amber)"/>
      <path d="M1318 416H1352V442H1392" stroke="var(--entry-svg-cyan)" stroke-width="1.15" stroke-dasharray="3 3"/>
      <rect x="1392" y="438" width="7" height="7" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
-     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="470">DEVPATH</text>
+     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="470">KURO LIVE</text>
 
      <!-- SANDBOX.SYS: 3.5" floppy diskette wireframe (84x86) -->
      <path d="M1288 576H1308" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
@@ -156,8 +169,9 @@
    </g>
   </defs>
 
-  <!-- Layer A: Sparse architectural drafting grid markers -->
+  <!-- Layer A: Sparse architectural drafting grid markers + subtle dot matrix -->
   <g class="entry-signal-layer entry-signal-layer--grid" stroke="var(--entry-svg-grid)" stroke-width="1" fill="none">
+   <rect x="0" y="0" width="1440" height="900" fill="url(#entryDotMatrix)" stroke="none"/>
    <path d="M84 76v14M77 83h14M1356 76v14M1349 83h14M84 824v14M77 831h14M1356 824v14M1349 831h14"/>
    <path d="M512 56v10M507 61h10M928 56v10M923 61h10M714 842h12M720 836v12"/>
   </g>
@@ -172,7 +186,15 @@
    </g>
   </g>
 
-  <!-- Layer B/C Highlighted Schematic Lines (masked locally to pointer halo, hidden on coarse/reduced motion) -->
+  <!-- Traveling Signal Pulses along left/right spines & origin beacon (paused on reduced motion) -->
+  <g class="entry-signal-layer entry-signal-layer--origin entry-pulses" fill="none" stroke-linecap="round">
+   <circle class="entry-origin-beacon" cx="720" cy="76" r="11" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
+   <path class="entry-pulse-path entry-pulse-path--pro" d="M709 76H196L152 120V696" stroke="var(--entry-svg-pro)" stroke-width="2.4"/>
+   <path class="entry-pulse-path entry-pulse-path--exp" d="M731 76H1244V116H1288V656" stroke="var(--entry-svg-exp)" stroke-width="2.4"/>
+   <path class="entry-pulse-path entry-pulse-path--tie" d="M540 842H900" stroke="var(--entry-svg-cyan)" stroke-width="1.8"/>
+  </g>
+
+  <!-- Layer B/C Highlighted Schematic Lines (masked locally to fluid pointer halo) -->
   <g class="entry-lines entry-lines--highlight" mask="url(#pointerHaloMask)">
    <g filter="url(#entryLineGlow)">
     <g class="entry-signal-layer entry-signal-layer--origin">
@@ -245,9 +267,9 @@
 <!-- ==============================================
      ABOUT SECTION (Full viewport, no Work bleed)
      ============================================== -->
-<section id="about" class="ink about"><div class="wrap">
+<section id="about" class="ink about"><div class="about-ambient" aria-hidden="true"><span class="about-orb about-orb--a"></span><span class="about-orb about-orb--b"></span></div><div class="wrap">
  <div>
-  <p class="eyebrow">Jendrick A. Coniconde</p>
+  <div class="about-eyebrow-row"><p class="eyebrow">Jendrick A. Coniconde</p><span class="about-status-pill mono"><span class="fact-avail-dot" aria-hidden="true"></span>Available · 486-hr OJT · Manila</span></div>
   <h1>From foundational vision, I shape digital work built with purpose.</h1>
   <p class="intro">I’m a BSIT student focused on UI, front-end development, QA, and systems integration.</p>
   <div class="acts">
@@ -474,11 +496,11 @@
      WORK SECTION (Pinned horizontal stage)
      ============================================== -->
 <div id="work">
-<nav class="work-inline mono" aria-label="Projects"><a href="#overview"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Overview</a><a href="#kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</a><a href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a><a href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a><a href="#mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</a><a href="#other-projects"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Other Projects</a></nav>
+<nav class="work-inline mono" aria-label="Projects"><a href="#overview"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Overview</a><a href="#kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</a><a href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a><a href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a><a href="#other-projects"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Other Projects</a></nav>
 <section id="story" class="ink runway wk" aria-label="Projects: overview and project stories">
  <div class="stage">
 
-  <!-- Floating Work Navigator (Dynamic Island without glassmorphism) -->
+  <!-- Floating Work Navigator (Dynamic Island) -->
   <div class="work-island-wrap" id="work-island-wrap" aria-hidden="true">
    <nav class="work-island" aria-label="Jump within Projects">
     <div class="island-title mono">PROJECTS</div>
@@ -487,12 +509,10 @@
      <a class="mk mono" data-mk href="#kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</a>
      <a class="mk mono" data-mk href="#udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</a>
      <a class="mk mono" data-mk href="#studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</a>
-     <a class="mk mono" data-mk href="#mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</a>
      <a class="mk mono" data-mk href="#other-projects"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Other Projects</a>
     </div>
     <div class="work-ruler" id="work-ruler" aria-hidden="true">
      <i class="work-ruler-fill" aria-hidden="true"></i>
-     <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
      <span class="work-ruler-tick" data-work-tick aria-hidden="true"></span>
@@ -513,7 +533,7 @@
       <div>
        <h2 id="ov-t">Selected projects</h2>
       </div>
-      <p class="ov-cue mono"><span class="cue-wide">Choose a project, or keep scrolling</span><span class="cue-linear">Four featured builds, presented in detail below.</span> <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></p>
+      <p class="ov-cue mono"><span class="cue-wide">Choose a project, or keep scrolling</span><span class="cue-linear">Three featured builds, presented in detail below.</span> <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></p>
      </div>
 
      <!-- Mobile Quick Tab Selector -->
@@ -521,7 +541,6 @@
       <button type="button" class="mtab active" aria-pressed="true" data-tab="kuro"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="4" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>Kuro</button>
       <button type="button" class="mtab" aria-pressed="false" data-tab="udm-radar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>UDM-RADAR</button>
       <button type="button" class="mtab" aria-pressed="false" data-tab="studyquest"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>StudyQuest</button>
-      <button type="button" class="mtab" aria-pressed="false" data-tab="mini-pcs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Mini PCS</button>
      </div>
 
      <div class="ov-main">
@@ -583,22 +602,6 @@
          </div>
         </a>
 
-        <!-- Mini PCS -->
-        <a class="frow" href="#mini-pcs" data-target="mini-pcs" id="tab-mini-pcs">
-         <svg class="project-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>
-         <div>
-          <div class="frow-head">
-           <h3>Mini PCS</h3>
-           <span class="frow-tag">Assessment</span>
-          </div>
-          <div class="frow-meta mono"><span>Role: Assessment Developer</span></div>
-          <p class="frow-brief">A mobile-first production workflow connected to Airtable records.</p>
-          <p class="frow-desc">A small production-control site connected to an Airtable database.</p>
-          <div class="frow-act">
-           <span class="state mono">Hover to preview</span>
-          </div>
-         </div>
-        </a>
        </div>
       </div>
 
@@ -609,7 +612,12 @@
          <span class="snippet-badge">
           Rebuilt from the real interface · Demo data
          </span>
-         <span class="snippet-proj-label mono" id="snippet-tag">Kuro · Broadcast studio</span>
+         <div class="snippet-top-right">
+          <span class="snippet-proj-label mono" id="snippet-tag">Kuro · Broadcast studio</span>
+          <button type="button" class="snippet-expand-btn" data-snippet-expand="overview" aria-label="Expand interactive preview" title="Expand interactive preview">
+           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
+         </div>
         </div>
 
         <div class="snippet-body">
@@ -703,9 +711,10 @@
   </div>
   <div data-demo-view="studio" hidden>
    <div class="kuro-studio-layout">
+    <div class="kuro-studio-stage-mount" data-kuro-studio-stage></div>
     <div class="kuro-studio-controls">
      <div class="kuro-ctrl-row">
-      <small>ART STYLE (6 PROCEDURAL)</small>
+      <small>ART STYLE (6)</small>
       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio art styles">
        <button type="button" data-kuro-art="editorial-vector" aria-pressed="true">Editorial Vector</button>
        <button type="button" data-kuro-art="risograph" aria-pressed="false">Risograph</button>
@@ -715,35 +724,35 @@
        <button type="button" data-kuro-art="sketchbook" aria-pressed="false">Sketchbook</button>
       </div>
      </div>
-     <div class="kuro-ctrl-split">
+     <div class="kuro-ctrl-split kuro-ctrl-split--3">
       <div class="kuro-ctrl-row">
-       <small>CAST</small>
+       <small>BACKDROP (4)</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio backdrops">
+        <button type="button" data-kuro-backdrop="classic-studio" aria-pressed="true">Studio</button>
+        <button type="button" data-kuro-backdrop="classroom" aria-pressed="false">Classroom</button>
+        <button type="button" data-kuro-backdrop="forest" aria-pressed="false">Forest</button>
+        <button type="button" data-kuro-backdrop="observatory" aria-pressed="false">Observatory</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>CAST STYLE (6)</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio cast styles">
+        <button type="button" data-kuro-cast="classic" aria-pressed="true">Classic</button>
+        <button type="button" data-kuro-cast="scholar" aria-pressed="false">Scholar</button>
+        <button type="button" data-kuro-cast="noir" aria-pressed="false">Noir</button>
+        <button type="button" data-kuro-cast="pets" aria-pressed="false">Pets</button>
+        <button type="button" data-kuro-cast="robot" aria-pressed="false">Robot</button>
+        <button type="button" data-kuro-cast="astro" aria-pressed="false">Astro</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>HOSTS</small>
        <div class="kuro-chip-group" role="group" aria-label="Kuromates host count">
-        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Kuromates</button>
-        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Kuromates</button>
-       </div>
-      </div>
-      <div class="kuro-ctrl-row">
-       <small>GUIDE FINISH</small>
-       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio guide finish">
-        <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
-        <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Hosts</button>
+        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Hosts</button>
        </div>
       </div>
      </div>
-    </div>
-    <div class="kuro-studio-preview" data-kuro-studio-preview data-art="editorial-vector">
-     <div class="kuro-studio-preview-head">
-      <strong data-kuro-art-title>Editorial Vector</strong>
-      <span data-kuro-finish-badge>Plush guide</span>
-     </div>
-     <p class="kuro-studio-hint" data-kuro-art-hint>Lineless geometric silhouettes &amp; rim glow</p>
-     <div class="kuro-cast-row" data-kuro-cast-row>
-      <span class="kuro-host-chip is-maya">Maya <em>Explainer</em></span>
-      <span class="kuro-host-chip is-leo">Leo <em>Questioner</em></span>
-      <span class="kuro-host-chip is-sam" data-kuro-sam-chip hidden>Sam <em>Challenger</em></span>
-     </div>
-     <small class="kuro-studio-meta">6 art styles · 6 casts · 4 backdrops · Live 9:16 export parity</small>
     </div>
    </div>
   </div>
@@ -789,12 +798,6 @@
  <div data-demo-view="path" hidden><small>YOUR LEARNING PATH</small><strong>Fundamentals of Programming</strong><p>Alex Reyes · 3 / 5 chapters reached</p><div class="study-tile study-row"><b>01</b><span>Variables and Data Types<br><small>Completed</small></span></div><div class="study-tile study-row"><b>02</b><span>Conditional Statements<br><small>Completed</small></span></div><div class="study-tile study-row"><b>03</b><span>Loops and Iteration<br><small>Current · Chapter review</small></span></div><p>Next: Functions and Parameters · Arrays and Collections</p></div>
  <div data-demo-view="review" hidden><small>CHAPTER REVIEW · 3 OF 5</small><strong>Loops and Iteration</strong><p>Fundamentals of Programming</p><div class="study-tile"><b>Key terms</b><span>Loop · condition · iteration</span><b>Key takeaway</b><span>Loops repeat a block of instructions.</span><em>Continue to assessment →</em></div></div>
  <div data-demo-view="quiz" hidden><small>CHAPTER ASSESSMENT · 8 QUESTIONS</small><strong>Loops and Iteration</strong><p>Fundamentals of Programming</p><div class="study-tile"><b>Which loop suits a known number of iterations?</b><span>○ &nbsp; for loop &nbsp; · &nbsp; ○ &nbsp; while loop</span><span>○ &nbsp; do-while loop &nbsp; · &nbsp; ○ &nbsp; recursive call</span><em>Check Answer →</em></div></div></div></div>
-</div>
-<div class="snippet-view" id="view-mini-pcs">
-<div class="project-demo demo-pcs" data-demo-project="pcs">
- <div class="demo-topbar"><strong>✦ &nbsp; mini pcs</strong><span>DEMO DATA · Fictional batch</span></div><div class="demo-pcs-nav-static" aria-hidden="true">Assigned batches &nbsp; · &nbsp; Task details</div><div class="demo-tabs" aria-label="Mini PCS preview pages" hidden><button type="button" data-demo-target="batches" aria-pressed="true">Assigned batches</button><button type="button" data-demo-target="tasks" aria-pressed="false">Task details</button></div>
- <div class="demo-pcs-body"><div data-demo-view="batches"><small>THE WORKBENCH</small><strong>Assigned batches</strong><p>Production · My batches</p><div class="pcs-batches"><div class="pcs-card"><b>BATCH-DEMO-041</b><span>Northstar Runner X1</span><small>120 units · Due 20 Nov 2026</small><div class="pcs-progress-label">In progress · 4 / 7 tasks completed</div><em>Continue batch →</em></div><div class="pcs-card"><b>Sync status</b><span>Demo connected</span><small>Last sync · 10:42 AM</small><span>7 tasks · 2 pending updates</span></div></div></div>
- <div data-demo-view="tasks" hidden><small>BATCH DETAILS</small><strong>BATCH-DEMO-041</strong><p>Northstar Runner X1 · 120 units · Due 20 Nov 2026</p><div class="pcs-filters">In progress &nbsp; · &nbsp; 4 / 7 tasks completed</div><div class="pcs-task"><b>Packaging</b><span>Available</span><em>Mark Done</em></div><div class="pcs-task"><b>Dispatch preparation</b><span>Locked</span><small>Earlier steps required</small></div><div class="pcs-task"><b>Inventory update</b><span>Locked</span></div></div><small class="demo-pcs-note">Fictional records · Demo sync state, no live connection.</small></div></div>
 </div>
         </div>
 
@@ -846,7 +849,7 @@
    <!-- ==============================================
         PANEL: KURO (FEATURED #1)
         ============================================== -->
-   <article class="panel" id="kuro" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">Kuro</h2></div><p class="feature-intro">Built for SLAY HACKS 2026 with John Rae Osorio (zap1104), Kuro turns topics, study notes, or PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages) into customizable 9:16 multi-host animated video podcasts with offline PWA storage, browser MP4 export, and a procedural 3D plush guide.</p></header><div class="feature-body"><figure class="chapter-preview"><figcaption>Interactive showcase reconstruction &amp; opt-in Three.js 3D guide · Zero API keys required.</figcaption><div class="project-demo demo-kuro" data-demo-project="kuro" data-kuro-finish="plush">
+   <article class="panel" id="kuro" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">Kuro</h2></div><p class="feature-intro">Built for SLAY HACKS 2026 with John Rae Osorio (zap1104), Kuro turns topics, study notes, or PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages) into customizable 9:16 multi-host animated video podcasts with offline PWA storage, browser MP4 export, and a procedural 3D plush guide.</p></header><div class="feature-body"><figure class="chapter-preview"><div class="chapter-preview-bar"><figcaption>Interactive showcase reconstruction &amp; opt-in Three.js 3D guide · Zero API keys required.</figcaption><button type="button" class="snippet-expand-btn" data-snippet-expand="chapter" data-expand-title="Kuro · Interactive Studio &amp; 3D Guide" aria-label="Expand Kuro interactive preview" title="Expand preview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div><div class="project-demo demo-kuro" data-demo-project="kuro" data-kuro-finish="plush">
  <div class="demo-topbar"><strong>Kuro<span class="kuro-dot">.</span> <em>More voices. Clearer ideas.</em></strong><span>SHOWCASE DATA · Zero-API</span></div>
  <div class="demo-kuro-nav-static" aria-hidden="true">Broadcast Stage &nbsp; · &nbsp; Kuro Studio &nbsp; · &nbsp; AI Failover</div>
  <div class="demo-tabs" aria-label="Kuro preview pages" hidden>
@@ -935,9 +938,10 @@
   </div>
   <div data-demo-view="studio" hidden>
    <div class="kuro-studio-layout">
+    <div class="kuro-studio-stage-mount" data-kuro-studio-stage></div>
     <div class="kuro-studio-controls">
      <div class="kuro-ctrl-row">
-      <small>ART STYLE (6 PROCEDURAL)</small>
+      <small>ART STYLE (6)</small>
       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio art styles">
        <button type="button" data-kuro-art="editorial-vector" aria-pressed="true">Editorial Vector</button>
        <button type="button" data-kuro-art="risograph" aria-pressed="false">Risograph</button>
@@ -947,35 +951,35 @@
        <button type="button" data-kuro-art="sketchbook" aria-pressed="false">Sketchbook</button>
       </div>
      </div>
-     <div class="kuro-ctrl-split">
+     <div class="kuro-ctrl-split kuro-ctrl-split--3">
       <div class="kuro-ctrl-row">
-       <small>CAST</small>
+       <small>BACKDROP (4)</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio backdrops">
+        <button type="button" data-kuro-backdrop="classic-studio" aria-pressed="true">Studio</button>
+        <button type="button" data-kuro-backdrop="classroom" aria-pressed="false">Classroom</button>
+        <button type="button" data-kuro-backdrop="forest" aria-pressed="false">Forest</button>
+        <button type="button" data-kuro-backdrop="observatory" aria-pressed="false">Observatory</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>CAST STYLE (6)</small>
+       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio cast styles">
+        <button type="button" data-kuro-cast="classic" aria-pressed="true">Classic</button>
+        <button type="button" data-kuro-cast="scholar" aria-pressed="false">Scholar</button>
+        <button type="button" data-kuro-cast="noir" aria-pressed="false">Noir</button>
+        <button type="button" data-kuro-cast="pets" aria-pressed="false">Pets</button>
+        <button type="button" data-kuro-cast="robot" aria-pressed="false">Robot</button>
+        <button type="button" data-kuro-cast="astro" aria-pressed="false">Astro</button>
+       </div>
+      </div>
+      <div class="kuro-ctrl-row">
+       <small>HOSTS</small>
        <div class="kuro-chip-group" role="group" aria-label="Kuromates host count">
-        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Kuromates</button>
-        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Kuromates</button>
-       </div>
-      </div>
-      <div class="kuro-ctrl-row">
-       <small>GUIDE FINISH</small>
-       <div class="kuro-chip-group" role="group" aria-label="Kuro Studio guide finish">
-        <button type="button" data-kuro-finish="plush" aria-pressed="true">Plush</button>
-        <button type="button" data-kuro-finish="studio" aria-pressed="false">Studio</button>
+        <button type="button" data-kuro-hosts="2" aria-pressed="true">2 Hosts</button>
+        <button type="button" data-kuro-hosts="3" aria-pressed="false">3 Hosts</button>
        </div>
       </div>
      </div>
-    </div>
-    <div class="kuro-studio-preview" data-kuro-studio-preview data-art="editorial-vector">
-     <div class="kuro-studio-preview-head">
-      <strong data-kuro-art-title>Editorial Vector</strong>
-      <span data-kuro-finish-badge>Plush guide</span>
-     </div>
-     <p class="kuro-studio-hint" data-kuro-art-hint>Lineless geometric silhouettes &amp; rim glow</p>
-     <div class="kuro-cast-row" data-kuro-cast-row>
-      <span class="kuro-host-chip is-maya">Maya <em>Explainer</em></span>
-      <span class="kuro-host-chip is-leo">Leo <em>Questioner</em></span>
-      <span class="kuro-host-chip is-sam" data-kuro-sam-chip hidden>Sam <em>Challenger</em></span>
-     </div>
-     <small class="kuro-studio-meta">6 art styles · 6 casts · 4 backdrops · Live 9:16 export parity</small>
     </div>
    </div>
   </div>
@@ -1001,46 +1005,39 @@
    </div>
   </div>
  </div>
-</div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-kuro"><dl class="f"><div><dt>Role</dt><dd>Co-Creator &amp; Lead · SLAY HACKS 2026 (with John Rae Osorio / zap1104)</dd></div><div><dt>Contribution</dt><dd>Studio UI/UX, 3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and QA.</dd></div><div><dt>Evidence</dt><dd>30/30 suites (500+ assertions), 14/14 Chromium QA (0 errors, 0px overflow at 320px), 8/8 injection tests, 9.5s live Groq failover.</dd></div><div><dt>Limit</dt><dd>Early preview enforces a 3/day generation quota under free-tier Gemini limits; the 2:09 Meet Kuro showcase runs with zero keys.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Hackathon flagship</dd></div><div><dt>Stack</dt><dd>Next.js 16 · React · TS · Three.js · Zod</dd></div><div><dt>Status</dt><dd>Live early preview (zero DB · PWA)</dd></div></dl><div class="rail rail-compact"><div class="rail-l"><a class="act act-live" href="https://meetkuro.vercel.app" target="_blank" rel="noopener noreferrer" aria-label="Launch Live App: Kuro, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14 20 4M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></svg><span>Launch Live App ↗</span></a><a class="act repo-action" href="https://github.com/jendrickcon/kuro" target="_blank" rel="noopener noreferrer" aria-label="View repository: Kuro, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a><a class="act" href="https://youtu.be/3PiPljCNHw4" target="_blank" rel="noopener noreferrer" aria-label="Watch 3:00 Kuro demo video on YouTube, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Watch 3:00 Demo ↗</span></a></div><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Read how it was built</button><a class="act rail-next" href="#udm-radar"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r=".8"/><circle cx="11" cy="11" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="19" cy="7" r=".8"/></svg>Next: UDM-RADAR</a></div></div><section class="case-state case-detail" id="det-kuro" aria-labelledby="det-kuro-h"><h3 id="det-kuro-h" tabindex="-1">Kuro · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Paste notes or upload PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages), pick 2 or 3 Kuromates (Maya, Leo, Sam), customize 6 art styles, 6 casts, and 4 backdrops, then play offline (IndexedDB PWA) or export 9:16 MP4 via WebCodecs + mediabunny.</p><p><strong>Resilience:</strong> Gemini 3.8 Flash → Gemini 3.5 Flash-Lite → optional Groq failover (openai/gpt-oss-120b) inside a 52s budget, paired with Deepgram Aura-2 24 kHz stitched WAV audio.</p><p><strong>Security:</strong> Randomized hex-nonce &lt;study_material&gt; boundaries, strict Zod schemas, bounded repair, zero databases/accounts, and a 3/day quota guard passed 8/8 prompt-injection defenses.</p><p><strong>Verification:</strong> WP-015 passed 30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), and a 9.5s live Groq failover run.</p><p><strong>Team &amp; limits:</strong> Built for SLAY HACKS 2026 by Jendrick Coniconde &amp; John Rae Osorio (zap1104). Live generation uses a 3/day quota; the 2:09 Meet Kuro showcase runs with zero API keys.</p></div><button type="button" class="case-back" aria-controls="sum-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
+</div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-kuro"><dl class="f"><div><dt>Role</dt><dd>Co-Creator &amp; Lead · SLAY HACKS 2026 (with John Rae Osorio / zap1104)</dd></div><div><dt>Contribution</dt><dd>Studio UI/UX, 3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and QA.</dd></div><div><dt>Evidence</dt><dd>30/30 suites (500+ assertions), 14/14 Chromium QA (0 errors, 0px overflow at 320px), 8/8 injection tests, 9.5s live Groq failover.</dd></div><div><dt>Limit</dt><dd>Early preview enforces a 3/day generation quota under free-tier Gemini limits; the 2:09 Meet Kuro showcase runs with zero keys.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Hackathon flagship</dd></div><div><dt>Stack</dt><dd>Next.js 16 · React · TS · Three.js · Zod</dd></div><div><dt>Status</dt><dd>Live early preview (PWA)</dd></div></dl><div class="rail rail--structured"><div class="rail-links"><a class="act act-live" href="https://meetkuro.vercel.app" target="_blank" rel="noopener noreferrer" aria-label="Launch Live App: Kuro, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14 20 4M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></svg><span>Launch Live App</span></a><a class="act repo-action" href="https://github.com/jendrickcon/kuro" target="_blank" rel="noopener noreferrer" aria-label="View repository: Kuro, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>Repository</span></a><a class="act" href="https://youtu.be/3PiPljCNHw4" target="_blank" rel="noopener noreferrer" aria-label="Watch 3:00 Kuro demo video on YouTube, opens in a new tab"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>3:00 Demo</span></a></div><div class="rail-nav"><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg><span>Read how it was built</span></button><a class="act rail-next" href="#udm-radar"><span>Next: UDM-RADAR</span><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div></div><section class="case-state case-detail" id="det-kuro" aria-labelledby="det-kuro-h"><h3 id="det-kuro-h" tabindex="-1">Kuro · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Paste notes or upload PDF/DOCX readings (&lt;= 4 MB, &lt;= 30 pages), pick 2 or 3 Kuromates (Maya, Leo, Sam), customize 6 art styles, 6 casts, and 4 backdrops, then play offline (IndexedDB PWA) or export 9:16 MP4 via WebCodecs + mediabunny.</p><p><strong>Resilience:</strong> Gemini 3.8 Flash → Gemini 3.5 Flash-Lite → optional Groq failover (openai/gpt-oss-120b) inside a 52s budget, paired with Deepgram Aura-2 24 kHz stitched WAV audio.</p><p><strong>Security:</strong> Randomized hex-nonce &lt;study_material&gt; boundaries, strict Zod schemas, bounded repair, zero databases/accounts, and a 3/day quota guard passed 8/8 prompt-injection defenses.</p><p><strong>Verification:</strong> WP-015 passed 30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), and a 9.5s live Groq failover run.</p><p><strong>Team &amp; limits:</strong> Built for SLAY HACKS 2026 by Jendrick Coniconde &amp; John Rae Osorio (zap1104). Live generation uses a 3/day quota; the 2:09 Meet Kuro showcase runs with zero API keys.</p></div><button type="button" class="case-back" aria-controls="sum-kuro" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
 
    <!-- ==============================================
         PANEL: UDM-RADAR
         ============================================== -->
-   <article class="panel" id="udm-radar" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">UDM-RADAR</h2></div><p class="feature-intro">UDM-RADAR is a functional capstone system for students, faculty and administrators to review academic records, trends and advisory projections. It uses a decision tree regressor and synthetic academic data for privacy; predictions support human review rather than making decisions.</p></header><div class="feature-body"><figure class="chapter-preview"><figcaption>Rebuilt from the real interface, using fictional demo data.</figcaption><div class="project-demo demo-radar" data-demo-project="radar">
+   <article class="panel" id="udm-radar" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">UDM-RADAR</h2></div><p class="feature-intro">UDM-RADAR is a functional capstone system for students, faculty and administrators to review academic records, trends and advisory projections. It uses a decision tree regressor and synthetic academic data for privacy; predictions support human review rather than making decisions.</p></header><div class="feature-body"><figure class="chapter-preview"><div class="chapter-preview-bar"><figcaption>Rebuilt from the real interface, using fictional demo data.</figcaption><button type="button" class="snippet-expand-btn" data-snippet-expand="chapter" data-expand-title="UDM-RADAR · Interactive Student Portal" aria-label="Expand UDM-RADAR interactive preview" title="Expand preview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div><div class="project-demo demo-radar" data-demo-project="radar">
  <div class="demo-shell"><div class="demo-sidebar"><img class="demo-logo" src="assets/evidence/udm-radar/logo-sidebar.webp" alt="UDM-RADAR" width="128" height="128" loading="lazy">
  <div class="demo-nav-static" aria-hidden="true"><b>Dashboard</b><span>Performance Trend</span><span>Grades &amp; History</span></div>
  <div class="demo-nav" aria-label="UDM-RADAR preview pages" hidden><button type="button" data-demo-target="dashboard" aria-pressed="true">Dashboard</button><button type="button" data-demo-target="trend" aria-pressed="false">Performance Trend</button><button type="button" data-demo-target="grades" aria-pressed="false">Grades &amp; History</button></div><small>DEMO DATA · Fictional profile</small></div>
  <div class="demo-main"><div class="demo-profile"><b>Juan Dela Cruz · BS Information Technology</b><span>AY 2026–2027 · Semester 1 · DEMO DATA</span></div>
  <div data-demo-view="dashboard"><div class="demo-heading"><strong>Analytics Dashboard</strong><span>Student portal</span></div><div class="demo-advisory"><b>ⓘ Decision-Support Advisory</b><span>Estimates are advisory; human review is required.</span></div><div class="demo-metrics"><div><small>TERM ESTIMATE</small><b>3.15</b></div><div><small>UNITS COMPLETED</small><b>18 / 24</b></div><div><small>STATUS</small><b>On track</b></div></div><div class="demo-card"><b>Current subjects</b><span>Fundamentals of Programming <em>Estimate · 3.15</em></span><span>Web Systems and Technologies <em>Review available</em></span><span>Data Structures and Algorithms <em>Review available</em></span><span>Database Management Systems <em>Review available</em></span><span>Networking Fundamentals <em>Review available</em></span></div></div>
  <div data-demo-view="trend" hidden><div class="demo-heading"><strong>Performance Trend</strong><span>Student portal</span></div><p class="demo-sub">Fundamentals of Programming · current term</p><div class="demo-metrics"><div><small>PRELIM</small><b>2.75</b></div><div><small>MIDTERM</small><b>3.00</b></div><div><small>ESTIMATE</small><b>3.15</b></div></div><div class="demo-card demo-chart"><div class="demo-chart-head"><b>Current progress</b><span class="demo-chart-scale">Scale 1.00–4.00 (4.00 highest)</span></div><svg class="demo-trend-svg" viewBox="0 0 360 110" role="img" aria-label="Current GWA progress: Prelim 2.75, Midterm 3.00, and current estimate 3.15 on a scale from 1.00 to 4.00, where 4.00 is highest. The trend rises across both recorded periods."><title>UDM-RADAR GWA Performance Trend</title><desc>Current GWA progress: Prelim 2.75, Midterm 3.00, and current estimate 3.15 on a scale from 1.00 to 4.00, where 4.00 is highest. The trend rises across both recorded periods.</desc><line class="demo-chart-grid" x1="36" y1="20" x2="352" y2="20"/><line class="demo-chart-grid" x1="36" y1="50" x2="352" y2="50"/><line class="demo-chart-axis" x1="36" y1="80" x2="352" y2="80"/><text class="demo-chart-tick" x="30" y="23" text-anchor="end">4.00</text><text class="demo-chart-tick" x="30" y="53" text-anchor="end">2.50</text><text class="demo-chart-tick" x="30" y="83" text-anchor="end">1.00</text><polygon class="demo-chart-area" points="64,80 64,45 196,40 328,37 328,80"/><line class="demo-chart-line" x1="64" y1="45" x2="196" y2="40"/><line class="demo-chart-line demo-chart-line-est" x1="196" y1="40" x2="328" y2="37"/><circle class="demo-chart-pt" cx="64" cy="45" r="4"/><circle class="demo-chart-pt" cx="196" cy="40" r="4"/><rect class="demo-chart-pt demo-chart-pt-est" x="324" y="33" width="8" height="8" rx="1.5"/><text class="demo-chart-val" x="64" y="34" text-anchor="middle">2.75</text><text class="demo-chart-val" x="196" y="30" text-anchor="middle">3.00</text><text class="demo-chart-val demo-chart-val-est" x="328" y="28" text-anchor="middle">3.15</text><text class="demo-chart-period" x="64" y="98" text-anchor="middle">Prelim</text><text class="demo-chart-period" x="196" y="98" text-anchor="middle">Midterm</text><text class="demo-chart-period" x="328" y="98" text-anchor="middle">Estimate</text></svg><small>18 / 24 units completed · Advisory only</small></div></div>
- <div data-demo-view="grades" hidden><div class="demo-heading"><strong>Grades &amp; Academic History</strong><span>Student portal</span></div><p class="demo-sub">Current semester · 18 / 24 units completed · Showing 1 of 5 subjects</p><div class="demo-card demo-table"><b>Fundamentals of Programming</b><span>Prelim · 2.75 &nbsp; | &nbsp; Midterm · 3.00</span><span>Current estimate · 3.15 &nbsp; | &nbsp; Advisory only</span></div><div class="demo-card"><b>Academic history</b><span>Semester 1 · Review available</span></div></div></div></div></div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-udm-radar"><dl class="f"><div><dt>Role</dt><dd>Project Leader · academic team project</dd></div><div><dt>Contribution</dt><dd>As Project Leader, I set the scope, coordinated tasks, directed the portal and analytics experience, and reviewed and tested the implementation.</dd></div><div><dt>Decision</dt><dd>Present projections as decision support, with human review rather than automatic academic decisions.</dd></div><div><dt>Limit</dt><dd>The system is functional and uses synthetic academic data because real student records are private. It has not been deployed on live institutional records, and predictive outputs remain advisory.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Academic capstone</dd></div><div><dt>Stack</dt><dd>PHP · MySQL · Python</dd></div><div><dt>Status</dt><dd>Functional capstone system</dd></div></dl><div class="rail"><div class="rail-l"><a class="act repo-action" href="https://github.com/jendrickcon/udm-radar" target="_blank" rel="noopener noreferrer" aria-label="View repository: UDM-RADAR, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-udm-radar" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Read how it was built</button><a class="act rail-next" href="#studyquest"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Next: StudyQuest</a></div></div><section class="case-state case-detail" id="det-udm-radar" aria-labelledby="det-udm-radar-h"><h3 id="det-udm-radar-h" tabindex="-1">UDM-RADAR · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Students review grades, trends and estimates; faculty and administrators review academic records and support.</p><p><strong>My work:</strong> As Project Leader, I set scope, coordinated tasks, directed the portal and analytics experience, and reviewed and tested the work.</p><p><strong>Why it matters:</strong> The trend page separates recorded results from progress and estimates. Estimates are advisory; synthetic data protects privacy.</p><p><strong>Testing:</strong> Role-based workflow and browser checks support the review; results apply only to the tested revision.</p><p><strong>Takeaway:</strong> Clear labels and role-specific views support interpretation. Institutional use and real-world outcomes remain unverified.</p></div><button type="button" class="case-back" aria-controls="sum-udm-radar" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
+ <div data-demo-view="grades" hidden><div class="demo-heading"><strong>Grades &amp; Academic History</strong><span>Student portal</span></div><p class="demo-sub">Current semester · 18 / 24 units completed · Showing 1 of 5 subjects</p><div class="demo-card demo-table"><b>Fundamentals of Programming</b><span>Prelim · 2.75 &nbsp; | &nbsp; Midterm · 3.00</span><span>Current estimate · 3.15 &nbsp; | &nbsp; Advisory only</span></div><div class="demo-card"><b>Academic history</b><span>Semester 1 · Review available</span></div></div></div></div></div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-udm-radar"><dl class="f"><div><dt>Role</dt><dd>Project Leader · academic team project</dd></div><div><dt>Contribution</dt><dd>As Project Leader, I set the scope, coordinated tasks, directed the portal and analytics experience, and reviewed and tested the implementation.</dd></div><div><dt>Decision</dt><dd>Present projections as decision support, with human review rather than automatic academic decisions.</dd></div><div><dt>Limit</dt><dd>The system is functional and uses synthetic academic data because real student records are private. It has not been deployed on live institutional records, and predictive outputs remain advisory.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Academic capstone</dd></div><div><dt>Stack</dt><dd>PHP · MySQL · Python</dd></div><div><dt>Status</dt><dd>Functional capstone system</dd></div></dl><div class="rail rail--structured"><div class="rail-links"><a class="act repo-action" href="https://github.com/jendrickcon/udm-radar" target="_blank" rel="noopener noreferrer" aria-label="View repository: UDM-RADAR, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div><div class="rail-nav"><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-udm-radar" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg><span>Read how it was built</span></button><a class="act rail-next" href="#studyquest"><span>Next: StudyQuest</span><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div></div><section class="case-state case-detail" id="det-udm-radar" aria-labelledby="det-udm-radar-h"><h3 id="det-udm-radar-h" tabindex="-1">UDM-RADAR · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Students review grades, trends and estimates; faculty and administrators review academic records and support.</p><p><strong>My work:</strong> As Project Leader, I set scope, coordinated tasks, directed the portal and analytics experience, and reviewed and tested the work.</p><p><strong>Why it matters:</strong> The trend page separates recorded results from progress and estimates. Estimates are advisory; synthetic data protects privacy.</p><p><strong>Testing:</strong> Role-based workflow and browser checks support the review; results apply only to the tested revision.</p><p><strong>Takeaway:</strong> Clear labels and role-specific views support interpretation. Institutional use and real-world outcomes remain unverified.</p></div><button type="button" class="case-back" aria-controls="sum-udm-radar" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
 
    <!-- ==============================================
         PANEL: STUDYQUEST
         ============================================== -->
-   <article class="panel" id="studyquest" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">StudyQuest</h2></div><p class="feature-intro">A gamified team learning platform that turns uploaded study materials into structured courses. Learners move through chapter reviews and assessments, track their progress, and see game-inspired XP and streaks as they study.</p></header><div class="feature-body"><figure class="chapter-preview"><figcaption>Rebuilt from the real interface, using fictional demo data.</figcaption><div class="project-demo demo-study" data-demo-project="study">
+   <article class="panel" id="studyquest" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">StudyQuest</h2></div><p class="feature-intro">A gamified team learning platform that turns uploaded study materials into structured courses. Learners move through chapter reviews and assessments, track their progress, and see game-inspired XP and streaks as they study.</p></header><div class="feature-body"><figure class="chapter-preview"><div class="chapter-preview-bar"><figcaption>Rebuilt from the real interface, using fictional demo data.</figcaption><button type="button" class="snippet-expand-btn" data-snippet-expand="chapter" data-expand-title="StudyQuest · Interactive Learning Platform" aria-label="Expand StudyQuest interactive preview" title="Expand preview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div><div class="project-demo demo-study" data-demo-project="study">
  <div class="demo-topbar"><strong>🎮 StudyQuest</strong><span>DEMO DATA · Fictional learner</span></div><div class="demo-study-nav-static" aria-hidden="true">Dashboard &nbsp; · &nbsp; Create course &nbsp; · &nbsp; Learning path &nbsp; · &nbsp; Review &nbsp; · &nbsp; Quiz</div><div class="demo-tabs" aria-label="StudyQuest preview pages" hidden><button type="button" data-demo-target="dashboard" aria-pressed="true">Dashboard</button><button type="button" data-demo-target="create" aria-pressed="false">Create course</button><button type="button" data-demo-target="path" aria-pressed="false">Learning path</button><button type="button" data-demo-target="review" aria-pressed="false">Review</button><button type="button" data-demo-target="quiz" aria-pressed="false">Quiz</button></div>
  <div class="demo-study-body"><div data-demo-view="dashboard"><small>YOUR STUDY SPACE</small><strong>Welcome back, Alex!</strong><p>Fundamentals of Programming</p><div class="study-dashboard-grid"><div class="study-tile"><b>Loops and Iteration</b><span>Chapter 3 of 5 · Review next</span><div class="study-progress-label">3 / 5 chapters reached</div><em>Continue learning →</em></div><div class="study-tile"><b>Weekly Momentum</b><span>480 XP</span><span>3-day streak</span><em>Keep going</em></div></div></div>
  <div data-demo-view="create" hidden><small>COURSE FORGE</small><strong>Create a New Course</strong><p>Turn study materials into a structured course.</p><div class="study-tile"><b>Fundamentals of Programming</b><span>Programming fundamentals · Study materials</span><span>Study Mode · Practice Assessment Formats</span><em>Create Course →</em></div></div>
  <div data-demo-view="path" hidden><small>YOUR LEARNING PATH</small><strong>Fundamentals of Programming</strong><p>Alex Reyes · 3 / 5 chapters reached</p><div class="study-tile study-row"><b>01</b><span>Variables and Data Types<br><small>Completed</small></span></div><div class="study-tile study-row"><b>02</b><span>Conditional Statements<br><small>Completed</small></span></div><div class="study-tile study-row"><b>03</b><span>Loops and Iteration<br><small>Current · Chapter review</small></span></div><p>Next: Functions and Parameters · Arrays and Collections</p></div>
  <div data-demo-view="review" hidden><small>CHAPTER REVIEW · 3 OF 5</small><strong>Loops and Iteration</strong><p>Fundamentals of Programming</p><div class="study-tile"><b>Key terms</b><span>Loop · condition · iteration</span><b>Key takeaway</b><span>Loops repeat a block of instructions.</span><em>Continue to assessment →</em></div></div>
- <div data-demo-view="quiz" hidden><small>CHAPTER ASSESSMENT · 8 QUESTIONS</small><strong>Loops and Iteration</strong><p>Fundamentals of Programming</p><div class="study-tile"><b>Which loop suits a known number of iterations?</b><span>○ &nbsp; for loop &nbsp; · &nbsp; ○ &nbsp; while loop</span><span>○ &nbsp; do-while loop &nbsp; · &nbsp; ○ &nbsp; recursive call</span><em>Check Answer →</em></div></div></div></div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-studyquest"><dl class="f"><div><dt>Role</dt><dd>Lead Developer · team project</dd></div><div><dt>Contribution</dt><dd>As Lead Developer, I shaped the product concept, directed the UI/UX structure, prioritized features, and reviewed the resulting implementation.</dd></div><div><dt>Decision</dt><dd>Organize learning around structured chapters, assessments and progression.</dd></div><div><dt>Limit</dt><dd>In development; learning outcomes and production use are not established.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Learning application</dd></div><div><dt>Stack</dt><dd>Django · Python · JavaScript</dd></div><div><dt>Status</dt><dd>In development</dd></div></dl><div class="rail"><div class="rail-l"><a class="act repo-action" href="https://github.com/zap1104/studyquest" target="_blank" rel="noopener noreferrer" aria-label="View repository: StudyQuest, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-studyquest" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Read how it was built</button><a class="act rail-next" href="#mini-pcs"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 9h.1m3 0h4m-7 4h.1m3 0h4m-7 4h.1m3 0h4"/></svg>Next: Mini PCS</a></div></div><section class="case-state case-detail" id="det-studyquest" aria-labelledby="det-studyquest-h"><h3 id="det-studyquest-h" tabindex="-1">StudyQuest · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Learners upload study material, review chapters and complete assessments. Progression includes XP and streaks.</p><p><strong>My work:</strong> As Lead Developer, I shaped the concept, directed the UI/UX structure, prioritized features and reviewed work with the team.</p><p><strong>Decision:</strong> Organize chapters and assessments so learners can see where to continue.</p><p><strong>Testing:</strong> An account-attributed change checks processing presentation and draft removal; current passing results are unverified.</p><p><strong>Takeaway:</strong> Processing, navigation and recovery states deserve care alongside the ideal path. Learning outcomes remain unverified.</p></div><button type="button" class="case-back" aria-controls="sum-studyquest" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
-
-   <!-- ==============================================
-        PANEL: MINI PCS
-        ============================================== -->
-   <article class="panel" id="mini-pcs" data-panel><div class="wrap feature-layout"><header class="feature-head"><div><h2 class="feature-title">Mini PCS</h2></div><p class="feature-intro">Built as a practical assessment, this production-control site helps a worker review assigned batches, see task availability and complete eligible work. It connects the workflow to Airtable; the reconstruction below uses fictional records.</p></header><div class="feature-body"><figure class="chapter-preview"><figcaption>Rebuilt from the real interface, using fictional demo data.</figcaption><div class="project-demo demo-pcs" data-demo-project="pcs">
- <div class="demo-topbar"><strong>✦ &nbsp; mini pcs</strong><span>DEMO DATA · Fictional batch</span></div><div class="demo-pcs-nav-static" aria-hidden="true">Assigned batches &nbsp; · &nbsp; Task details</div><div class="demo-tabs" aria-label="Mini PCS preview pages" hidden><button type="button" data-demo-target="batches" aria-pressed="true">Assigned batches</button><button type="button" data-demo-target="tasks" aria-pressed="false">Task details</button></div>
- <div class="demo-pcs-body"><div data-demo-view="batches"><small>THE WORKBENCH</small><strong>Assigned batches</strong><p>Production · My batches</p><div class="pcs-batches"><div class="pcs-card"><b>BATCH-DEMO-041</b><span>Northstar Runner X1</span><small>120 units · Due 20 Nov 2026</small><div class="pcs-progress-label">In progress · 4 / 7 tasks completed</div><em>Continue batch →</em></div><div class="pcs-card"><b>Sync status</b><span>Demo connected</span><small>Last sync · 10:42 AM</small><span>7 tasks · 2 pending updates</span></div></div></div>
- <div data-demo-view="tasks" hidden><small>BATCH DETAILS</small><strong>BATCH-DEMO-041</strong><p>Northstar Runner X1 · 120 units · Due 20 Nov 2026</p><div class="pcs-filters">In progress &nbsp; · &nbsp; 4 / 7 tasks completed</div><div class="pcs-task"><b>Packaging</b><span>Available</span><em>Mark Done</em></div><div class="pcs-task"><b>Dispatch preparation</b><span>Locked</span><small>Earlier steps required</small></div><div class="pcs-task"><b>Inventory update</b><span>Locked</span></div></div><small class="demo-pcs-note">Fictional records · Demo sync state, no live connection.</small></div></div><div class="chapter-proof"><span>Assessment records are private.</span></div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-mini-pcs"><dl class="f"><div><dt>Role</dt><dd>Assessment Project Developer</dd></div><div><dt>Contribution</dt><dd>Built for a practical assessment using permitted AI-assisted development, with the Airtable connection and final workflow configured and reviewed by me.</dd></div><div><dt>Decision</dt><dd>Make task states and available actions clear to the worker.</dd></div><div><dt>Limit</dt><dd>Assessment material and records are not displayed; no assessment outcome is claimed.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Practical assessment</dd></div><div><dt>Stack</dt><dd>Next.js · TypeScript · Airtable</dd></div><div><dt>Status</dt><dd>Assessment project</dd></div></dl><div class="rail"><div class="rail-l"><a class="act" href="#contact" aria-label="Ask about it: Mini PCS"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>Ask about it</a></div><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-mini-pcs" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg>Read how it was built</button><a class="act rail-next" href="#other-projects"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M3.5 7V5h17v2M9 11h6"/></svg>Next: Other Projects</a></div></div><section class="case-state case-detail" id="det-mini-pcs" aria-labelledby="det-mini-pcs-h"><h3 id="det-mini-pcs-h" tabindex="-1">Mini PCS · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> A worker reviews batches and task states, starts a batch and marks eligible work done through the Airtable-connected site.</p><p><strong>My work:</strong> I connected Airtable and guided the layout and labels for the assessment.</p><p><strong>Decision:</strong> Show task availability clearly; prerequisites keep locked work unavailable.</p><p><strong>Testing:</strong> Mocked checks cover task locks, record handling and Airtable pagination; they were not rerun for this portfolio.</p><p><strong>Takeaway:</strong> Responsive layouts and clear task states support the workflow. Assessment instructions, records and configuration remain private.</p></div><button type="button" class="case-back" aria-controls="sum-mini-pcs" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
+ <div data-demo-view="quiz" hidden><small>CHAPTER ASSESSMENT · 8 QUESTIONS</small><strong>Loops and Iteration</strong><p>Fundamentals of Programming</p><div class="study-tile"><b>Which loop suits a known number of iterations?</b><span>○ &nbsp; for loop &nbsp; · &nbsp; ○ &nbsp; while loop</span><span>○ &nbsp; do-while loop &nbsp; · &nbsp; ○ &nbsp; recursive call</span><em>Check Answer →</em></div></div></div></div></figure><div class="case" data-case><div class="case-state case-summary" id="sum-studyquest"><dl class="f"><div><dt>Role</dt><dd>Lead Developer · team project</dd></div><div><dt>Contribution</dt><dd>As Lead Developer, I shaped the product concept, directed the UI/UX structure, prioritized features, and reviewed the resulting implementation.</dd></div><div><dt>Decision</dt><dd>Organize learning around structured chapters, assessments and progression.</dd></div><div><dt>Limit</dt><dd>In development; learning outcomes and production use are not established.</dd></div></dl><dl class="pf"><div><dt>Type</dt><dd>Learning application</dd></div><div><dt>Stack</dt><dd>Django · Python · JavaScript</dd></div><div><dt>Status</dt><dd>In development</dd></div></dl><div class="rail rail--structured"><div class="rail-links"><a class="act repo-action" href="https://github.com/zap1104/studyquest" target="_blank" rel="noopener noreferrer" aria-label="View repository: StudyQuest, opens in a new tab"><svg class="action-icon repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div><div class="rail-nav"><button type="button" class="case-toggle" aria-expanded="false" aria-controls="det-studyquest" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.7 4.8 6.5 4.5 3.5 5.4v13.1c3-.9 6.2-.6 8.5 1.1 2.3-1.7 5.5-2 8.5-1.1V5.4c-3-.9-6.2-.6-8.5 1.1Z"/><path d="M12 6.5v13"/></svg><span>Read how it was built</span></button><a class="act rail-next" href="#other-projects"><span>Next: Other Projects</span><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div></div><section class="case-state case-detail" id="det-studyquest" aria-labelledby="det-studyquest-h"><h3 id="det-studyquest-h" tabindex="-1">StudyQuest · how it was built</h3><div class="case-copy"><p><strong>Workflow:</strong> Learners upload study material, review chapters and complete assessments. Progression includes XP and streaks.</p><p><strong>My work:</strong> As Lead Developer, I shaped the concept, directed the UI/UX structure, prioritized features and reviewed work with the team.</p><p><strong>Decision:</strong> Organize chapters and assessments so learners can see where to continue.</p><p><strong>Testing:</strong> An account-attributed change checks processing presentation and draft removal; current passing results are unverified.</p><p><strong>Takeaway:</strong> Processing, navigation and recovery states deserve care alongside the ideal path. Learning outcomes remain unverified.</p></div><button type="button" class="case-back" aria-controls="sum-studyquest" hidden><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>Back to summary</button></section></div></div></div></article>
 
    <!-- ==============================================
         PANEL: OTHER PROJECTS
         ============================================== -->
    <article class="panel" id="other-projects" data-panel><div class="wrap media-index">
-    <div class="media-title"><div><h2>Smaller builds</h2></div><p>Personal projects and Hub experiments.</p></div>
-    <section aria-labelledby="personal-heading"><h3 class="media-heading" id="personal-heading">Personal projects</h3><div class="media-personal">
+    <div class="media-title"><div><h2>Smaller builds</h2></div><p>Personal projects, assessments, and Hub experiments.</p></div>
+    <section aria-labelledby="personal-heading"><h3 class="media-heading" id="personal-heading">Personal &amp; assessment builds</h3><div class="media-personal media-personal--4">
      <article class="media-entry media-feature"><figure><a class="audiary-image-link media-image-link" href="assets/evidence/supporting/audiary-explore.webp" aria-label="Open the full Audiary screenshot" data-media-title="Audiary · Full screenshot" data-media-alt="Full Audiary Explore screen showing its offline demo collection" data-media-width="495" data-media-height="1100"><img src="assets/evidence/supporting/audiary-explore.webp" alt="Audiary Explore screen showing its offline demo collection" width="495" height="1100" loading="lazy"></a></figure><div class="media-copy"><span class="media-status">Android demo</span><h4>Audiary</h4><p>Music discovery and song-linked memories with an offline demo.</p><a class="repo-action" href="https://github.com/jendrickcon/Audiary" target="_blank" rel="noopener noreferrer" aria-label="View repository: Audiary, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></article>
+     <article class="media-entry media-compact"><div class="media-copy"><span class="media-status">Practical assessment</span><h4>Mini PCS</h4><p>Production-control batch workflow in Next.js, TypeScript, and Airtable. Records remain private.</p><a class="media-primary-link" href="#contact"><span>Ask about it</span> <span aria-hidden="true">▸</span></a></div></article>
      <article class="media-entry media-compact"><div class="media-copy"><span class="media-status">Android prerelease</span><h4>LAYA</h4><p>AR garden and balance-puzzle prototype; device verification pending.</p><p class="media-pending">No capture yet.</p><a class="repo-action" href="https://github.com/jendrickcon/LAYA" target="_blank" rel="noopener noreferrer" aria-label="View repository: LAYA, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></article>
      <article class="media-entry media-compact"><div class="media-copy"><span class="media-status">Android MVP</span><h4>Waffle’s Nine Lives</h4><p>A top-down action roguelike with rooms, enemies and nine lives.</p><p class="media-pending">No capture yet.</p><a class="repo-action" href="https://github.com/jendrickcon/waffles-nine-lives-demo" target="_blank" rel="noopener noreferrer" aria-label="View repository: Waffle’s Nine Lives, opens in a new tab"><svg class="ico repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>View repository</span></a></div></article>
     </div></section>
@@ -1259,6 +1256,22 @@
    <a class="btn-ghost" href="assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF in browser</a>
    <p class="resume-dialog-error" role="status" hidden></p>
   </div>
+ </div>
+</dialog>
+
+<dialog class="snippet-modal" id="snippet-expand-dialog" aria-labelledby="snippet-modal-title">
+ <div class="snippet-modal-panel">
+  <div class="snippet-modal-bar">
+   <div class="snippet-modal-heading">
+    <span class="snippet-modal-kicker mono">INTERACTIVE PREVIEW</span>
+    <h3 id="snippet-modal-title" data-snippet-modal-title>Project Preview</h3>
+   </div>
+   <button type="button" class="snippet-modal-close" data-snippet-modal-close aria-label="Close expanded preview">
+    <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    <span>Close</span>
+   </button>
+  </div>
+  <div class="snippet-modal-mount" id="snippet-modal-mount"></div>
  </div>
 </dialog>
 

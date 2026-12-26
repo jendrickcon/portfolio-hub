@@ -148,12 +148,14 @@ Agents must never ship any of the following without explicit owner approval:
 
 ---
 
-## 9. Recorded Contradictions (Live `240e8d6` Baseline — Scheduled for WPs)
+## 9. Recorded Contradictions (WP-001 to WP-004 Status)
 
-These known deviations exist in `240e8d6` and are scheduled cleanly in `docs/ROADMAP.md` rather than silently patched ad-hoc:
-- `professional/style.css` still applies `--neu-raise` / `--neu-raise-sm` drop shadows on Dark Ink controls (`WP-002`).
-- `.chapter-preview` (`16px`) → `.demo-kuro` (`5px`) → `.kuro-broadcast-card` (`8px`) breaks concentric radii (`WP-002`).
-- Horizontal `.enh` runway collapses on `1280×800` laptops (`WP-003`).
-- `#entry-gate` & `#about` still carry eyebrow/pill clutter, 3 hero CTAs, and outdated OJT availability copy (`WP-001`).
-- Expanded Kuro Studio modal clips `Custom Names` below the `1280×800` fold (`WP-004`).
-- `professional/style.css` (3,377 lines) contains stacked legacy override layers to consolidate (`WP-002`).
+Resolved and verified in headless Chromium across `1280×800`, `1440×900`, `1920×1080`, `640×480` CRT embed, `390×844`, and `320×667`:
+- ~~`professional/style.css` still applies `--neu-raise` / `--neu-raise-sm` drop shadows on Dark Ink controls (`WP-002`).~~ **Resolved:** Dark Ink uses tonal steps + hairline borders + `inset 0 1px 0 rgba(255,255,255,.06)` (`--overlay-shadow` reserved for floating overlays); Light Drafting Paper keeps tactile paper elevation.
+- ~~`.chapter-preview` (`16px`) → `.demo-kuro` (`5px`) → `.kuro-broadcast-card` (`8px`) breaks concentric radii (`WP-002`).~~ **Resolved:** Concentric `16px → 8px → 6px` radii and `1px` neutral image outlines applied.
+- ~~Horizontal `.enh` runway collapses on `1280×800` laptops (`WP-003`).~~ **Resolved:** Short-desktop runway tuning (`@media (min-width: 1024px) and (max-height: 840px)`) keeps `enh === true` and `.work-island` visible at both `1280×800` (`#kuro` `detH = 400px`, `#other-projects` `scrollH = 704px` with `Smaller builds` clear beneath `.work-island`) and `1440×900`.
+- ~~`#entry-gate` & `#about` still carry eyebrow/pill clutter, 3 hero CTAs, and outdated OJT availability copy (`WP-001`).~~ **Resolved:** Deslopped sentence-case Entry Gate (with fixed-clipped fluid halos, zero scrollbar), concrete `#about` builder headline, 2 CTAs, calm 4-item `Flagship & live builds` anchor, hero orbs removed, and outdated OJT-seeking copy retired.
+- ~~Expanded Kuro Studio modal clips `Custom Names` below the `1280×800` fold (`WP-004`).~~ **Resolved:** Compact swatch grid (`42px`) + inline `Hosts` / `Custom Names` row fits cleanly above the fold (`680px ≤ 724px`).
+
+Remaining non-blocking maintenance follow-up:
+- `professional/style.css` dead legacy selectors (`.fact-avail-dot`, `.entry-meta-pill`, `.about-status-pill`, `.about-ambient`, `.about-orb*`, `.about-eyebrow-row`) were pruned; full structural consolidation of older stacked `.btn` / `.rail` / `.entry-*` cascade layers remains an optional future refactor.

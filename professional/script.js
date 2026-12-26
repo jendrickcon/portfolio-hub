@@ -367,7 +367,7 @@
   const KURO_FAILOVER_STATES = {
     normal: {
       title: 'Primary Path · Gemini 3.8 Flash + Deepgram Aura-2',
-      body: 'Study notes or PDF/DOCX text (<= 4 MB, <= 30 pages) are wrapped inside a per-request hex nonce before Gemini 3.8 Flash generates a strict Zod-validated script stitched into 24 kHz WAV audio inside a 52s budget.',
+      body: 'Study notes or PDF/DOCX text (≤ 4 MB, ≤ 30 pages) are wrapped inside a per-request hex nonce before Gemini 3.8 Flash generates a strict Zod-validated script stitched into 24 kHz WAV audio inside a 52s budget.',
       proof: 'Verified WP-015: 30/30 suites (500+ assertions) · Zero databases or accounts · 3/day quota guard',
       steps: {
         fence: { cls: 'is-ok', val: 'Random hex' },
@@ -1638,7 +1638,7 @@
 
   /* Snippet interactive state controller */
   const snippetData = {
-    'kuro': { tag: 'Kuro · Broadcast studio', href: '#kuro', caption: 'Meet Kuro showcase cues & on-demand 3D guide · Zero-API preview.' },
+    'kuro': { tag: 'Kuro · Broadcast studio', href: '#kuro', caption: 'Meet Kuro showcase cues & opt-in 3D guide.' },
     'udm-radar': { tag: 'UDM-RADAR · Student portal', href: '#udm-radar', caption: 'Current CCS student interface · fictional demo data.' },
     'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' }
   };

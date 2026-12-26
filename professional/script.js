@@ -1127,6 +1127,11 @@
     const kuroEmbedControllers = scopedProjectId === 'kuro'
       ? initKuroDemos(mainEl, { scoped: true, notifyHeight })
       : [];
+    if (scopedProjectId === 'udm-radar' || scopedProjectId === 'studyquest') {
+      import('/professional/project-demos.js')
+        .then(mod => { mod.initProjectDemos(mainEl, { notifyHeight }); notifyHeight(); })
+        .catch(() => {});
+    }
 
     window.addEventListener('message', event => {
       if (event.origin !== window.location.origin) return;
@@ -1908,128 +1913,10 @@
 
   initKuroDemos(document, { scoped: false });
 
-  /* UDM-RADAR & StudyQuest Interactive Expanded Modal Controls (live state survives teleportation) */
-  (() => {
-    const RADAR_SERIES = {
-      term: { sub: 'Term GWA · All 5 synthetic subjects', prelim: 2.69, midterm: 2.91, est: 3.01 },
-      it101: { sub: 'IT 101 · Fundamentals of Programming', prelim: 2.75, midterm: 3.00, est: 3.15 },
-      it102: { sub: 'IT 102 · Web Systems & Technologies', prelim: 2.90, midterm: 3.05, est: 3.10 },
-      it201: { sub: 'IT 201 · Data Structures & Algorithms', prelim: 2.25, midterm: 2.50, est: 2.65 },
-    };
-    const gwaToY = (val) => (80 - ((val - 1.0) / 3.0) * 60).toFixed(1);
-
-    document.querySelectorAll('.demo-radar[data-demo-project="radar"]').forEach(demo => {
-      const noteEl = demo.querySelector('[data-radar-triage-note]');
-      const rows = [...demo.querySelectorAll('[data-radar-row-note]')];
-      rows.forEach(row => {
-        const pick = () => {
-          rows.forEach(r => r.classList.toggle('is-selected', r === row));
-          if (noteEl) noteEl.textContent = row.dataset.radarRowNote;
-        };
-        row.addEventListener('click', pick);
-        row.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
-        });
-      });
-
-      const selectEl = demo.querySelector('[data-radar-subject]');
-      const subEl = demo.querySelector('[data-radar-trend-sub]');
-      const pVal = demo.querySelector('[data-radar-prelim]');
-      const mVal = demo.querySelector('[data-radar-midterm]');
-      const eVal = demo.querySelector('[data-radar-estimate]');
-      const area = demo.querySelector('[data-radar-area]');
-      const l1 = demo.querySelector('[data-radar-l1]');
-      const l2 = demo.querySelector('[data-radar-l2]');
-      const pt1 = demo.querySelector('[data-radar-p1]');
-      const pt2 = demo.querySelector('[data-radar-p2]');
-      const pt3 = demo.querySelector('[data-radar-p3]');
-      const v1 = demo.querySelector('[data-radar-v1]');
-      const v2 = demo.querySelector('[data-radar-v2]');
-      const v3 = demo.querySelector('[data-radar-v3]');
-      const readout = demo.querySelector('[data-radar-readout]');
-
-      let currentSeries = RADAR_SERIES.it101;
-      const updateReadout = (period) => {
-        if (!readout) return;
-        const val = period === 'Prelim' ? currentSeries.prelim : period === 'Midterm' ? currentSeries.midterm : currentSeries.est;
-        const tag = period === 'Estimate' ? 'Advisory projection (human review)' : 'Recorded synthetic period';
-        readout.textContent = `${period}: ${val.toFixed(2)} / 4.00 · ${tag}`;
-      };
-
-      const applySeries = (key) => {
-        const s = RADAR_SERIES[key] || RADAR_SERIES.it101;
-        currentSeries = s;
-        const y1 = gwaToY(s.prelim), y2 = gwaToY(s.midterm), y3 = gwaToY(s.est);
-        if (subEl) subEl.textContent = s.sub;
-        if (pVal) pVal.textContent = s.prelim.toFixed(2);
-        if (mVal) mVal.textContent = s.midterm.toFixed(2);
-        if (eVal) eVal.textContent = s.est.toFixed(2);
-        if (area) area.setAttribute('points', `64,80 64,${y1} 196,${y2} 328,${y3} 328,80`);
-        if (l1) { l1.setAttribute('y1', y1); l1.setAttribute('y2', y2); }
-        if (l2) { l2.setAttribute('y1', y2); l2.setAttribute('y2', y3); }
-        if (pt1) pt1.setAttribute('cy', y1);
-        if (pt2) pt2.setAttribute('cy', y2);
-        if (pt3) pt3.setAttribute('y', (parseFloat(y3) - 4.5).toFixed(1));
-        if (v1) { v1.setAttribute('y', (parseFloat(y1) - 10).toFixed(1)); v1.textContent = s.prelim.toFixed(2); }
-        if (v2) { v2.setAttribute('y', (parseFloat(y2) - 10).toFixed(1)); v2.textContent = s.midterm.toFixed(2); }
-        if (v3) { v3.setAttribute('y', (parseFloat(y3) - 10).toFixed(1)); v3.textContent = s.est.toFixed(2); }
-        if (readout) readout.textContent = `Showing ${s.sub} · Hover or focus a point for period details.`;
-      };
-
-      if (selectEl) {
-        selectEl.value = 'it101';
-        selectEl.addEventListener('change', () => applySeries(selectEl.value));
-      }
-      [[pt1, 'Prelim'], [pt2, 'Midterm'], [pt3, 'Estimate']].forEach(([el, label]) => {
-        if (!el) return;
-        el.addEventListener('pointerenter', () => updateReadout(label));
-        el.addEventListener('focus', () => updateReadout(label));
-      });
-    });
-
-    document.querySelectorAll('.demo-study[data-demo-project="study"]').forEach((demo, idx) => {
-      // Make radio group names unique per demo instance so overview & panel never collide
-      demo.querySelectorAll('input[type="radio"]').forEach(r => { r.name = `sq-q-${idx}`; });
-      demo.querySelectorAll('[data-demo-jump]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const target = demo.querySelector(`.demo-tabs [data-demo-target="${btn.dataset.demoJump}"]`);
-          if (target) target.click();
-        });
-      });
-
-      const quizWrap = demo.querySelector('[data-sq-quiz]');
-      if (!quizWrap) return;
-      const checkBtn = quizWrap.querySelector('[data-sq-check]');
-      const feedbackEl = quizWrap.querySelector('[data-sq-feedback]');
-      const radios = [...quizWrap.querySelectorAll('input[type="radio"]')];
-      radios.forEach(r => {
-        r.addEventListener('change', () => {
-          if (feedbackEl) {
-            feedbackEl.textContent = '';
-            feedbackEl.className = 'sq-quiz-feedback';
-          }
-        });
-      });
-      if (checkBtn) {
-        checkBtn.addEventListener('click', () => {
-          const picked = radios.find(r => r.checked);
-          if (!feedbackEl) return;
-          if (!picked) {
-            feedbackEl.textContent = 'Choose an option first to check your answer.';
-            feedbackEl.className = 'sq-quiz-feedback is-warn';
-            return;
-          }
-          if (picked.value === 'for') {
-            feedbackEl.textContent = 'Correct! A for loop fits a known number of iterations (+25 XP · demo).';
-            feedbackEl.className = 'sq-quiz-feedback is-ok';
-          } else {
-            feedbackEl.textContent = 'Not quite — try again! Think about which loop tracks an explicit start, stop, and step count.';
-            feedbackEl.className = 'sq-quiz-feedback is-err';
-          }
-        });
-      }
-    });
-  })();
+  /* UDM-RADAR & StudyQuest Repo-Fidelity Controllers (state survives teleportation) */
+  import('/professional/project-demos.js')
+    .then(mod => mod.initProjectDemos(document))
+    .catch(() => {});
 
   /* Expandable Floating Snippet Modal (Live DOM teleportation so state & 3D Kuro survive expand/collapse) */
   (() => {

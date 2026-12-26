@@ -55,6 +55,12 @@ Legacy paths `/professional/*` and `/portfolio/*` redirect (`308`) to `/`.
 - Single-row action bar: **Left** `View repository` (GitHub mark) · **Middle** `How it was built` (tactile button wrapper, no `"Read"`) · **Right** `Launch Live App` (`Kuro`: `https://meetkuro.vercel.app`, `StudyQuest`: `https://studyquest-prototype.onrender.com/`, `UDM-RADAR`: clean 2-control balance with no fake live link).
 - Secondary links (e.g., Kuro's `Watch 3:00 Demo` → `https://youtu.be/3PiPljCNHw4`) live inside the `How it was built` detail view beside `Back to summary`.
 
+### 3D. Contained vs. Expanded Interactive Snippets (WP-007B / WP-008+)
+- **Contained inline snippets (`#overview` & inline project panels):** Keep all tabs compact and height-locked so switching tabs never pushes `#overview` downward into `"More experiments"` or breaks the `1280×800` horizontal runway.
+- **Secondary controls gated by expand:** Place deep form rows (e.g., `LENGTH`, `Preview Episode →`), playback/transport bars (`Play/Pause`, scrub slider, `CC`, camera modes), export notes, calculators, and dense toolbars behind `.kuro-expanded-only` / `.snippet-expanded-only`.
+- **Expanded floating modal (`.project-demo.is-expanded`):** Unlocks the full repo-fidelity experience with live state preserved across DOM teleportation and zero clipping above `1280×800`.
+- **Clean orb/lens interactions:** Never mount overlapping technical tag pills over headings or avatar clusters; report orb personality lines in the dedicated speech bubble and expose combo metadata via `data-*` and `aria-label`.
+
 ---
 
 ## 4. Explicit Exclusions

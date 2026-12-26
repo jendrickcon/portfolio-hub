@@ -107,6 +107,12 @@ Self-hosted local variable fonts (`professional/assets/fonts/`):
   - `--radius-pill: 999px` (reserved strictly for segmented toggles / status chips, never forced onto rectangular cards)
 - **Image Outlines:** Apply a crisp `1px` neutral outline (`oklch(1 0 0 / 0.10)` in Dark, `oklch(0 0 0 / 0.10)` in Light) on screenshots and portrait imagery.
 
+### Contained vs. Expanded Interactive Snippets (Permanent Rule)
+- **Height-locked inline previews (`#overview` & inline project panels):** Inline snippets act as compact, height-budgeted windows into each project; switching tabs must stay close to the default tab height (`≤ 28px` variance) and never push downward into neighboring sections (such as `#overview`'s `"More experiments"` strip).
+- **Hide secondary chrome inline:** Move deep form rows (`LENGTH`, submit CTAs), playback/transport toolbars (`Play/Pause`, scrubbers, `CC`, camera switchers), export notes, calculators, and dense consoles behind `.kuro-expanded-only` / `.snippet-expanded-only` so inline views remain calm and balanced.
+- **Unlock full repo-fidelity controls on expand:** Opening the floating modal (`.project-demo.is-expanded`) reveals the full interactive workflow — deep forms, playback/camera/caption controls, visual swatch grids, custom names, and secondary notes — while preserving live state across teleportation.
+- **Zero overlapping floating labels:** Interactive lenses and compact avatar clusters (such as `Meet the Kuromates` Venn orbs) never float technical metadata pills over headings or adjacent avatars; surface personality or combo updates cleanly through the dedicated speech bubble or `aria-label`.
+
 ---
 
 ## 6. Iconography & Imagery

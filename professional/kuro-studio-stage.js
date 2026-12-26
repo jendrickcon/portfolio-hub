@@ -780,6 +780,37 @@ export function getKuroSwatchMarkup(kind, value) {
   return `<svg viewBox="0 0 220 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="220" height="72" fill="#1A142C"/><path d="M74 62 L74 32 A36 36 0 0 1 146 32 L146 62 Z" fill="#2A1F44"/><rect x="88" y="13" width="44" height="14" rx="4" fill="#1D1633" stroke="#38E8FF" stroke-width="1.5"/><rect x="96" y="18.5" width="28" height="3.2" rx="1.6" fill="#FF6B57"/><rect x="0" y="56" width="220" height="6" fill="#B8603F"/><rect x="0" y="62" width="220" height="10" fill="#4B2230"/></svg>`;
 }
 
+export function renderKuroHostOrbLens(hostKey, combo = {}, { reducedMotion = true } = {}) {
+  const safeKey = hostKey === 'leo' || hostKey === 'sam' ? hostKey : 'maya';
+  const artStyle = combo.artStyle in KURO_STUDIO_ART_STYLES ? combo.artStyle : 'editorial-vector';
+  const castStyle = combo.castStyle in KURO_STUDIO_CASTS ? combo.castStyle : 'classic';
+  const backdrop = combo.backdrop in KURO_STUDIO_BACKDROPS ? combo.backdrop : 'classic-studio';
+  const isNoir = castStyle === 'noir';
+  const isPixel = artStyle === 'pixel-art';
+  uidSeq += 1;
+  const uid = `ko${uidSeq}`;
+  const hostMeta = HOST_LINES[safeKey] || HOST_LINES.maya;
+  return `
+    <svg class="kuro-orb-lens-svg" viewBox="240 132 160 156" preserveAspectRatio="xMidYMid slice"
+         aria-hidden="true" ${isPixel ? 'shape-rendering="crispEdges"' : ''}>
+      ${buildDefs(uid, artStyle, isNoir, reducedMotion)}
+      ${renderBackdrop(uid, backdrop, artStyle, castStyle, reducedMotion, 640, 340, false)}
+      ${renderHost({
+        uid,
+        hostKey: safeKey,
+        displayName: hostMeta.defaultName,
+        cx: 320,
+        baseY: 280,
+        scale: 1.06,
+        castStyle,
+        artStyle,
+        isSpeaking: true,
+        reducedMotion: true,
+      })}
+    </svg>
+  `;
+}
+
 export function renderKuroStudioStage(containerEl, state) {
   if (!containerEl) return;
   const artStyle = state.artStyle in KURO_STUDIO_ART_STYLES ? state.artStyle : 'editorial-vector';
@@ -789,6 +820,9 @@ export function renderKuroStudioStage(containerEl, state) {
   const activeSpeaker = (hostCount === 3 && state.speaker === 'sam') || state.speaker === 'leo' ? state.speaker : 'maya';
   const reducedMotion = Boolean(state.reducedMotion);
   const isPortrait = state.aspect === 'portrait';
+  const cameraMode = state.cameraMode === 'focus' || state.cameraMode === 'split' ? state.cameraMode : 'wide';
+  const hideCaptions = Boolean(state.hideCaptions);
+  const hideCaptionBar = Boolean(state.hideCaptionBar);
   const displayNames = state.displayNames || {};
 
   const isNoir = castStyle === 'noir';
@@ -815,81 +849,128 @@ export function renderKuroStudioStage(containerEl, state) {
         { key: 'leo', cx: isPortrait ? 392 : 436, scale: isPortrait ? 0.92 : 1.05 },
       ];
 
-  const hostsMarkup = hosts.map((h) => renderHost({
-    uid,
-    hostKey: h.key,
-    displayName: resolveDisplayName(h.key, displayNames),
-    cx: h.cx,
-    baseY: 274,
-    scale: h.scale,
-    castStyle,
-    artStyle,
-    isSpeaking: h.key === activeSpeaker,
-    reducedMotion,
-  })).join('');
-
-  let finishOverlay = '';
-  if (isRiso) {
-    finishOverlay = `
-      <rect x="0" y="0" width="640" height="340" fill="url(#ks-riso-paper-${uid})" pointer-events="none"/>
-      <rect x="4" y="4" width="632" height="332" fill="none" stroke="${isNoir ? '#71717A' : RISO_PALETTE.coral}" stroke-width="1.5" stroke-dasharray="10 6" opacity="0.45" pointer-events="none"/>
-    `;
-  } else if (isPaper) {
-    finishOverlay = `
-      <rect x="0" y="0" width="640" height="340" fill="url(#ks-paper-grain-${uid})" pointer-events="none"/>
-    `;
-  } else if (isClay) {
-    finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-clay-grain-${uid})" pointer-events="none"/>`;
-  } else if (isPixel) {
-    finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-px-grid-${uid})" pointer-events="none"/>`;
-  } else if (!isSketch) {
-    finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-spot-${uid})" pointer-events="none"/>`;
-  }
+  const activeHostObj = hosts.find(h => h.key === activeSpeaker) || hosts[0];
+  const partnerHostObj = hosts.find(h => h.key !== activeSpeaker) || hosts[1] || hosts[0];
 
   const speakerInfo = HOST_LINES[activeSpeaker] || HOST_LINES.maya;
   const speakerName = resolveDisplayName(activeSpeaker, displayNames);
   const styleInfo = KURO_STUDIO_ART_STYLES[artStyle];
   const castInfo = KURO_STUDIO_CASTS[castStyle];
   const bgInfo = KURO_STUDIO_BACKDROPS[backdrop];
+  const captionText = typeof state.captionOverride === 'string' ? state.captionOverride : speakerInfo.line;
 
-  // Camera framing: Wide (640×340) vs 9:16 Portrait crop centered cleanly on hosts
-  const viewBox = isPortrait ? '170 -50 300 533' : '0 0 640 340';
-  const badgeX = isPortrait ? 182 : 14;
-  const badgeY = isPortrait ? -34 : 12;
-  const badgeText = `${styleInfo.title.toUpperCase()} · ${castInfo.title.toUpperCase()}`;
-  const badgeW = Math.max(138, 24 + badgeText.length * 6.5);
-  const nameplatesMarkup = hosts.map((h) => renderHostNameplate({
-    hostKey: h.key,
-    displayName: resolveDisplayName(h.key, displayNames),
-    cx: h.cx,
-    baseY: 274,
-    castStyle,
-    artStyle,
-    isSpeaking: h.key === activeSpeaker,
-    isPortrait,
-  })).join('');
+  let svgInner = '';
+  let viewBox = isPortrait ? '170 -50 300 533' : '0 0 640 340';
+  let badgeX = isPortrait ? 182 : 14;
+  let badgeY = isPortrait ? -34 : 12;
+  const camLabel = cameraMode === 'focus' ? 'FOCUS' : cameraMode === 'split' ? 'SPLIT' : '';
+  const badgeText = camLabel
+    ? `${camLabel} · ${styleInfo.title.toUpperCase()}`
+    : `${styleInfo.title.toUpperCase()} · ${castInfo.title.toUpperCase()}`;
+  const badgeW = Math.max(122, 24 + badgeText.length * 6.5);
+
+  if (cameraMode === 'split' && !isPortrait) {
+    const leftId = `ks-spl-${uid}`;
+    const rightId = `ks-spr-${uid}`;
+    svgInner = `
+      ${buildDefs(uid, artStyle, isNoir, reducedMotion)}
+      <clipPath id="${leftId}"><rect x="0" y="0" width="318" height="340"/></clipPath>
+      <clipPath id="${rightId}"><rect x="322" y="0" width="318" height="340"/></clipPath>
+      <g clip-path="url(#${leftId})">
+        <g transform="translate(${(160 - activeHostObj.cx * 1.04).toFixed(1)} -12) scale(1.04)">
+          ${renderBackdrop(uid, backdrop, artStyle, castStyle, reducedMotion, 640, 340, false)}
+          ${renderHost({ uid, hostKey: activeHostObj.key, displayName: speakerName, cx: activeHostObj.cx, baseY: 274, scale: 1.08, castStyle, artStyle, isSpeaking: true, reducedMotion })}
+          ${renderDeskOverlay({ artStyle, castStyle, hostCount: 2, activeSpeaker, isPortrait: false })}
+          ${renderHostNameplate({ hostKey: activeHostObj.key, displayName: speakerName, cx: activeHostObj.cx, baseY: 274, castStyle, artStyle, isSpeaking: true, isPortrait: false })}
+        </g>
+      </g>
+      <g clip-path="url(#${rightId})">
+        <g transform="translate(${(480 - partnerHostObj.cx * 1.04).toFixed(1)} -12) scale(1.04)">
+          ${renderBackdrop(uid, backdrop, artStyle, castStyle, reducedMotion, 640, 340, false)}
+          ${renderHost({ uid, hostKey: partnerHostObj.key, displayName: resolveDisplayName(partnerHostObj.key, displayNames), cx: partnerHostObj.cx, baseY: 274, scale: 1.08, castStyle, artStyle, isSpeaking: false, reducedMotion })}
+          ${renderDeskOverlay({ artStyle, castStyle, hostCount: 2, activeSpeaker, isPortrait: false })}
+          ${renderHostNameplate({ hostKey: partnerHostObj.key, displayName: resolveDisplayName(partnerHostObj.key, displayNames), cx: partnerHostObj.cx, baseY: 274, castStyle, artStyle, isSpeaking: false, isPortrait: false })}
+        </g>
+      </g>
+      <rect x="318" y="0" width="4" height="340" fill="${isSketch ? SKETCHBOOK_PALETTE.ink : '#0b0a09'}"/>
+      <rect x="${badgeX}" y="${badgeY}" width="${badgeW.toFixed(1)}" height="24" rx="${isPixel ? 0 : 12}" fill="${isSketch ? '#FFFFFF' : 'rgba(10,14,22,0.82)'}" stroke="${isSketch ? SKETCHBOOK_PALETTE.ink : 'rgba(255,255,255,0.22)'}" stroke-width="1.2"/>
+      <text x="${badgeX + 12}" y="${badgeY + 16}" fill="${isSketch ? SKETCHBOOK_PALETTE.ink : '#F8FAFC'}" font-family="IBM Plex Mono, monospace" font-size="10.2" font-weight="700">${esc(badgeText)}</text>
+    `;
+  } else {
+    const hostsMarkup = hosts.map((h) => renderHost({
+      uid,
+      hostKey: h.key,
+      displayName: resolveDisplayName(h.key, displayNames),
+      cx: h.cx,
+      baseY: 274,
+      scale: h.scale,
+      castStyle,
+      artStyle,
+      isSpeaking: h.key === activeSpeaker,
+      reducedMotion,
+    })).join('');
+
+    let finishOverlay = '';
+    if (isRiso) {
+      finishOverlay = `
+        <rect x="0" y="0" width="640" height="340" fill="url(#ks-riso-paper-${uid})" pointer-events="none"/>
+        <rect x="4" y="4" width="632" height="332" fill="none" stroke="${isNoir ? '#71717A' : RISO_PALETTE.coral}" stroke-width="1.5" stroke-dasharray="10 6" opacity="0.45" pointer-events="none"/>
+      `;
+    } else if (isPaper) {
+      finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-paper-grain-${uid})" pointer-events="none"/>`;
+    } else if (isClay) {
+      finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-clay-grain-${uid})" pointer-events="none"/>`;
+    } else if (isPixel) {
+      finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-px-grid-${uid})" pointer-events="none"/>`;
+    } else if (!isSketch) {
+      finishOverlay = `<rect x="0" y="0" width="640" height="340" fill="url(#ks-spot-${uid})" pointer-events="none"/>`;
+    }
+
+    if (cameraMode === 'focus' && !isPortrait) {
+      const fx = Math.max(0, Math.min(340, activeHostObj.cx - 150));
+      viewBox = `${fx} 94 300 226`;
+      badgeX = fx + 10;
+      badgeY = 102;
+    }
+
+    const nameplatesMarkup = hosts.map((h) => renderHostNameplate({
+      hostKey: h.key,
+      displayName: resolveDisplayName(h.key, displayNames),
+      cx: h.cx,
+      baseY: 274,
+      castStyle,
+      artStyle,
+      isSpeaking: h.key === activeSpeaker,
+      isPortrait,
+    })).join('');
+
+    svgInner = `
+      ${buildDefs(uid, artStyle, isNoir, reducedMotion)}
+      ${renderBackdrop(uid, backdrop, artStyle, castStyle, reducedMotion, 640, 340, isPortrait)}
+      ${hostsMarkup}
+      ${renderDeskOverlay({ artStyle, castStyle, hostCount, activeSpeaker, isPortrait })}
+      ${nameplatesMarkup}
+      <g pointer-events="none">
+        <rect x="${badgeX}" y="${badgeY}" width="${badgeW.toFixed(1)}" height="24" rx="${isPixel ? 0 : 12}" fill="${isSketch ? '#FFFFFF' : 'rgba(10,14,22,0.78)'}" stroke="${isSketch ? SKETCHBOOK_PALETTE.ink : 'rgba(255,255,255,0.2)'}" stroke-width="1.2"/>
+        <text x="${badgeX + 12}" y="${badgeY + 16}" fill="${isSketch ? SKETCHBOOK_PALETTE.ink : '#F8FAFC'}" font-family="IBM Plex Mono, monospace" font-size="10.2" font-weight="700">${esc(badgeText)}</text>
+      </g>
+      ${finishOverlay}
+    `;
+  }
 
   containerEl.innerHTML = `
-    <div class="kuro-studio-canvas-wrap${isPortrait ? ' is-portrait' : ''}" data-art="${artStyle}" data-cast="${castStyle}" data-backdrop="${backdrop}">
+    <div class="kuro-studio-canvas-wrap${isPortrait ? ' is-portrait' : ''}" data-art="${artStyle}" data-cast="${castStyle}" data-backdrop="${backdrop}" data-camera="${cameraMode}">
       <svg class="kuro-studio-svg" viewBox="${viewBox}" role="img"
            aria-label="Kuro Studio preview: ${esc(styleInfo.title)} art style, ${esc(castInfo.title)} cast, ${esc(bgInfo.title)} backdrop with ${hostCount} hosts. ${esc(speakerName)} speaking."
            ${isPixel ? 'shape-rendering="crispEdges"' : ''}>
-        ${buildDefs(uid, artStyle, isNoir, reducedMotion)}
-        ${renderBackdrop(uid, backdrop, artStyle, castStyle, reducedMotion, 640, 340, isPortrait)}
-        ${hostsMarkup}
-        ${renderDeskOverlay({ artStyle, castStyle, hostCount, activeSpeaker, isPortrait })}
-        ${nameplatesMarkup}
-        <g pointer-events="none">
-          <rect x="${badgeX}" y="${badgeY}" width="${badgeW.toFixed(1)}" height="24" rx="${isPixel ? 0 : 12}" fill="${isSketch ? '#FFFFFF' : 'rgba(10,14,22,0.78)'}" stroke="${isSketch ? SKETCHBOOK_PALETTE.ink : 'rgba(255,255,255,0.2)'}" stroke-width="1.2"/>
-          <text x="${badgeX + 12}" y="${badgeY + 16}" fill="${isSketch ? SKETCHBOOK_PALETTE.ink : '#F8FAFC'}" font-family="IBM Plex Mono, monospace" font-size="10.2" font-weight="700">${esc(badgeText)}</text>
-        </g>
-        ${finishOverlay}
+        ${svgInner}
       </svg>
-      <div class="kuro-studio-caption-bar">
+      ${hideCaptionBar ? '' : `
+      <div class="kuro-studio-caption-bar${hideCaptions ? ' is-hidden' : ''}">
         <span class="kuro-studio-speaker-dot" style="--dot-color:${speakerInfo.color}" aria-hidden="true"></span>
-        <p class="kuro-studio-live-line"><strong>${esc(speakerName)}:</strong> ${esc(speakerInfo.line)}</p>
-        <span class="kuro-studio-click-hint">Click a host</span>
-      </div>
+        <p class="kuro-studio-live-line">${hideCaptions ? '<em>Captions hidden · Click CC to resume.</em>' : `<strong>${esc(speakerName)}:</strong> ${esc(captionText)}`}</p>
+        ${state.hideHint ? '' : '<span class="kuro-studio-click-hint">Click a host</span>'}
+      </div>`}
     </div>
   `;
 }

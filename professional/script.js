@@ -523,19 +523,27 @@
   const activeKuroControllers = new Set();
   let kuro3dModulePromise = null;
   let kuroStudioModulePromise = null;
+  let kuroAppDemoModulePromise = null;
 
   function loadKuro3dModule() {
     if (!kuro3dModulePromise) {
-      kuro3dModulePromise = import('./kuro-mascot-3d.js').catch(() => import('/professional/kuro-mascot-3d.js'));
+      kuro3dModulePromise = import('/professional/kuro-mascot-3d.js');
     }
     return kuro3dModulePromise;
   }
 
   function loadKuroStudioModule() {
     if (!kuroStudioModulePromise) {
-      kuroStudioModulePromise = import('./kuro-studio-stage.js').catch(() => import('/professional/kuro-studio-stage.js'));
+      kuroStudioModulePromise = import('/professional/kuro-studio-stage.js');
     }
     return kuroStudioModulePromise;
+  }
+
+  function loadKuroAppDemoModule() {
+    if (!kuroAppDemoModulePromise) {
+      kuroAppDemoModulePromise = import('/professional/kuro-app-demo.js');
+    }
+    return kuroAppDemoModulePromise;
   }
 
   function initKuroDemos(rootEl, { scoped = false, notifyHeight = null } = {}) {
@@ -548,17 +556,6 @@
     demos.forEach(demo => {
       if (demo.dataset.kuroBound === '1') return;
       demo.dataset.kuroBound = '1';
-
-      const broadcastCard = demo.querySelector('.kuro-broadcast-card');
-      const sceneLabelEl = demo.querySelector('[data-kuro-scene-label]');
-      const speakerPillEl = demo.querySelector('[data-kuro-speaker-pill]');
-      const monitorEl = demo.querySelector('[data-kuro-monitor]');
-      const linePrimaryEl = demo.querySelector('[data-kuro-line-primary]');
-      const lineSecondaryEl = demo.querySelector('[data-kuro-line-secondary]');
-      const captionBox = demo.querySelector('[data-kuro-caption-box]');
-      const captionOff = demo.querySelector('[data-kuro-caption-off]');
-      const ccBtn = demo.querySelector('[data-kuro-cc-toggle]');
-      const beatBtns = [...demo.querySelectorAll('[data-kuro-beat]')];
 
       const svgHost = demo.querySelector('[data-kuro-svg-host]');
       const host3d = demo.querySelector('[data-kuro-3d-host]');
@@ -582,7 +579,7 @@
       let threeInstance = null;
       let isLaunching = false;
       let crtMode = scoped ? (html.dataset.crtMode || null) : null;
-      let squishTimer = 0;
+      let appDemo = null;
       const studioState = {
         artStyle: 'editorial-vector',
         backdrop: 'classic-studio',
@@ -600,6 +597,27 @@
       const backdropSwatchGrid = demo.querySelector('[data-kuro-swatches="backdrop"]');
       let swatchesBuilt = false;
       let studioRenderer = null;
+
+      const setTab = (target) => {
+        const nav = demo.querySelector('.demo-tabs');
+        const btn = nav ? nav.querySelector(`[data-demo-target="${target}"]`) : null;
+        if (!btn) return;
+        const buttons = [...nav.querySelectorAll('[data-demo-target]')];
+        const pages = [...demo.querySelectorAll('[data-demo-view]')];
+        const change = () => {
+          buttons.forEach(item => item.setAttribute('aria-pressed', String(item === btn)));
+          pages.forEach(page => { page.hidden = page.dataset.demoView !== target; });
+          appDemo?.onTabChange?.(target);
+        };
+        if (scoped) {
+          change();
+          if (notifyHeight) notifyHeight();
+        } else {
+          const container = demo.closest('.snippet-body, .chapter-preview');
+          if (container) resizePreview(container, change);
+          else change();
+        }
+      };
 
       const syncStudioButtons = () => {
         demo.querySelectorAll('[data-kuro-art]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroArt === studioState.artStyle)));
@@ -738,9 +756,11 @@
           launchBtn.setAttribute('aria-pressed', 'false');
         }
         if (announceRelease) {
-          setStatus(scoped && crtMode === '3d'
+          const msg = scoped && crtMode === '3d'
             ? 'Switch to 2D workstation mode to launch 3D Kuro inside CRT'
-            : '2.5D guide restored · WebGL released');
+            : '2.5D guide restored · WebGL released';
+          setStatus(msg);
+          if (!(scoped && crtMode === '3d')) appDemo?.onSpeech?.('Back to 2.5D! Ready when you are.');
         }
         if (notifyHeight) notifyHeight();
       };
@@ -753,6 +773,7 @@
           launchBtn.textContent = 'Loading 3D…';
         }
         setStatus('Loading procedural 3D plush Kuro…');
+        appDemo?.onSpeech?.('Spinning up the 3D plush studio…');
 
         // Keep at most one active 3D Kuro WebGL context on the page at a time.
         [...activeKuroControllers].forEach(other => {
@@ -781,23 +802,30 @@
             onReady(info) {
               const modeTag = motionMq.matches ? '3D static (reduced motion)' : (info.mode === 'software-webgl' ? '3D Plush (compat)' : '3D Plush');
               setStatus(`${modeTag} · Hover to gaze · Tap 5× for *POOF!*`);
+              appDemo?.onSpeech?.('Hi in 3D! Spin me or tap 5 times.');
             },
             onFinishChange(nextMode, meta) {
               syncFinish(nextMode, { notifyThree: false });
               if (!meta?.viaPoof) {
                 setStatus(`3D ${nextMode === 'plush' ? 'Plush' : 'Studio'} finish active · Tap 5× for *POOF!*`);
+                appDemo?.onSpeech?.(nextMode === 'plush' ? 'Cozy Plush finish!' : 'Crisp Studio finish!');
               }
             },
             onPoke({ step, comboTarget }) {
               setStatus(`Boing! (${step}/${comboTarget} toward *POOF!*)`);
+              appDemo?.onSpeech?.(`Boing! (${step}/${comboTarget} toward *POOF!*)`);
             },
             onPoof({ nextFinishMode }) {
-              setStatus(`*POOF!* Kuro transformed to ${nextFinishMode === 'plush' ? 'Plush' : 'Studio'} finish!`);
+              const msg = `*POOF!* Transformed to ${nextFinishMode === 'plush' ? 'Plush' : 'Studio'} finish!`;
+              setStatus(msg);
+              appDemo?.onSpeech?.(msg);
             },
             onFallback(_reason, message) {
               failedImmediately = true;
               teardown3D(false);
-              setStatus(message || '3D unavailable; restored 2D Kuro guide.');
+              const msg = message || '3D unavailable; restored 2D Kuro guide.';
+              setStatus(msg);
+              appDemo?.onSpeech?.('Staying in cozy 2.5D mode.');
             },
           });
 
@@ -818,54 +846,9 @@
           isLaunching = false;
           teardown3D(false);
           setStatus('Could not load 3D Kuro module; keeping 2D guide.');
+          appDemo?.onSpeech?.('Keeping 2.5D guide active.');
         }
       };
-
-      const setBeat = key => {
-        const beat = KURO_BEATS[key];
-        if (!beat) return;
-        beatBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroBeat === key)));
-        if (broadcastCard) broadcastCard.dataset.kuroScene = key;
-        if (sceneLabelEl) sceneLabelEl.textContent = beat.sceneLabel;
-        if (speakerPillEl) speakerPillEl.textContent = beat.speaker;
-        if (monitorEl) monitorEl.textContent = beat.monitor;
-        if (linePrimaryEl) {
-          linePrimaryEl.innerHTML = '';
-          const s = document.createElement('strong');
-          s.textContent = beat.primarySpeaker + ':';
-          linePrimaryEl.append(s, ' ' + beat.primaryText);
-        }
-        if (lineSecondaryEl) {
-          lineSecondaryEl.innerHTML = '';
-          const s = document.createElement('strong');
-          s.textContent = beat.secondarySpeaker + ':';
-          lineSecondaryEl.append(s, ' ' + beat.secondaryText);
-        }
-        if (notifyHeight) notifyHeight();
-      };
-
-      beatBtns.forEach(btn => {
-        btn.addEventListener('click', () => setBeat(btn.dataset.kuroBeat));
-      });
-
-      if (ccBtn) {
-        ccBtn.addEventListener('click', () => {
-          const next = ccBtn.getAttribute('aria-pressed') !== 'true';
-          ccBtn.setAttribute('aria-pressed', String(next));
-          if (captionBox) captionBox.hidden = !next;
-          if (captionOff) captionOff.hidden = next;
-          if (notifyHeight) notifyHeight();
-        });
-      }
-
-      if (svgHost) {
-        svgHost.addEventListener('click', () => {
-          if (motionMq.matches) return;
-          svgHost.classList.add('is-squished');
-          clearTimeout(squishTimer);
-          squishTimer = setTimeout(() => svgHost.classList.remove('is-squished'), 210);
-        });
-      }
 
       finishBtns.forEach(btn => {
         btn.addEventListener('click', () => syncFinish(btn.dataset.kuroFinish));
@@ -936,9 +919,6 @@
         });
       });
 
-      syncStudioButtons();
-      renderStudioStage();
-
       failoverBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           const st = KURO_FAILOVER_STATES[btn.dataset.kuroFailover];
@@ -971,9 +951,41 @@
         motionMq.addEventListener('change', onMotionChange);
       }
 
+      loadKuroAppDemoModule().then(mod => {
+        if (!demo.isConnected || appDemo) return;
+        appDemo = mod.attachKuroAppDemo(demo, {
+          motionMq,
+          notifyHeight,
+          setTab,
+          getStudioState: () => studioState,
+          setStudioState: (patch) => {
+            Object.assign(studioState, patch);
+            syncStudioButtons();
+            renderStudioStage();
+          },
+          syncStudioUI: syncStudioButtons,
+          renderStudioStage,
+          buildSwatchGrids,
+          getCurrentFinish: () => currentFinish,
+          syncFinish,
+          launch3D,
+          teardown3D,
+          is3dActive: () => Boolean(threeInstance),
+          syncLaunchGuard,
+        });
+        demo.dataset.kuroAppReady = '1';
+        if (notifyHeight) notifyHeight();
+      }).catch(() => {
+        syncStudioButtons();
+        renderStudioStage();
+      });
+
       const ctrl = {
         demo,
         teardown3D,
+        onTabChange(nextTab) {
+          appDemo?.onTabChange?.(nextTab);
+        },
         setCrtMode(nextMode) {
           crtMode = nextMode === '3d' || nextMode === '2d' ? nextMode : null;
           if (crtMode) html.dataset.crtMode = crtMode;
@@ -1076,6 +1088,7 @@
       lastSelectionRevision = pointerRevision;
       buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       pages.forEach(page => { page.hidden = page.dataset.demoView !== button.dataset.demoTarget; });
+      demo._kuroController?.onTabChange?.(button.dataset.demoTarget);
       notifyHeight();
     };
     const scheduleHover = (button, event) => {
@@ -1747,7 +1760,7 @@
 
   /* Snippet interactive state controller */
   const snippetData = {
-    'kuro': { tag: 'Kuro · Broadcast studio', href: '#kuro', caption: 'Meet Kuro showcase cues & opt-in 3D guide.' },
+    'kuro': { tag: 'Kuro · Podcast studio', href: '#kuro', caption: 'Home, Create/Studio, Episodes & AI Failover · Local showcase.' },
     'udm-radar': { tag: 'UDM-RADAR · Student portal', href: '#udm-radar', caption: 'Current CCS student interface · fictional demo data.' },
     'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' }
   };
@@ -1867,6 +1880,7 @@
       const change = () => {
         buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
         pages.forEach(page => { page.hidden = page.dataset.demoView !== button.dataset.demoTarget; });
+        demo._kuroController?.onTabChange?.(button.dataset.demoTarget);
       };
       const container = demo.closest('.snippet-body, .chapter-preview');
       if (container) resizePreview(container, change);

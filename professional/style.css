@@ -3563,6 +3563,218 @@ html[data-embed-project] .snippet-expand-btn{
 .sq-quiz-feedback.is-err{color:var(--study-danger)}
 .sq-quiz-feedback.is-warn{color:var(--study-warning)}
 
+/* =======================================================
+   WP-008: UDM-RADAR & STUDYQUEST REPO-FIDELITY ADDITIONS
+   Strict contained inline height-lock vs expanded theater
+   ======================================================= */
+.project-demo:not(.is-expanded) .radar-expanded-only,
+.project-demo:not(.is-expanded) .study-expanded-only{display:none !important}
+.project-demo.is-expanded .study-expanded-only.sq-path-split{display:grid !important}
+.project-demo.is-expanded .study-expanded-only.sq-quiz-shell{display:flex !important}
+.project-demo.is-expanded .study-expanded-only.sq-forge-grid{display:grid !important}
+.project-demo.is-expanded .radar-expanded-only.radar-ref-legend{display:flex !important}
+.project-demo.is-expanded .sq-quiz-card[hidden],
+.project-demo.is-expanded .sq-dungeon-card[hidden]{display:none !important}
+
+/* Tight inline height-lock tuning so every tab stays <=28px of Tab 1 across 1280 & 1440 */
+.project-demo.demo-radar:not(.is-expanded) [data-demo-view="trend"]{gap:4px}
+.project-demo.demo-radar:not(.is-expanded) [data-demo-view="trend"] .demo-sub{margin:0;font-size:9px;line-height:1.15}
+.project-demo.demo-radar:not(.is-expanded) [data-demo-view="trend"] .demo-metrics{gap:5px}
+.project-demo.demo-radar:not(.is-expanded) [data-demo-view="trend"] .demo-metrics>div{padding:4px 6px}
+.project-demo.demo-radar:not(.is-expanded) [data-demo-view="trend"] .demo-metrics b{font-size:12.5px}
+.project-demo.demo-radar:not(.is-expanded) .demo-chart{padding:4px 7px;gap:2px}
+.project-demo.demo-radar:not(.is-expanded) .demo-chart-head{font-size:9.5px;line-height:1.15}
+.project-demo.demo-radar:not(.is-expanded) .demo-chart small.radar-inline-only{font-size:9px;line-height:1.15}
+html:not([data-embed-project]) .project-demo.demo-radar:not(.is-expanded) .demo-trend-svg{max-height:112px}
+.project-demo:not(.is-expanded) .sq-path-compact{display:flex;flex-direction:column;gap:4px}
+.project-demo:not(.is-expanded) .sq-path-compact .study-row{padding:5px 8px;gap:7px}
+.project-demo:not(.is-expanded) .sq-path-compact .study-row>b{width:20px;height:20px;font-size:9px}
+.project-demo:not(.is-expanded) .sq-path-compact .study-row span{font-size:9.5px}
+
+/* UDM-RADAR icons, reference lines, filters, Grades term switcher & Goal Calculator */
+.radar-ico{width:13px;height:13px;flex:none;color:var(--demo-primary)}
+.radar-ico-label{display:inline-flex;align-items:center;gap:5px}
+.demo-chart-ref{fill:none;stroke-width:1.1;stroke-dasharray:3 3;opacity:.85}
+.demo-chart-ref--dl{stroke:var(--demo-positive)}
+.demo-chart-ref--magna{stroke:var(--demo-warning)}
+.demo-chart-ref-lbl{fill:var(--demo-warning);font-size:6.8px;font-weight:700;font-variant-numeric:tabular-nums}
+.demo-chart-ref-lbl--dl{fill:var(--demo-positive)}
+.radar-ref-legend{flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:10px;font-weight:600;color:var(--demo-text-muted)}
+.radar-ref-legend .is-dl{color:var(--demo-positive)}
+.radar-ref-legend .is-magna{color:var(--demo-warning)}
+.radar-filter-row{display:flex;flex-wrap:wrap;gap:4px}
+.radar-filter-row button{
+  padding:4px 9px;
+  min-height:28px;
+  border-radius:999px;
+  border:1px solid var(--demo-border);
+  background:var(--demo-muted-surface);
+  color:var(--demo-text);
+  font:600 10.5px/1 var(--sans);
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.radar-filter-row button[aria-pressed="true"]{background:var(--demo-primary);border-color:var(--demo-primary);color:var(--demo-primary-ink)}
+.radar-filter-row button:hover:not([aria-pressed="true"]){border-color:var(--demo-primary)}
+.radar-filter-row button:active,.radar-target-pills button:active,.sq-chip-btn:active,.sq-btn-primary:active,.sq-btn-secondary:active,.sq-mini-card:active,.sq-ch-btn:active,.sq-inline-opts button:active,.sq-dng-choices button:active,.sq-mode-pill button:active{transform:scale(.96)}
+.radar-filter-row button:focus-visible,.radar-target-pills button:focus-visible,.radar-calc-sliders input:focus-visible,.radar-subject-select select:focus-visible{outline:2px solid var(--demo-primary);outline-offset:2px}
+.radar-table tbody tr[hidden]{display:none}
+.radar-triage-note{margin:8px 0 0;padding:7px 10px;border-radius:6px;background:var(--demo-muted-surface);font-size:11px;font-weight:600;color:var(--demo-text)}
+.radar-gwa-pill{font-size:11px;color:var(--demo-text-muted);font-variant-numeric:tabular-nums}
+.radar-gwa-pill strong{color:var(--demo-primary)}
+.radar-badge--high{background:rgba(198,40,40,.16);color:#B91C1C}
+[data-theme="dark"] .radar-badge--high{color:#FCA5A5}
+.radar-calc-inline{gap:5px}
+.radar-target-pills{display:flex;flex-wrap:wrap;gap:4px}
+.radar-target-pills button{
+  padding:4px 8px;
+  min-height:24px;
+  border-radius:6px;
+  border:1px solid var(--demo-border);
+  background:var(--demo-muted-surface);
+  color:var(--demo-text);
+  font:700 10px/1 var(--mono);
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.radar-target-pills button[aria-pressed="true"]{background:var(--demo-primary);border-color:var(--demo-primary);color:var(--demo-primary-ink)}
+.radar-inline-calc-out{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:3px;border-top:1px solid var(--demo-table-border);font-size:10px;font-variant-numeric:tabular-nums}
+.radar-inline-calc-out strong{color:var(--demo-text);font-size:10px}
+.radar-calc-bench{display:flex;flex-direction:column;gap:12px}
+.radar-calc-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.radar-calc-formula{font:600 10.5px/1 var(--mono);color:var(--demo-positive);font-variant-numeric:tabular-nums}
+.radar-calc-sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.radar-slider-field{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--demo-text-muted)}
+.radar-slider-field span{display:flex;justify-content:space-between;align-items:baseline}
+.radar-slider-field strong{font:700 13px/1 var(--mono);color:var(--demo-text);font-variant-numeric:tabular-nums}
+.radar-slider-field input[type="range"]{width:100%;accent-color:var(--demo-primary);cursor:pointer}
+.radar-calc-targets{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.radar-calc-targets small{font:700 9.5px/1 var(--mono);color:var(--demo-text-muted);letter-spacing:.05em}
+.project-demo.is-expanded .radar-target-pills button{min-height:32px;padding:6px 11px;font-size:11px}
+.radar-calc-banner{display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:8px;border:1px solid var(--demo-border);background:var(--demo-muted-surface);border-left:4px solid var(--demo-positive);font-variant-numeric:tabular-nums}
+.radar-calc-banner[data-status="achieved"]{border-left-color:#10B981}
+.radar-calc-banner[data-status="unreachable"]{border-left-color:#DC2626}
+.radar-calc-banner strong{font-size:13.5px;color:var(--demo-text)}
+.radar-calc-banner span{font-size:11px;color:var(--demo-text-muted)}
+.radar-calc-track{height:8px;border-radius:999px;background:color-mix(in srgb,var(--demo-border) 55%,transparent);overflow:hidden}
+.radar-calc-track>span{display:block;height:100%;border-radius:999px;background:var(--demo-positive);transition:width 180ms ease}
+.radar-calc-track>span[data-status="achieved"]{background:#10B981}
+.radar-calc-track>span[data-status="unreachable"]{background:#DC2626}
+
+/* StudyQuest interactive shelf, Course Forge, Path split, Review gate, 3Q Quiz & Dungeon Quest */
+.sq-btn-secondary{
+  border:1px solid var(--study-border);
+  border-radius:8px;
+  padding:7px 12px;
+  min-height:32px;
+  font:600 11.5px/1 var(--sans);
+  background:var(--study-bg);
+  color:var(--study-text);
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.sq-btn-secondary:hover{border-color:var(--study-primary)}
+.sq-btn-secondary.is-done{background:rgba(40,203,181,.16);border-color:var(--study-success);color:var(--study-success)}
+.sq-btn-secondary:focus-visible,.sq-mini-card:focus-visible,.sq-chip-btn:focus-visible,.sq-ch-btn:focus-visible,.sq-mode-pill button:focus-visible,.sq-inline-opts button:focus-visible,.sq-dng-choices button:focus-visible,.sq-dng-reset-link:focus-visible{outline:2px solid var(--study-accent);outline-offset:2px}
+.sq-btn-primary.is-highlighted{box-shadow:0 0 0 2px var(--study-accent)}
+button.sq-mini-card{text-align:left;cursor:pointer;width:100%;transition:border-color 140ms ease,background-color 140ms ease}
+button.sq-mini-card[aria-pressed="true"]{border-color:var(--study-primary);background:color-mix(in srgb,var(--study-primary) 12%,var(--study-surface))}
+button.sq-mini-card:hover:not([aria-pressed="true"]){border-color:var(--study-accent)}
+.sq-courses-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sq-span-2{grid-column:1 / -1}
+.sq-field-label{display:flex;flex-direction:column;gap:5px}
+.sq-forge-input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--study-border);background:var(--study-bg);color:var(--study-text);font:600 12.5px/1.2 var(--sans);outline:none}
+.sq-forge-input:focus{border-color:var(--study-primary)}
+.sq-chip-btn{padding:5px 10px;min-height:28px;border-radius:999px;font:600 10.5px/1 var(--sans);border:1px solid var(--study-border);background:var(--study-bg);color:var(--study-muted);cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.sq-chip-btn[aria-pressed="true"]{background:var(--study-primary-strong);border-color:var(--study-primary-strong);color:#FFFFFF}
+.sq-chip-btn:hover:not([aria-pressed="true"]){border-color:var(--study-primary);color:var(--study-text)}
+.sq-forge-file{display:block;margin-top:6px;font-style:normal;font-size:10px;color:var(--study-accent-text)}
+.sq-forge-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.sq-forge-foot small{font-size:10.5px;color:var(--study-muted)}
+.sq-forge-output{padding:11px 13px;border-radius:10px;border:1px solid var(--study-accent);background:var(--study-surface);display:flex;flex-direction:column;gap:8px}
+.sq-forge-output[hidden]{display:none !important}
+.sq-forge-preview-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px}
+.sq-forge-preview-head strong{font-size:13px;color:var(--study-text)}
+.sq-forge-preview-head span,.sq-forge-output small{font:600 10px/1.2 var(--mono);color:var(--study-accent-text)}
+.sq-forge-preview-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0}
+.sq-forge-preview-list li{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;background:var(--study-bg);border:1px solid var(--study-border);font-size:10.5px;color:var(--study-text)}
+.sq-forge-preview-list b{font:700 9.5px/1 var(--mono);color:var(--study-primary)}
+.sq-path-split{grid-template-columns:minmax(0,1.4fr) minmax(200px,.9fr);gap:12px;align-items:start}
+.sq-roadmap{display:flex;flex-direction:column;gap:7px;list-style:none;margin:0;padding:0}
+.sq-roadmap li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:10px;background:var(--study-surface);border:1px solid var(--study-border)}
+.sq-roadmap li.is-unlocked{border-color:var(--study-success)}
+.sq-ch-btn,.sq-ch-static{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:inherit;text-align:left;padding:0;flex:1 1 auto;min-width:0}
+.sq-ch-btn{cursor:pointer}
+.sq-ch-btn>b,.sq-ch-static>b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;font:700 11px/1 var(--mono);background:var(--study-bg);color:var(--study-muted)}
+.sq-roadmap li.is-done b{background:var(--study-success);color:#FFFFFF}
+.sq-roadmap li.is-current b{background:var(--study-primary-strong);color:#FFFFFF}
+.sq-roadmap li.is-unlocked b{background:var(--study-accent);color:#0B0F19}
+.sq-ch-btn>div,.sq-ch-static>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sq-ch-btn strong,.sq-ch-static strong{font-size:12px;color:var(--study-text)}
+.sq-ch-btn span,.sq-ch-static span{font-size:10.5px;color:var(--study-muted)}
+.sq-ch-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sq-path-detail{display:flex;flex-direction:column;gap:6px;padding:13px;border-radius:12px;background:var(--study-surface);border:1px solid var(--study-border)}
+.sq-path-detail strong{font-size:14.5px;color:var(--study-text)}
+.sq-path-detail em{font-style:normal;font-size:11px;font-weight:600;color:var(--study-accent-text)}
+.sq-path-detail p{margin:0;font-size:12px;line-height:1.45;color:var(--study-muted)}
+.sq-review-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:4px}
+.sq-review-foot span{font-size:11.5px;font-weight:600;color:var(--study-success);flex:1 1 auto}
+.sq-inline-opts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.sq-inline-opts button{padding:5px 6px;min-height:24px;border-radius:6px;border:1px solid var(--study-border);background:var(--study-bg);color:var(--study-text);font:600 9.5px/1.1 var(--sans);cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}
+.sq-inline-opts button[aria-pressed="true"]{border-color:var(--study-primary);background:var(--study-primary-strong);color:#FFFFFF}
+.sq-inline-fb{font-size:9.5px;font-weight:600;color:var(--study-muted)}
+.sq-inline-fb.is-ok{color:var(--study-success)}
+.sq-inline-fb.is-err{color:var(--study-danger)}
+.sq-quiz-shell{flex-direction:column;gap:12px}
+.sq-quiz-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.sq-quiz-header strong{font-size:16px;color:var(--study-text)}
+.sq-mode-pill{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:var(--study-surface);border:1px solid var(--study-border)}
+.sq-mode-pill button{border:0;border-radius:999px;padding:6px 12px;min-height:30px;font:600 11.5px/1 var(--sans);background:transparent;color:var(--study-muted);cursor:pointer;transition:background-color 140ms ease,color 140ms ease}
+.sq-mode-pill button[aria-pressed="true"]{background:var(--study-primary-strong);color:#FFFFFF}
+.sq-quiz-top{display:flex;flex-direction:column;gap:4px}
+.sq-quiz-prompt{font-size:14px;color:var(--study-text)}
+.sq-quiz-summary{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.sq-quiz-summary strong{font-size:20px;color:var(--study-accent-text)}
+.sq-dungeon-card{background:var(--study-surface);border:1px solid var(--study-border);border-radius:12px;padding:13px;display:flex;flex-direction:column;gap:10px}
+.sq-dungeon-card[hidden],.sq-quiz-card[hidden]{display:none !important}
+.sq-dng-sub{margin:0;font-size:11.5px;color:var(--study-muted)}
+.sq-dng-hud{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:7px 11px;border-radius:8px;background:var(--study-bg);border:1px solid var(--study-border);font:700 11px/1 var(--sans);color:var(--study-text);font-variant-numeric:tabular-nums}
+.sq-dng-hearts{display:inline-flex;align-items:center;gap:4px;color:var(--study-danger)}
+.sq-heart{width:15px;height:15px;flex:none}
+.sq-dng-reset-link{margin-left:auto;border:0;background:transparent;color:var(--study-accent-text);font:600 11px/1 var(--sans);cursor:pointer;text-decoration:underline}
+.sq-dng-arena{display:grid;grid-template-columns:minmax(160px,.85fr) minmax(0,1.4fr);gap:12px;align-items:center;margin-top:8px}
+.sq-dng-enemy{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border-radius:10px;background:var(--study-bg);border:1px solid var(--study-border);color:var(--study-warning);text-align:center}
+.sq-dng-enemy.is-hit{animation:sqEnemyHit 220ms ease}
+@keyframes sqEnemyHit{0%{transform:translateX(0)}30%{transform:translateX(-5px)}65%{transform:translateX(4px)}100%{transform:translateX(0)}}
+.sq-monster-svg{width:64px;height:56px;display:block}
+.sq-dng-enemy-meta{width:100%;display:flex;flex-direction:column;gap:4px}
+.sq-dng-enemy-meta strong{font-size:13px;color:var(--study-text)}
+.sq-dng-hp-label{font:700 10px/1 var(--mono);color:var(--study-danger);font-variant-numeric:tabular-nums}
+.sq-dng-hp-track{height:7px;border-radius:999px;background:var(--study-surface);overflow:hidden}
+.sq-dng-hp-track>span{display:block;height:100%;border-radius:999px;background:var(--study-danger);transition:width 180ms ease}
+.sq-dng-prompt{display:flex;flex-direction:column;gap:8px}
+.sq-dng-prompt small{font:700 9.5px/1 var(--mono);color:var(--study-primary);letter-spacing:.06em}
+.sq-dng-prompt b{font-size:13px;color:var(--study-text);line-height:1.35}
+.sq-dng-choices{display:grid;grid-template-columns:1fr;gap:6px}
+.sq-dng-choices button{text-align:left;padding:8px 11px;min-height:34px;border-radius:8px;border:1px solid var(--study-border);background:var(--study-bg);color:var(--study-text);font:600 12px/1.2 var(--sans);cursor:pointer;transition:border-color 140ms ease,background-color 140ms ease}
+.sq-dng-choices button:hover{border-color:var(--study-accent);background:var(--study-surface)}
+.sq-dng-end{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:12px;border-radius:9px;background:var(--study-bg);border:1px solid var(--study-border)}
+.sq-dng-end strong{font-size:16px;color:var(--study-accent-text)}
+.sq-dng-end p{margin:0;font-size:12px;color:var(--study-muted)}
+
+/* Keep StudyQuest 5 tabs crisp on 320px/390px mobile */
+@media(max-width:440px){
+  .demo-study .demo-tabs{flex-wrap:nowrap;gap:2px;padding:4px}
+  .demo-study .demo-tabs button{flex:1 1 0;min-width:0;padding:5px 2px;font-size:8.4px;min-height:40px;line-height:1.15}
+}
+@media(max-width:780px){
+  .radar-calc-sliders,.sq-forge-preview-list,.sq-path-split,.sq-dng-arena,.sq-courses-row{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .sq-dng-enemy.is-hit,.radar-calc-track>span,.sq-dng-hp-track>span{animation:none !important;transition:none !important}
+}
+
 .project-demo.is-expanded .kuro-studio-layout{
   display:grid;
   grid-template-columns:minmax(0,1.28fr) minmax(300px,1fr);

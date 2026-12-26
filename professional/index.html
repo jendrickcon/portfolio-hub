@@ -39,7 +39,8 @@
 
 <!-- Portfolio Entry Gate: session-scoped choice between focused portfolio and CRT workstation -->
 <div id="entry-gate" class="entry-gate" role="dialog" aria-modal="true" aria-labelledby="entry-heading" aria-describedby="entry-desc" hidden>
- <div class="entry-ambient-orbs" aria-hidden="true">
+ <div class="entry-stage-bg entry-ambient-orbs" aria-hidden="true">
+  <canvas id="entry-3d-canvas" class="entry-3d-canvas" aria-hidden="true"></canvas>
   <span class="entry-orb entry-orb--pro"></span>
   <span class="entry-orb entry-orb--exp"></span>
   <span class="entry-orb entry-orb--center"></span>
@@ -67,7 +68,6 @@
     <circle id="pointer-halo-circle" cx="720" cy="450" r="190" fill="url(#pointerHaloGradient)"/>
    </mask>
 
-   <!-- Ambient subtle dot matrix -->
    <pattern id="entryDotMatrix" width="36" height="36" patternUnits="userSpaceOnUse">
     <circle cx="18" cy="18" r="1" fill="var(--entry-svg-grid)" opacity="0.28"/>
    </pattern>
@@ -77,112 +77,38 @@
     <text class="entry-svg-label entry-svg-label--center" x="720" y="50" text-anchor="middle">JENDRICK / ENUHRI</text>
     <circle cx="720" cy="76" r="11" stroke="var(--entry-svg-pro)" stroke-width="1.35"/>
     <rect x="717" y="73" width="6" height="6" fill="var(--entry-svg-exp)" shape-rendering="crispEdges"/>
-    <!-- Left spine -> Focused Professional Portfolio (blue 45deg chamfer) -->
     <path id="entry-spine-pro" d="M709 76H196L152 120V176" stroke="var(--entry-svg-pro)" stroke-width="1.35"/>
-    <!-- Right spine -> Interactive Explore Workstation (phosphor orthogonal steps) -->
     <path id="entry-spine-exp" d="M731 76H1244V116H1288V176" stroke="var(--entry-svg-exp)" stroke-width="1.35" shape-rendering="crispEdges"/>
    </g>
 
-   <!-- Reusable Peripheral Domain Schematics (~12% enlarged, brought inward to frame large desktop panels tightly) -->
+   <!-- Measured vertical rails & branch stubs connecting to interactive artifacts -->
    <g id="entry-core-margins" fill="none">
-    <!-- LEFT MARGIN: Editorial drafting & evidence system -->
     <g class="entry-margin-pro" stroke="var(--entry-svg-pro)">
-     <!-- Measured index rail + section ticks -->
      <path d="M152 176V696" stroke-width="1.25"/>
      <path d="M146 200h6M146 260h6M146 320h6M146 380h6M146 440h6M146 500h6M146 560h6M146 620h6M146 680h6" stroke-width="1" opacity="0.6"/>
-
-     <!-- PROFILE: wireframe resume sheet (88x106) -->
-     <path d="M152 232H126" stroke-width="1.2"/>
-     <circle cx="152" cy="232" r="3.2" fill="var(--entry-svg-pro)" stroke="none"/>
-     <rect x="36" y="180" width="88" height="106" rx="3" stroke-width="1.25"/>
-     <path d="M50 202h42M50 218h60M50 232h54M50 246h60M50 262h38" stroke-width="1.05" opacity="0.82"/>
-     <path d="M30 190v-10h10M130 276v10h-10" stroke-width="1" opacity="0.55"/>
-     <text class="entry-svg-label entry-svg-label--pro" x="36" y="307">PROFILE</text>
-
-     <!-- WORK: 2x2 project showcase wireframe (88x66) -->
-     <path d="M152 380H126" stroke-width="1.2"/>
-     <circle cx="152" cy="380" r="3.2" fill="var(--entry-svg-pro)" stroke="none"/>
-     <rect x="36" y="348" width="88" height="66" rx="3" stroke-width="1.2"/>
-     <rect x="43" y="355" width="34" height="24" rx="1.5" stroke-width="1.05" opacity="0.88"/>
-     <rect x="83" y="355" width="34" height="24" rx="1.5" stroke-width="1" opacity="0.65"/>
-     <rect x="43" y="385" width="34" height="24" rx="1.5" stroke-width="1" opacity="0.65"/>
-     <rect x="83" y="385" width="34" height="24" rx="1.5" stroke-width="1.05" opacity="0.88"/>
-     <text class="entry-svg-label entry-svg-label--pro" x="36" y="434">WORK</text>
-
-     <!-- EVIDENCE: calibrated artifact & verification badge (88x42) -->
-     <path d="M152 490H126" stroke-width="1.2"/>
-     <circle cx="152" cy="490" r="3.2" fill="var(--entry-svg-pro)" stroke="none"/>
-     <rect x="36" y="469" width="88" height="42" rx="2.5" stroke-width="1.2"/>
-     <path d="M48 490l6 6 12-13M76 484h36M76 496h26" stroke-width="1.15"/>
-     <text class="entry-svg-label entry-svg-label--pro" x="36" y="531">EVIDENCE</text>
-
-     <!-- JOURNEY: stepped milestone timeline -->
-     <path d="M152 602H124L108 618H36" stroke-width="1.2"/>
-     <circle cx="152" cy="602" r="3.2" fill="var(--entry-svg-pro)" stroke="none"/>
-     <circle cx="102" cy="618" r="4" fill="var(--entry-svg-bg-fill)" stroke-width="1.25"/>
-     <circle cx="72" cy="618" r="4" fill="var(--entry-svg-bg-fill)" stroke-width="1.25"/>
-     <circle cx="42" cy="618" r="4" fill="var(--entry-svg-pro)" stroke-width="1.25"/>
-     <text class="entry-svg-label entry-svg-label--pro" x="36" y="644">JOURNEY</text>
-
-     <!-- Quiet bottom tie-line -->
-     <path d="M152 696V810H184V842H540" stroke-width="1.05" stroke-dasharray="4 6" opacity="0.5"/>
+     <circle cx="152" cy="232" r="3" fill="var(--entry-svg-pro)" stroke="none"/>
+     <circle cx="152" cy="368" r="3" fill="var(--entry-svg-pro)" stroke="none"/>
+     <circle cx="152" cy="500" r="3" fill="var(--entry-svg-pro)" stroke="none"/>
+     <circle cx="152" cy="632" r="3" fill="var(--entry-svg-pro)" stroke="none"/>
+     <path d="M152 696V810H184V842H540" stroke-width="1.05" stroke-dasharray="4 6" opacity="0.45"/>
     </g>
 
-    <!-- RIGHT MARGIN: CRT hardware, 6-slot catalog, DevPath fork & SANDBOX.SYS floppy -->
     <g class="entry-margin-exp" shape-rendering="crispEdges">
-     <!-- Orthogonal bus -->
      <path d="M1288 176V656" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
-
-     <!-- BOOT + APPS 01-06: 4:3 CRT Monitor wireframe (114x96) with 3x2 slot matrix -->
-     <path d="M1288 220H1308" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
-     <rect x="1285" y="217" width="6" height="6" fill="var(--entry-svg-exp)"/>
-     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="200">BOOT</text>
-     <rect x="1308" y="210" width="114" height="96" stroke="var(--entry-svg-exp)" stroke-width="1.3"/>
-     <rect x="1319" y="221" width="92" height="66" stroke="var(--entry-svg-exp)" stroke-width="1.05" opacity="0.88"/>
-     <rect x="1343" y="306" width="44" height="9" stroke="var(--entry-svg-exp)" stroke-width="1.15"/>
-     <rect x="1405" y="294" width="5" height="5" fill="var(--entry-svg-amber)"/>
-     <!-- Inner 3x2 catalog tiles -->
-     <rect x="1325" y="229" width="22" height="18" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
-     <rect x="1354" y="229" width="22" height="18" stroke="var(--entry-svg-exp)" stroke-width="1.05"/>
-     <rect x="1383" y="229" width="22" height="18" stroke="var(--entry-svg-exp)" stroke-width="1.05"/>
-     <rect x="1325" y="256" width="22" height="18" stroke="var(--entry-svg-exp)" stroke-width="1.05"/>
-     <rect x="1354" y="256" width="22" height="18" stroke="var(--entry-svg-exp)" stroke-width="1.05"/>
-     <rect x="1383" y="256" width="22" height="18" stroke="var(--entry-svg-amber)" stroke-width="1.05" stroke-dasharray="2 2"/>
-     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="336">APPS 01&#8211;06</text>
-
-     <!-- KURO STUDIO: 3-node studio pipeline fork -->
-     <path d="M1288 416H1308" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
-     <rect x="1285" y="413" width="6" height="6" fill="var(--entry-svg-exp)"/>
-     <rect x="1308" y="411" width="10" height="10" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
-     <path d="M1318 416H1352V394H1392" stroke="var(--entry-svg-amber)" stroke-width="1.2"/>
-     <rect x="1392" y="390" width="7" height="7" fill="var(--entry-svg-amber)"/>
-     <path d="M1318 416H1352V442H1392" stroke="var(--entry-svg-cyan)" stroke-width="1.15" stroke-dasharray="3 3"/>
-     <rect x="1392" y="438" width="7" height="7" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
-     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="470">KURO LIVE</text>
-
-     <!-- SANDBOX.SYS: 3.5" floppy diskette wireframe (84x86) -->
-     <path d="M1288 576H1308" stroke="var(--entry-svg-exp)" stroke-width="1.25"/>
-     <rect x="1285" y="573" width="6" height="6" fill="var(--entry-svg-cyan)"/>
-     <path d="M1308 534H1380L1392 546V620H1308Z" stroke="var(--entry-svg-exp)" stroke-width="1.3"/>
-     <rect x="1328" y="534" width="42" height="27" stroke="var(--entry-svg-cyan)" stroke-width="1.05"/>
-     <rect x="1322" y="576" width="56" height="34" stroke="var(--entry-svg-exp)" stroke-width="1.05" opacity="0.82"/>
-     <rect x="1313" y="606" width="6" height="6" fill="var(--entry-svg-amber)"/>
-     <text class="entry-svg-label entry-svg-label--exp" x="1308" y="644">SANDBOX.SYS</text>
-
-     <!-- Quiet bottom tie-line -->
-     <path d="M1288 656V810H1256V842H900" stroke="var(--entry-svg-exp)" stroke-width="1.05" stroke-dasharray="4 6" opacity="0.5"/>
+     <rect x="1285" y="232" width="6" height="6" fill="var(--entry-svg-exp)"/>
+     <rect x="1285" y="424" width="6" height="6" fill="var(--entry-svg-amber)"/>
+     <rect x="1285" y="616" width="6" height="6" fill="var(--entry-svg-cyan)"/>
+     <path d="M1288 656V810H1256V842H900" stroke="var(--entry-svg-exp)" stroke-width="1.05" stroke-dasharray="4 6" opacity="0.45"/>
     </g>
    </g>
   </defs>
 
-  <!-- Layer A: Sparse architectural drafting grid markers + subtle dot matrix -->
   <g class="entry-signal-layer entry-signal-layer--grid" stroke="var(--entry-svg-grid)" stroke-width="1" fill="none">
    <rect x="0" y="0" width="1440" height="900" fill="url(#entryDotMatrix)" stroke="none"/>
    <path d="M84 76v14M77 83h14M1356 76v14M1349 83h14M84 824v14M77 831h14M1356 824v14M1349 831h14"/>
    <path d="M512 56v10M507 61h10M928 56v10M923 61h10M714 842h12M720 836v12"/>
   </g>
 
-  <!-- Layer B/C Base Schematic Lines -->
   <g class="entry-lines entry-lines--base">
    <g class="entry-signal-layer entry-signal-layer--origin">
     <use href="#entry-core-origin"/>
@@ -192,14 +118,13 @@
    </g>
   </g>
 
-  <!-- Traveling Signal Pulses along left/right spines & origin beacon (paused on reduced motion) -->
+  <!-- Traveling pulses stop and fade smoothly along the vertical bus before the dashed tie-lines -->
   <g class="entry-signal-layer entry-signal-layer--origin entry-pulses" fill="none" stroke-linecap="round">
    <circle class="entry-origin-beacon" cx="720" cy="76" r="11" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
-   <path class="entry-pulse-path entry-pulse-path--pro" pathLength="100" d="M709 76H196L152 120V696V810H184V842H540" stroke="var(--entry-svg-pro)" stroke-width="2.4"/>
-   <path class="entry-pulse-path entry-pulse-path--exp" pathLength="100" d="M731 76H1244V116H1288V656V810H1256V842H900" stroke="var(--entry-svg-exp)" stroke-width="2.4"/>
+   <path class="entry-pulse-path entry-pulse-path--pro" pathLength="100" d="M709 76H196L152 120V696" stroke="var(--entry-svg-pro)" stroke-width="2.2"/>
+   <path class="entry-pulse-path entry-pulse-path--exp" pathLength="100" d="M731 76H1244V116H1288V656" stroke="var(--entry-svg-exp)" stroke-width="2.2"/>
   </g>
 
-  <!-- Layer B/C Highlighted Schematic Lines (masked locally to fluid pointer halo) -->
   <g class="entry-lines entry-lines--highlight" mask="url(#pointerHaloMask)">
    <g filter="url(#entryLineGlow)">
     <g class="entry-signal-layer entry-signal-layer--origin">
@@ -212,6 +137,125 @@
   </g>
  </svg>
 
+ <!-- Left Interactive Artifact Rail: Focused Portfolio Shortcuts -->
+ <nav class="entry-artifacts-rail entry-artifacts-rail--pro" aria-label="Portfolio section shortcuts">
+  <button type="button" class="entry-artifact entry-artifact--pro" data-entry-zone="pro" data-entry-jump="#profile">
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 72" fill="none">
+     <g class="art-sheet-lift">
+      <rect x="18" y="8" width="76" height="58" rx="3" stroke="currentColor" stroke-width="1.35"/>
+      <path d="M30 22h34M30 33h52M30 43h46M30 53h30" stroke="currentColor" stroke-width="1.2" opacity="0.82"/>
+      <line class="art-scan-line" x1="26" y1="18" x2="86" y2="18" stroke="var(--entry-svg-cyan)" stroke-width="1.4"/>
+     </g>
+     <path d="M12 16V8h8M100 58v8h-8" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">PROFILE</span>
+   <span class="entry-artifact-hint">Jump to #profile</span>
+  </button>
+
+  <button type="button" class="entry-artifact entry-artifact--pro" data-entry-zone="pro" data-entry-jump="#overview">
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 72" fill="none">
+     <rect x="16" y="10" width="80" height="52" rx="3" stroke="currentColor" stroke-width="1.35"/>
+     <rect class="art-tile art-tile--1" x="23" y="17" width="30" height="16" rx="1.5" stroke="currentColor" stroke-width="1.15"/>
+     <rect class="art-tile art-tile--2" x="59" y="17" width="30" height="16" rx="1.5" stroke="currentColor" stroke-width="1.15"/>
+     <rect class="art-tile art-tile--3" x="23" y="39" width="30" height="16" rx="1.5" stroke="currentColor" stroke-width="1.15"/>
+     <rect class="art-tile art-tile--4" x="59" y="39" width="30" height="16" rx="1.5" stroke="currentColor" stroke-width="1.15"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">WORK</span>
+   <span class="entry-artifact-hint">Jump to #overview</span>
+  </button>
+
+  <button type="button" class="entry-artifact entry-artifact--pro" data-entry-zone="pro" data-entry-jump="#capabilities">
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 58" fill="none">
+     <rect x="14" y="10" width="84" height="38" rx="3" stroke="currentColor" stroke-width="1.35"/>
+     <path class="art-check-path" pathLength="100" d="M27 29l6 6 13-14" stroke="var(--entry-svg-cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+     <path class="art-ev-bar art-ev-bar--1" d="M55 23h31" stroke="currentColor" stroke-width="1.6"/>
+     <path class="art-ev-bar art-ev-bar--2" d="M55 34h22" stroke="currentColor" stroke-width="1.6" opacity="0.72"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">EVIDENCE</span>
+   <span class="entry-artifact-hint">Jump to #capabilities</span>
+  </button>
+
+  <button type="button" class="entry-artifact entry-artifact--pro" data-entry-zone="pro" data-entry-jump="#journey">
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 46" fill="none">
+     <path d="M16 23h80" stroke="currentColor" stroke-width="1.3" opacity="0.65"/>
+     <circle class="art-node art-node--1" cx="22" cy="23" r="5" fill="var(--entry-svg-bg-fill)" stroke="currentColor" stroke-width="1.4"/>
+     <circle class="art-node art-node--2" cx="45" cy="23" r="5" fill="var(--entry-svg-bg-fill)" stroke="currentColor" stroke-width="1.4"/>
+     <circle class="art-node art-node--3" cx="68" cy="23" r="5" fill="var(--entry-svg-bg-fill)" stroke="currentColor" stroke-width="1.4"/>
+     <circle class="art-node art-node--4" cx="90" cy="23" r="5" fill="var(--entry-svg-pro)" stroke="currentColor" stroke-width="1.4"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">JOURNEY</span>
+   <span class="entry-artifact-hint">Jump to #journey</span>
+  </button>
+ </nav>
+
+ <!-- Right Interactive Artifact Rail: Interactive Workstation Shortcuts -->
+ <nav class="entry-artifacts-rail entry-artifacts-rail--exp" aria-label="Interactive workstation shortcuts">
+  <a href="/explore/" class="entry-artifact entry-artifact--exp" data-entry-zone="exp" data-entry-mark-seen>
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 80" fill="none" shape-rendering="crispEdges">
+     <rect x="14" y="6" width="84" height="62" stroke="currentColor" stroke-width="1.4"/>
+     <rect x="22" y="14" width="68" height="42" stroke="currentColor" stroke-width="1.1"/>
+     <rect class="art-crt-scan" x="23" y="15" width="66" height="5" fill="var(--entry-svg-cyan)" opacity="0.18"/>
+     <rect class="art-slot art-slot--1" x="27" y="19" width="16" height="13" stroke="var(--entry-svg-cyan)" stroke-width="1.15"/>
+     <rect class="art-slot art-slot--2" x="48" y="19" width="16" height="13" stroke="currentColor" stroke-width="1.05"/>
+     <rect class="art-slot art-slot--3" x="69" y="19" width="16" height="13" stroke="currentColor" stroke-width="1.05"/>
+     <rect class="art-slot art-slot--4" x="27" y="37" width="16" height="13" stroke="currentColor" stroke-width="1.05"/>
+     <rect class="art-slot art-slot--5" x="48" y="37" width="16" height="13" stroke="currentColor" stroke-width="1.05"/>
+     <rect class="art-slot art-slot--6" x="69" y="37" width="16" height="13" stroke="var(--entry-svg-amber)" stroke-width="1.05" stroke-dasharray="2 2"/>
+     <rect class="art-led" x="85" y="60" width="5" height="5" fill="var(--entry-svg-amber)"/>
+     <rect x="38" y="68" width="36" height="7" stroke="currentColor" stroke-width="1.15"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">APPS 01&#8211;06</span>
+   <span class="entry-artifact-hint">Open /explore/</span>
+  </a>
+
+  <button type="button" class="entry-artifact entry-artifact--exp" data-entry-zone="exp" data-entry-jump="#kuro">
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 68" fill="none" shape-rendering="crispEdges">
+     <rect x="14" y="29" width="12" height="12" stroke="currentColor" stroke-width="1.35"/>
+     <path class="art-branch art-branch--a" d="M26 35h22V18h18" stroke="var(--entry-svg-amber)" stroke-width="1.3"/>
+     <path class="art-branch art-branch--b" d="M26 35h40" stroke="currentColor" stroke-width="1.2"/>
+     <path class="art-branch art-branch--c" d="M26 35h22v18h18" stroke="var(--entry-svg-cyan)" stroke-width="1.3" stroke-dasharray="3 2"/>
+     <rect x="66" y="12" width="30" height="12" stroke="currentColor" stroke-width="1.05" opacity="0.5"/>
+     <rect class="art-bar art-bar--maya" x="72" y="26" width="6" height="22" fill="#60a5fa"/>
+     <rect class="art-bar art-bar--leo" x="82" y="18" width="6" height="30" fill="#f59e0b"/>
+     <rect class="art-bar art-bar--sam" x="92" y="30" width="6" height="18" fill="#34d399"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">KURO LIVE</span>
+   <span class="entry-artifact-hint">Jump to #kuro</span>
+  </button>
+
+  <a href="/sandbox/" class="entry-artifact entry-artifact--exp" data-entry-zone="exp" data-entry-mark-seen>
+   <span class="entry-artifact-frame" aria-hidden="true">
+    <svg viewBox="0 0 112 76" fill="none" shape-rendering="crispEdges">
+     <path d="M22 6h60l10 10v54H22Z" stroke="currentColor" stroke-width="1.4"/>
+     <!-- Exposed dark magnetic disk window behind sliding metallic shutter -->
+     <rect x="38" y="8" width="32" height="22" fill="var(--entry-svg-bg-fill)" stroke="var(--entry-svg-cyan)" stroke-width="1" opacity="0.78"/>
+     <rect x="44" y="12" width="9" height="14" fill="var(--entry-svg-cyan)" opacity="0.4"/>
+     <g class="art-shutter">
+      <rect x="36" y="6" width="34" height="24" fill="var(--entry-svg-bg-fill)" stroke="var(--entry-svg-cyan)" stroke-width="1.2"/>
+      <rect x="57" y="10" width="7" height="14" stroke="var(--entry-svg-cyan)" stroke-width="1"/>
+     </g>
+     <rect x="32" y="40" width="48" height="24" stroke="currentColor" stroke-width="1.15" opacity="0.86"/>
+     <path d="M39 48h34M39 55h22" stroke="currentColor" stroke-width="1.1" opacity="0.6"/>
+     <rect class="art-led" x="26" y="59" width="5" height="5" fill="var(--entry-svg-amber)"/>
+    </svg>
+   </span>
+   <span class="entry-artifact-label">SANDBOX.SYS</span>
+   <span class="entry-artifact-hint">Launch /sandbox/</span>
+  </a>
+ </nav>
+
  <section class="entry-panel" aria-label="Portfolio experience selector">
   <header class="entry-head">
    <p class="entry-eyebrow">Jendrick Coniconde · Enuhri</p>
@@ -220,14 +264,14 @@
   </header>
 
   <div class="entry-choices" role="group" aria-label="Portfolio experiences">
-   <button type="button" id="entry-primary-btn" class="entry-choice entry-choice--primary">
+   <button type="button" id="entry-primary-btn" class="entry-choice entry-choice--primary" data-entry-zone="pro">
     <span class="entry-choice-kicker">Recommended</span>
     <span class="entry-choice-title">Professional Portfolio</span>
     <span class="entry-choice-sub">Case studies, engineering evidence, résumé, and direct contact.</span>
     <span class="entry-cta">Continue to portfolio</span>
    </button>
 
-   <a href="/explore/" id="entry-explore-link" class="entry-choice entry-choice--explore">
+   <a href="/explore/" id="entry-explore-link" class="entry-choice entry-choice--explore" data-entry-zone="exp">
     <span class="entry-choice-kicker">Interactive 3D &amp; 2D</span>
     <span class="entry-choice-title">Explore Workstation</span>
     <span class="entry-choice-sub">Retro CRT shell housing live project dossiers and experiments.</span>

@@ -18,12 +18,19 @@
 
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointerMq = window.matchMedia('(pointer: fine)');
-    const focusables = [primaryBtn, exploreLink];
+    const artifacts = [...gate.querySelectorAll('.entry-artifact')];
+    const jumpArtifacts = [...gate.querySelectorAll('[data-entry-jump]')];
+    const seenArtifacts = [...gate.querySelectorAll('[data-entry-mark-seen]')];
+    const zoneEls = [...gate.querySelectorAll('[data-entry-zone]')];
+    const canvas3d = document.getElementById('entry-3d-canvas');
     const svgEl = gate.querySelector('.entry-signal-svg');
     const haloCircle = document.getElementById('pointer-halo-circle');
     const fluidHaloEl = document.getElementById('entry-fluid-halo');
     const fluidTrailEl = document.getElementById('entry-fluid-halo-trail');
     const choiceCards = [...gate.querySelectorAll('.entry-choice')];
+    let scene3d = null;
+    let sceneDisposed = false;
+    let themeObserver = null;
     let pointerRaf = 0;
     let lastFrameMs = 0;
     let targetX = window.innerWidth * 0.5;
@@ -51,9 +58,63 @@
     const options = { signal: listeners.signal };
     const previous = bgRegions.map(el => ({ el, inert: el.inert, hidden: el.getAttribute('aria-hidden') }));
 
+    function getFocusables() {
+      const visibleArtifacts = artifacts.filter(el => {
+        const st = window.getComputedStyle(el.parentElement || el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && !el.hidden;
+      });
+      return [primaryBtn, exploreLink, ...visibleArtifacts];
+    }
+
+    function setFocusZone(zone) {
+      if (zone === 'pro' || zone === 'exp') {
+        gate.dataset.entryFocus = zone;
+      } else {
+        delete gate.dataset.entryFocus;
+      }
+      if (scene3d) scene3d.setFocus(zone === 'pro' || zone === 'exp' ? zone : null);
+    }
+
+    function disposeScene3D() {
+      sceneDisposed = true;
+      if (themeObserver) {
+        themeObserver.disconnect();
+        themeObserver = null;
+      }
+      if (scene3d) {
+        try { scene3d.dispose(); } catch {}
+        scene3d = null;
+      }
+      if (canvas3d && canvas3d.parentNode) {
+        canvas3d.parentNode.removeChild(canvas3d);
+      }
+    }
+
+    function maybeMountScene3D() {
+      if (sceneDisposed || scene3d || gate.hidden || root.dataset.entryGate !== 'active') return;
+      if (window.innerWidth < 1100 || !finePointerMq.matches || motionMq.matches || !canvas3d) return;
+      import('/professional/entry-scene-3d.js').then(mod => {
+        if (sceneDisposed || gate.hidden || root.dataset.entryGate !== 'active' || motionMq.matches || !finePointerMq.matches) return;
+        const mounted = mod.mountEntryScene3D(canvas3d, {
+          theme: root.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+        });
+        if (!mounted) return;
+        scene3d = mounted;
+        if (gate.dataset.entryFocus) scene3d.setFocus(gate.dataset.entryFocus);
+        themeObserver = new MutationObserver(() => {
+          if (scene3d) scene3d.setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+        });
+        themeObserver.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      }).catch(() => {
+        // Silent fallback to architectural SVG/CSS stage.
+      });
+    }
+
     function releaseGate() {
       listeners.abort();
       clearPointerEffects();
+      disposeScene3D();
+      delete gate.dataset.entryFocus;
       gate.hidden = true;
       for (const { el, inert, hidden } of previous) {
         el.inert = inert;
@@ -144,6 +205,10 @@
 
       const w = Math.max(window.innerWidth, 1);
       const normX = curX / w;
+      if (scene3d) {
+        const h = Math.max(window.innerHeight, 1);
+        scene3d.setPointer((normX - 0.5) * 2, (curY / h - 0.5) * 2);
+      }
       gate.style.setProperty('--entry-halo-rgb', lerpHaloRgb(normX));
       gate.style.setProperty('--signal-dx', curDx.toFixed(4));
       gate.style.setProperty('--signal-dy', curDy.toFixed(4));
@@ -253,6 +318,9 @@
     function onMotionOrPointerChange() {
       if (motionMq.matches || !finePointerMq.matches) {
         clearPointerEffects();
+        disposeScene3D();
+      } else if (!sceneDisposed) {
+        maybeMountScene3D();
       }
     }
 
@@ -264,6 +332,7 @@
         return;
       }
       if (event.key === 'Tab') {
+        const focusables = getFocusables();
         const activeIdx = focusables.indexOf(document.activeElement);
         event.preventDefault();
         if (event.shiftKey) {
@@ -282,19 +351,51 @@
       } catch (_) {}
     }
 
-    function dismissGate() {
+    function dismissGate(targetHash = null) {
       if (gate.hidden) return;
       markSeen();
       root.dataset.entryGate = 'dismissed';
       releaseGate();
-      document.getElementById('main')?.focus({ preventScroll: true });
+      if (typeof targetHash === 'string' && targetHash.startsWith('#')) {
+        window.requestAnimationFrame(() => {
+          if (window.location.hash === targetHash) {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          } else {
+            window.location.hash = targetHash;
+          }
+        });
+      } else {
+        document.getElementById('main')?.focus({ preventScroll: true });
+      }
     }
 
+    zoneEls.forEach(el => {
+      const zone = el.dataset.entryZone;
+      el.addEventListener('pointerenter', () => setFocusZone(zone), options);
+      el.addEventListener('focus', () => setFocusZone(zone), options);
+      el.addEventListener('pointerleave', () => {
+        if (gate.dataset.entryFocus === zone) setFocusZone(null);
+      }, options);
+      el.addEventListener('blur', () => {
+        if (gate.dataset.entryFocus === zone) setFocusZone(null);
+      }, options);
+    });
+
+    jumpArtifacts.forEach(btn => {
+      btn.addEventListener('click', () => dismissGate(btn.dataset.entryJump), options);
+    });
+    seenArtifacts.forEach(link => {
+      link.addEventListener('click', markSeen, options);
+    });
+
     window.addEventListener('entry-controller-failed', releaseGate, options);
-    primaryBtn.addEventListener('click', dismissGate, options);
+    primaryBtn.addEventListener('click', () => dismissGate(), options);
     exploreLink.addEventListener('click', markSeen, options);
     document.addEventListener('keydown', onKeyDown, { ...options, capture: true });
     window.addEventListener('pointermove', onPointerMove, { ...options, passive: true });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1100) maybeMountScene3D();
+    }, { ...options, passive: true });
     gate.addEventListener('pointerleave', onPointerLeave, options);
     motionMq.addEventListener('change', onMotionOrPointerChange, options);
     finePointerMq.addEventListener('change', onMotionOrPointerChange, options);
@@ -309,6 +410,7 @@
       if (!gate.hidden) primaryBtn.focus({ preventScroll: true });
     });
     root.dataset.entryGate = 'active';
+    maybeMountScene3D();
     window.dispatchEvent(new Event('entry-controller-ready'));
   })();
 

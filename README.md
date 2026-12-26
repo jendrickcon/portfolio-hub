@@ -18,7 +18,7 @@ This is a student portfolio built through iterative, AI-assisted development. It
 | Résumé PDF download                | Implemented           | Direct same-origin download, no navigation away            |
 | Light and Dark themes              | Implemented           | Synchronized Light/Dark themes across Professional View and project reconstructions |
 | Profile and project-linked Toolkit | Implemented           | Compacted two-column project-linked Toolkit covering Kuro, Portfolio Hub, UDM-RADAR, StudyQuest, and Mini PCS evidence |
-| Featured project reconstructions   | Implemented           | Presented from shipped evidence and screenshots: Kuro (with opt-in procedural 3D guide), UDM-RADAR (GWA trend chart), StudyQuest, and Mini PCS |
+| Featured project reconstructions   | Implemented           | Presented from shipped evidence and screenshots: Kuro (with opt-in procedural 3D guide), UDM-RADAR (GWA trend chart), and StudyQuest (Mini PCS now lives in `#other-projects`) |
 | Supporting-media viewer            | Implemented           | Lightbox viewer for supporting project captures (including Audiary, Art Gallery, Cyber Defender, Sandbox, and DevPath) |
 | Capabilities cards & dialog        | Implemented           | Interactive animated SVG capability cards and shared evidence dialog |
 | Portfolio experience entry screen  | Implemented (`/`)     | Session-scoped dialog at `/` with primary Professional default, Explore Workstation option, focus trap, and automatic hash/iframe bypass |
@@ -35,7 +35,7 @@ Status labels used here: **Implemented** — supported by code and runtime check
 
 ## Professional View
 
-The Professional View is a single page covering Intro, Profile with a formal portrait and active 486-hour OJT availability, a public one-page résumé, a compacted two-column project-linked Toolkit, four featured projects (**Kuro**, **UDM-RADAR**, **StudyQuest**, **Mini PCS**), Light/Dark project reconstructions (including Kuro’s 3-tab showcase with opt-in procedural Three.js 3D plush guide and UDM-RADAR’s interactive GWA trend chart), a supporting-media lightbox viewer (including DevPath, Gallery, Cyber Defender, Sandbox, and Audiary), interactive Capability cards with a shared details dialog, Journey (including SLAY HACKS 2026), and Contact with quick email copy. It supports Light and Dark themes and is served at the production root of `https://www.jendrick.dev` via [vercel.json](vercel.json).
+The Professional View is a single page covering Intro (with a concrete builder thesis and `Flagship & live builds` anchor), Profile with a formal portrait and OJT-in-progress status (open to collaborations and post-graduation junior roles), a public one-page résumé, a compacted two-column project-linked Toolkit, three featured projects (**Kuro**, **UDM-RADAR**, **StudyQuest**) alongside **Smaller builds** (`Audiary`, `Mini PCS`, `LAYA`, `Waffle's Nine Lives`, and Hub experiments), Light/Dark project reconstructions (including Kuro’s 3-tab showcase with opt-in procedural Three.js 3D plush guide and UDM-RADAR’s interactive GWA trend chart), a supporting-media lightbox viewer (including DevPath, Gallery, Cyber Defender, Sandbox, and Audiary), interactive Capability cards with a shared details dialog, Journey (including SLAY HACKS 2026), and Contact with an inline copy-email icon. It supports Light and Dark themes and is served at the production root of `https://www.jendrick.dev` via [vercel.json](vercel.json).
 
 Résumé behaviour:
 

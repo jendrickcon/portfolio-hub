@@ -272,8 +272,10 @@ const CATALOG_SLOTS = [
       'Mobile-first responsive reader and full interactive case study on the main portfolio',
     ],
     technologies: ['Django 5.2', 'Python', 'Gemini API', 'Pydantic', 'SQLite', 'Vanilla JS'],
-    devStatus: 'FUNCTIONAL TEAM PROJECT — LEARNING OUTCOMES NOT VERIFIED',
+    devStatus: 'FUNCTIONAL TEAM PROJECT — LIVE PROTOTYPE AT STUDYQUEST-PROTOTYPE.ONRENDER.COM',
     image: '../assets/projects/studyquest.png',
+    liveHref: 'https://studyquest-prototype.onrender.com/',
+    liveLabel: 'OPEN LIVE PROTOTYPE ↗',
     actions: [
     { label: 'OPEN FULL CASE STUDY ▸', compactLabel: 'CASE STUDY', ariaLabel: 'Open full case study', href: '/#studyquest', primary: true, external: false },
     { label: 'VIEW SOURCE REPOSITORY', compactLabel: 'SOURCE', href: 'https://github.com/zap1104/studyquest', primary: false, external: true, icon: 'github' },

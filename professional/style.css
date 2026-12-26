@@ -1579,19 +1579,20 @@ html[data-entry-gate="active"] body{
   box-shadow:0 24px 64px rgba(0, 0, 0, .42);
   color:var(--text);
 }
-@media(min-width:1240px) and (max-width:1599px){
+@media(min-width:1200px) and (min-height:680px){
   .entry-panel{
-    width:min(920px, calc(100vw - 380px), calc(100vh * 1.16));
+    width:clamp(760px, 60vw, 860px);
+    margin:0;
   }
 }
-@media(min-width:1600px) and (min-height:850px){
+@media(min-width:1400px) and (min-height:680px){
   .entry-panel{
-    width:min(1120px, calc(100vw - 420px), calc(100vh * 1.18));
+    width:clamp(840px, 61vw, 900px);
   }
 }
-@media(min-width:1920px) and (min-height:1000px){
+@media(min-width:1680px) and (min-height:680px){
   .entry-panel{
-    width:min(1140px, calc(100vw - 440px), calc(100vh * 1.18));
+    width:960px;
   }
 }
 [data-theme="light"] .entry-panel{
@@ -3338,196 +3339,222 @@ html[data-embed-project] .snippet-expand-btn{
   z-index:0;
 }
 
-/* Interactive Kinetic Peripheral Artifact Rails (>= 1240px desktop & >= 680px height) */
-.entry-artifacts-rail{
-  position:fixed;
-  top:50%;
-  transform:translateY(-50%);
-  z-index:3;
+/* Centered Triptych Layout + 6 Solid Playable Desk Toys (Zero Navigation!) */
+.entry-stage-layout{
+  position:relative;
+  z-index:2;
   display:flex;
-  flex-direction:column;
+  align-items:center;
   justify-content:center;
-  gap:16px;
-  width:132px;
-  pointer-events:none;
+  width:100%;
+  margin:auto;
 }
-.entry-artifacts-rail--pro{
-  left:clamp(12px, 1.8vw, 34px);
-  gap:14px;
+.entry-toy-col{
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  width:144px;
+  flex:none;
 }
-.entry-artifacts-rail--exp{
-  right:clamp(12px, 1.8vw, 34px);
-  gap:22px;
+@media(min-width:1200px) and (min-height:680px){
+  .entry-stage-layout{
+    display:grid;
+    grid-template-columns:auto minmax(0, auto) auto;
+    align-items:center;
+    justify-content:center;
+    gap:22px;
+  }
+  .entry-toy-col{
+    display:flex;
+    width:144px;
+  }
 }
-@media(max-width:1239px), (max-height:679px){
-  .entry-artifacts-rail{display:none !important}
+@media(min-width:1400px) and (min-height:680px){
+  .entry-stage-layout{gap:28px}
+  .entry-toy-col{width:156px;gap:20px}
 }
-@media(min-width:1600px){
-  .entry-artifacts-rail{width:146px}
+@media(min-width:1680px) and (min-height:680px){
+  .entry-stage-layout{gap:40px}
+  .entry-toy-col{width:168px;gap:22px}
 }
-.entry-artifact{
+
+.entry-toy{
   position:relative;
   display:flex;
   flex-direction:column;
-  align-items:flex-start;
-  gap:5px;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
   width:100%;
-  min-height:44px;
-  padding:8px 10px;
-  border-radius:var(--radius-control);
-  border:1px solid transparent;
+  padding:6px 6px 8px;
+  border:0;
+  border-radius:14px;
   background:transparent;
+  color:var(--text-muted);
   font-family:var(--mono);
-  text-align:left;
-  text-decoration:none;
-  cursor:pointer;
-  pointer-events:auto;
-  opacity:.78;
-  transition:opacity 180ms var(--ease-standard), border-color 180ms var(--ease-standard), background-color 180ms var(--ease-standard);
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  transition:opacity 180ms var(--ease-standard);
 }
-.entry-artifact--pro{color:var(--entry-svg-pro)}
-.entry-artifact--exp{color:var(--entry-svg-exp)}
-.entry-artifact:hover,
-.entry-artifact:focus-visible{
-  opacity:1;
-  border-color:rgba(var(--entry-rgb-pro), .38);
-  background:rgba(13, 18, 25, .42);
-}
-.entry-artifact--exp:hover,
-.entry-artifact--exp:focus-visible{
-  border-color:rgba(var(--entry-rgb-exp), .42);
-}
-[data-theme="light"] .entry-artifact:hover,
-[data-theme="light"] .entry-artifact:focus-visible{
-  background:rgba(255, 255, 255, .68);
-}
-.entry-artifact:focus-visible{
+.entry-toy.is-dragging{cursor:grabbing;z-index:8}
+.entry-toy:focus-visible{
   outline:2px solid var(--focus);
-  outline-offset:2px;
+  outline-offset:4px;
 }
-.entry-artifact--exp:focus-visible{
+.entry-toy--crt:focus-visible,
+.entry-toy--kuro:focus-visible,
+.entry-toy--floppy:focus-visible{
   outline-color:var(--entry-explore-accent);
 }
-.entry-artifact:active{transform:scale(.97)}
-.entry-artifact-frame{
+.entry-toy-body{
+  display:block;
+  width:108px;
+  height:104px;
+  transform-origin:center center;
+  will-change:transform;
+}
+@media(min-width:1400px){
+  .entry-toy-body{width:116px;height:112px}
+}
+@media(min-width:1680px){
+  .entry-toy-body{width:124px;height:118px}
+}
+.entry-toy-body svg{
   display:block;
   width:100%;
-  overflow:hidden;
+  height:100%;
+  overflow:visible;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.28));
 }
-.entry-artifact-frame svg{
-  display:block;
-  width:100%;
-  height:auto;
+[data-theme="light"] .entry-toy-body svg{
+  filter:drop-shadow(0 5px 11px rgba(24,32,30,.16));
 }
-.entry-artifact-label{
-  font:600 10.5px/1.15 var(--mono);
-  letter-spacing:.12em;
-  color:currentColor;
-}
-.entry-artifact-hint{
-  font:500 10.5px/1.2 var(--sans);
-  letter-spacing:0;
+.entry-toy-name{
+  font:600 10.5px/1.1 var(--mono);
+  letter-spacing:.08em;
+  text-transform:uppercase;
   color:var(--text-muted);
-  opacity:0;
-  transform:translateY(2px);
-  transition:opacity 160ms var(--ease-standard), transform 160ms var(--ease-standard);
+  opacity:.78;
+  transition:opacity 150ms ease, color 150ms ease;
 }
-.entry-artifact:hover .entry-artifact-hint,
-.entry-artifact:focus-visible .entry-artifact-hint{
+.entry-toy:hover .entry-toy-name,
+.entry-toy:focus-visible .entry-toy-name{
   opacity:1;
-  transform:translateY(0);
+  color:var(--text);
 }
 
-/* Cross-coupled focus response between Choice Cards, Spine & Artifact Rails */
-.entry-gate[data-entry-focus="pro"] .entry-artifacts-rail--pro .entry-artifact,
-.entry-gate[data-entry-focus="pro"] .entry-margin-pro,
-.entry-gate[data-entry-focus="pro"] #entry-spine-pro{opacity:1}
-.entry-gate[data-entry-focus="pro"] .entry-artifacts-rail--exp .entry-artifact{opacity:.42}
-.entry-gate[data-entry-focus="pro"] .entry-margin-exp{opacity:.42}
-.entry-gate[data-entry-focus="exp"] .entry-artifacts-rail--exp .entry-artifact,
-.entry-gate[data-entry-focus="exp"] .entry-margin-exp,
-.entry-gate[data-entry-focus="exp"] #entry-spine-exp{opacity:1}
-.entry-gate[data-entry-focus="exp"] .entry-artifacts-rail--pro .entry-artifact{opacity:.42}
-.entry-gate[data-entry-focus="exp"] .entry-margin-pro{opacity:.42}
-.entry-gate .entry-artifacts-rail .entry-artifact:hover,
-.entry-gate .entry-artifacts-rail .entry-artifact:focus-visible{opacity:1}
+/* Ephemeral speech / reaction bubble (pointer-events: none, zero layout shift) */
+.entry-toy-bubble{
+  position:absolute;
+  left:50%;
+  bottom:calc(100% - 12px);
+  transform:translate(-50%, 6px) scale(.92);
+  padding:4px 9px;
+  border-radius:999px;
+  background:var(--surface-raised);
+  border:1px solid var(--control-border);
+  color:var(--text);
+  font:600 10.5px/1.15 var(--sans);
+  letter-spacing:0;
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  z-index:12;
+  box-shadow:0 8px 22px rgba(0,0,0,.32);
+  transition:opacity 160ms var(--ease-standard), transform 180ms var(--ease-standard);
+}
+[data-theme="light"] .entry-toy-bubble{
+  background:#ffffff;
+  color:#18201e;
+  box-shadow:0 6px 16px rgba(24,32,30,.16);
+}
+.entry-toy-bubble.is-visible{
+  opacity:1;
+  transform:translate(-50%, 0) scale(1);
+}
 
-/* Artifact internal motion (zero outer hit-box shift) */
-.art-sheet-lift{transition:transform 220ms var(--ease-standard)}
-.entry-artifact:hover .art-sheet-lift,
-.entry-artifact:focus-visible .art-sheet-lift{transform:translateY(-3px)}
-.art-scan-line{opacity:0;transform:translateY(0);transition:opacity 160ms ease}
-.entry-artifact:hover .art-scan-line,
-.entry-artifact:focus-visible .art-scan-line{opacity:.85;animation:artScanY 1.5s ease-in-out infinite}
-@keyframes artScanY{0%,100%{transform:translateY(0)}50%{transform:translateY(32px)}}
+/* Subtle cross-coupled focus response (never dims hovered/dragged toy below 1.0) */
+.entry-gate[data-entry-focus="pro"] .entry-toy-col--exp .entry-toy{opacity:.72}
+.entry-gate[data-entry-focus="exp"] .entry-toy-col--pro .entry-toy{opacity:.72}
+.entry-gate .entry-toy-col .entry-toy:hover,
+.entry-gate .entry-toy-col .entry-toy:focus-visible,
+.entry-gate .entry-toy-col .entry-toy.is-dragging{opacity:1}
 
-.art-tile{transition:fill 180ms ease,opacity 180ms ease}
-.art-tile--1{opacity:.95}
-.entry-artifact:hover .art-tile,
-.entry-artifact:focus-visible .art-tile{animation:artTileCascade 1.4s ease-in-out infinite}
-.entry-artifact:hover .art-tile--2,.entry-artifact:focus-visible .art-tile--2{animation-delay:.16s}
-.entry-artifact:hover .art-tile--3,.entry-artifact:focus-visible .art-tile--3{animation-delay:.32s}
-.entry-artifact:hover .art-tile--4,.entry-artifact:focus-visible .art-tile--4{animation-delay:.48s}
-@keyframes artTileCascade{0%,100%{fill:transparent}35%{fill:rgba(127,166,255,.32)}}
-[data-theme="light"] .entry-artifact:hover .art-tile,[data-theme="light"] .entry-artifact:focus-visible .art-tile{animation-name:artTileCascadeLight}
-@keyframes artTileCascadeLight{0%,100%{fill:transparent}35%{fill:rgba(33,74,167,.22)}}
+/* Toy 1: Layered Blueprint Folio */
+.toy-folio-back{transform-box:fill-box;transform-origin:bottom center;transition:transform 220ms var(--ease-standard)}
+.entry-toy--folio:hover .toy-folio-back,
+.entry-toy--folio:focus-visible .toy-folio-back,
+.entry-toy--folio[data-toy-state="shuffle"] .toy-folio-back{transform:rotate(-8deg) translate(-5px, -3px)}
+.toy-folio-stamp{opacity:0;transform-box:fill-box;transform-origin:center;transform:rotate(-12deg) scale(1.4);transition:opacity 160ms ease, transform 200ms cubic-bezier(.2,.9,.2,1)}
+.entry-toy--folio[data-toy-state="stamp"] .toy-folio-stamp,
+.entry-toy--folio[data-toy-state="flutter"] .toy-folio-stamp{opacity:1;transform:rotate(-12deg) scale(1)}
 
-.art-check-path{stroke-dasharray:100;stroke-dashoffset:0}
-.entry-artifact:hover .art-check-path,
-.entry-artifact:focus-visible .art-check-path{animation:artCheckDraw 420ms var(--ease-standard) both}
-@keyframes artCheckDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+/* Toy 2: Magnetic QA Compass Dial */
+.toy-dial-led{transition:fill 180ms ease}
+.entry-toy--dial[data-toy-state] .toy-dial-led{fill:#62ecff}
 
-.art-node{transition:fill 180ms ease,r 180ms ease}
-.entry-artifact:hover .art-node,
-.entry-artifact:focus-visible .art-node{animation:artNodePulse 1.3s ease-in-out infinite}
-.entry-artifact:hover .art-node--2,.entry-artifact:focus-visible .art-node--2{animation-delay:.18s}
-.entry-artifact:hover .art-node--3,.entry-artifact:focus-visible .art-node--3{animation-delay:.36s}
-.entry-artifact:hover .art-node--4,.entry-artifact:focus-visible .art-node--4{animation-delay:.54s}
-@keyframes artNodePulse{0%,100%{fill:var(--entry-svg-bg-fill)}40%{fill:var(--entry-svg-pro)}}
+/* Toy 3: 4-Key Mechanical Switch Pad */
+.toy-key{transform-box:fill-box;transform-origin:center;transition:transform 110ms var(--ease-standard)}
+.toy-key.is-hover-key{transform:translateY(2px)}
+.toy-key.is-active-key{transform:translateY(3.5px)}
+.entry-toy--macropad[data-toy-state="ripple"] .toy-key{animation:toyKeyRipple 420ms ease-in-out infinite}
+.entry-toy--macropad[data-toy-state="ripple"] .toy-key--2{animation-delay:.08s}
+.entry-toy--macropad[data-toy-state="ripple"] .toy-key--4{animation-delay:.16s}
+.entry-toy--macropad[data-toy-state="ripple"] .toy-key--3{animation-delay:.24s}
+@keyframes toyKeyRipple{0%,100%{transform:translateY(0)}50%{transform:translateY(3.5px)}}
 
-.art-crt-scan{animation:artCrtSweep 4.2s linear infinite}
-@keyframes artCrtSweep{0%{transform:translateY(0);opacity:.08}50%{opacity:.22}100%{transform:translateY(34px);opacity:.08}}
-.art-slot{transition:fill 160ms ease}
-.entry-artifact:hover .art-slot,
-.entry-artifact:focus-visible .art-slot{animation:artSlotCycle 1.5s steps(1,end) infinite}
-.entry-artifact:hover .art-slot--2,.entry-artifact:focus-visible .art-slot--2{animation-delay:.25s}
-.entry-artifact:hover .art-slot--3,.entry-artifact:focus-visible .art-slot--3{animation-delay:.5s}
-.entry-artifact:hover .art-slot--4,.entry-artifact:focus-visible .art-slot--4{animation-delay:.75s}
-.entry-artifact:hover .art-slot--5,.entry-artifact:focus-visible .art-slot--5{animation-delay:1s}
-.entry-artifact:hover .art-slot--6,.entry-artifact:focus-visible .art-slot--6{animation-delay:1.25s}
-@keyframes artSlotCycle{0%,100%{fill:transparent}18%{fill:rgba(61,214,130,.32)}}
-.art-led{opacity:.68;transition:opacity 150ms ease}
-.entry-artifact:hover .art-led,
-.entry-artifact:focus-visible .art-led{opacity:1}
+/* Toy 4: Mini CRT Buddy (dizzy spirals @_@ & degauss rainbow shimmer) */
+.toy-crt-face-dizzy{opacity:0}
+.entry-toy--crt[data-toy-state="dizzy"] .toy-crt-face-normal,
+.entry-toy--crt[data-toy-state="shake"] .toy-crt-face-normal{opacity:0}
+.entry-toy--crt[data-toy-state="dizzy"] .toy-crt-face-dizzy,
+.entry-toy--crt[data-toy-state="shake"] .toy-crt-face-dizzy{opacity:1}
+.entry-toy--crt[data-toy-state="dizzy"] .toy-crt-face-dizzy circle{transform-box:fill-box;transform-origin:center;animation:toySpiralSpin .7s linear infinite}
+.entry-toy--crt[data-toy-state="degauss"] .toy-crt-degauss,
+.entry-toy--crt[data-toy-state="dizzy"] .toy-crt-degauss{animation:toyDegauss 780ms ease-out both}
+@keyframes toyDegauss{0%{opacity:0}25%{opacity:.78}100%{opacity:0}}
+@keyframes toySpiralSpin{to{transform:rotate(360deg)}}
 
-.art-bar{transform-box:fill-box;transform-origin:bottom center}
-.entry-artifact:hover .art-bar--maya,
-.entry-artifact:focus-visible .art-bar--maya{animation:artVoiceA .65s ease-in-out infinite alternate}
-.entry-artifact:hover .art-bar--leo,
-.entry-artifact:focus-visible .art-bar--leo{animation:artVoiceB .52s ease-in-out infinite alternate}
-.entry-artifact:hover .art-bar--sam,
-.entry-artifact:focus-visible .art-bar--sam{animation:artVoiceC .74s ease-in-out infinite alternate}
-@keyframes artVoiceA{from{transform:scaleY(.55)}to{transform:scaleY(1.08)}}
-@keyframes artVoiceB{from{transform:scaleY(.4)}to{transform:scaleY(1.0)}}
-@keyframes artVoiceC{from{transform:scaleY(.62)}to{transform:scaleY(1.16)}}
+/* Toy 5: Mini Kuro Plush Companion (plush cream <-> midnight studio + dizzy + *POOF!*) */
+.toy-kuro-shell,.toy-kuro-belly{transition:fill 220ms ease, stroke 220ms ease}
+.entry-toy--kuro[data-kuro-finish="studio"] .toy-kuro-shell{fill:#262d3f;stroke:#4c5c82}
+.entry-toy--kuro[data-kuro-finish="studio"] .toy-kuro-belly{fill:#1c2130}
+.toy-kuro-face-dizzy{opacity:0}
+.entry-toy--kuro[data-toy-state="dizzy"] .toy-kuro-face-normal,
+.entry-toy--kuro[data-toy-state="shake"] .toy-kuro-face-normal{opacity:0}
+.entry-toy--kuro[data-toy-state="dizzy"] .toy-kuro-face-dizzy,
+.entry-toy--kuro[data-toy-state="shake"] .toy-kuro-face-dizzy{opacity:1}
+.entry-toy--kuro[data-toy-state="dizzy"] .toy-kuro-face-dizzy circle{transform-box:fill-box;transform-origin:center;animation:toySpiralSpin .65s linear infinite}
+.toy-kuro-poof{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.6);pointer-events:none}
+.entry-toy--kuro[data-toy-state="poof"] .toy-kuro-poof{animation:toyPoofBurst 640ms ease-out both}
+@keyframes toyPoofBurst{0%{opacity:0;transform:scale(.6)}25%{opacity:.95;transform:scale(1.18)}100%{opacity:0;transform:scale(1.55)}}
 
-.art-shutter{transform-box:fill-box;transition:transform 260ms var(--ease-standard)}
-.entry-artifact:hover .art-shutter,
-.entry-artifact:focus-visible .art-shutter{transform:translateX(12px)}
+/* Toy 6: Chunky 3.5" Floppy Diskette */
+.art-shutter{transform-box:fill-box;transition:transform 240ms var(--ease-standard)}
+.entry-toy--floppy:hover .art-shutter,
+.entry-toy--floppy:focus-visible .art-shutter{transform:translateX(14px)}
+.entry-toy--floppy[data-toy-state="clack"] .art-shutter{animation:toyShutterClack 240ms ease-in-out 3}
+@keyframes toyShutterClack{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}
+.toy-floppy-led{opacity:.65;transition:opacity 150ms ease, fill 150ms ease}
+.entry-toy--floppy:hover .toy-floppy-led,
+.entry-toy--floppy:focus-visible .toy-floppy-led{opacity:1;fill:#47f09a}
 
 @media(prefers-reduced-motion:reduce){
-  .entry-3d-canvas,
-  .art-crt-scan,
-  .art-scan-line{display:none !important}
-  .entry-artifact,
-  .entry-artifact-hint,
-  .art-sheet-lift,
+  .entry-3d-canvas{display:none !important}
+  .entry-toy-body,
+  .entry-toy-bubble,
+  .toy-folio-back,
+  .toy-folio-stamp,
+  .toy-key,
   .art-shutter,
-  .art-tile,
-  .art-node,
-  .art-slot,
-  .art-bar,
-  .art-check-path{animation:none !important;transition:none !important}
+  .toy-crt-face-dizzy circle,
+  .toy-kuro-face-dizzy circle,
+  .toy-kuro-poof,
+  .toy-crt-degauss{animation:none !important;transition:none !important}
 }
 
 .entry-panel{

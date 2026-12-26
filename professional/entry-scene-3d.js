@@ -7,91 +7,90 @@ import {
   Float32BufferAttribute,
   LineBasicMaterial,
   LineSegments,
-  EdgesGeometry,
-  BoxGeometry,
-  PlaneGeometry,
+  Points,
+  PointsMaterial,
+  CanvasTexture,
+  Color,
 } from '/explore/vendor/three.module.min.js';
 
 const PALETTES = {
   dark: {
+    grid: 0x5c7290,
     pro: 0x7fa6ff,
-    proSoft: 0x4f76cc,
     exp: 0x3dd682,
     cyan: 0x33d4ea,
-    grid: 0x5c6e8a,
+    gridOpacity: 0.11,
+    pointsOpacity: 0.24,
   },
   light: {
+    grid: 0x62736d,
     pro: 0x214aa7,
-    proSoft: 0x4468bc,
     exp: 0x16653d,
     cyan: 0x0f6b7a,
-    grid: 0x5b6c66,
+    gridOpacity: 0.09,
+    pointsOpacity: 0.20,
   },
 };
 
-function makeDraftingPlate(w, h, color, opacity, linesCount = 4) {
-  const g = new Group();
-  const frameGeo = new EdgesGeometry(new BoxGeometry(w, h, 0.04));
-  const frameMat = new LineBasicMaterial({ color, transparent: true, opacity });
-  const frame = new LineSegments(frameGeo, frameMat);
-  g.add(frame);
+function makeDotTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 15);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.65)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new CanvasTexture(c);
+}
 
-  // Subtle architectural ruling lines + corner tick brackets
+function makeRecessedGrid(width, depth, segX, segZ, color, opacity) {
   const pts = [];
-  for (let i = 1; i <= linesCount; i++) {
-    const y = -h * 0.5 + (h / (linesCount + 1)) * i;
-    pts.push(-w * 0.42, y, 0.025, w * (i % 2 === 0 ? 0.34 : 0.42), y, 0.025);
+  for (let i = 0; i <= segX; i++) {
+    const x = -width * 0.5 + (width / segX) * i;
+    pts.push(x, 0, -depth * 0.5, x, 0, depth * 0.5);
   }
-  const tick = 0.22;
-  const hx = w * 0.5 + 0.08;
-  const hy = h * 0.5 + 0.08;
-  pts.push(
-    -hx, hy - tick, 0, -hx, hy, 0, -hx, hy, 0, -hx + tick, hy, 0,
-    hx, hy - tick, 0, hx, hy, 0, hx, hy, 0, hx - tick, hy, 0,
-    -hx, -hy + tick, 0, -hx, -hy, 0, -hx, -hy, 0, -hx + tick, -hy, 0,
-    hx, -hy + tick, 0, hx, -hy, 0, hx, -hy, 0, hx - tick, -hy, 0,
-  );
-  const lineGeo = new BufferGeometry();
-  lineGeo.setAttribute('position', new Float32BufferAttribute(pts, 3));
-  const lineMat = new LineBasicMaterial({ color, transparent: true, opacity: opacity * 0.72 });
-  g.add(new LineSegments(lineGeo, lineMat));
-  return { group: g, mats: [frameMat, lineMat], baseOpacity: [opacity, opacity * 0.72] };
-}
-
-function makeCrtFrame(w, h, depth, color, opacity) {
-  const g = new Group();
-  const bezelGeo = new EdgesGeometry(new BoxGeometry(w, h, depth));
-  const bezelMat = new LineBasicMaterial({ color, transparent: true, opacity });
-  g.add(new LineSegments(bezelGeo, bezelMat));
-
-  const innerGeo = new EdgesGeometry(new BoxGeometry(w * 0.82, h * 0.74, 0.04));
-  const innerMat = new LineBasicMaterial({ color, transparent: true, opacity: opacity * 0.68 });
-  const inner = new LineSegments(innerGeo, innerMat);
-  inner.position.z = depth * 0.5 + 0.02;
-  g.add(inner);
-
-  return { group: g, mats: [bezelMat, innerMat], baseOpacity: [opacity, opacity * 0.68] };
-}
-
-function makeVoxelPlane(w, h, segsX, segsY, color, opacity) {
-  const geo = new EdgesGeometry(new PlaneGeometry(w, h, segsX, segsY));
-  const mat = new LineBasicMaterial({ color, transparent: true, opacity });
-  const segs = new LineSegments(geo, mat);
-  return { mesh: segs, mats: [mat], baseOpacity: [opacity] };
-}
-
-function makeTickRail(height, color, opacity) {
-  const pts = [0, -height * 0.5, 0, 0, height * 0.5, 0];
-  const steps = 12;
-  for (let i = 0; i <= steps; i++) {
-    const y = -height * 0.5 + (height / steps) * i;
-    const len = i % 3 === 0 ? 0.28 : 0.14;
-    pts.push(-len, y, 0, 0, y, 0);
+  for (let j = 0; j <= segZ; j++) {
+    const z = -depth * 0.5 + (depth / segZ) * j;
+    pts.push(-width * 0.5, 0, z, width * 0.5, 0, z);
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(pts, 3));
   const mat = new LineBasicMaterial({ color, transparent: true, opacity });
-  return { mesh: new LineSegments(geo, mat), mats: [mat], baseOpacity: [opacity] };
+  return { obj: new LineSegments(geo, mat), mat };
+}
+
+function makeDepthParticles(count, side, colorHex, dotTex, opacity) {
+  const pts = new Float32Array(count * 3);
+  // Deterministic golden-ratio pseudo-random distribution for calm balance
+  let seed = side < 0 ? 17 : 83;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < count; i++) {
+    const x = side * (2.6 + rand() * 11.5);
+    const y = (rand() - 0.5) * 9.5;
+    const z = -14.0 + rand() * 8.2; // deeply recessed: z in [-14, -5.8]
+    pts[i * 3] = x;
+    pts[i * 3 + 1] = y;
+    pts[i * 3 + 2] = z;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pts, 3));
+  const mat = new PointsMaterial({
+    color: new Color(colorHex),
+    map: dotTex || undefined,
+    size: 0.24,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  return { obj: new Points(geo, mat), mat };
 }
 
 export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
@@ -117,7 +116,7 @@ export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
   let targetY = 0;
   let curX = 0;
   let curY = 0;
-  let focusZone = null; // 'pro' | 'exp' | null
+  let focusZone = null;
   let curProBoost = 0;
   let curExpBoost = 0;
   let lastTs = 0;
@@ -128,70 +127,31 @@ export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(42, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 60);
-  camera.position.set(0, 0, 12.2);
+  camera.position.set(0, 0.35, 8.2);
+
+  const fieldRoot = new Group();
+  scene.add(fieldRoot);
 
   const pal = PALETTES[currentTheme];
+  const dotTex = makeDotTexture();
 
-  // Left hemisphere — Architectural drafting wireframe plates (Portfolio Blue)
-  const leftRoot = new Group();
-  leftRoot.position.set(-5.8, 0.1, -1.0);
-  leftRoot.rotation.y = 0.24;
-  scene.add(leftRoot);
+  // Deeply recessed perspective coordinate grid plane
+  const floorGrid = makeRecessedGrid(34, 22, 18, 12, pal.grid, pal.gridOpacity);
+  floorGrid.obj.position.set(0, -4.6, -10.5);
+  floorGrid.obj.rotation.x = 0.08;
+  fieldRoot.add(floorGrid.obj);
 
-  const leftItems = [];
-  const p1 = makeDraftingPlate(3.3, 4.1, pal.pro, 0.26, 5);
-  p1.group.position.set(-0.6, 0.6, 0.35);
-  p1.group.rotation.set(0.05, 0.12, -0.04);
-  leftRoot.add(p1.group);
-  leftItems.push(p1);
+  // Subtle recessed ceiling reference grid
+  const upperGrid = makeRecessedGrid(32, 16, 14, 8, pal.grid, pal.gridOpacity * 0.55);
+  upperGrid.obj.position.set(0, 5.4, -12.5);
+  upperGrid.obj.rotation.x = -0.04;
+  fieldRoot.add(upperGrid.obj);
 
-  const p2 = makeDraftingPlate(2.8, 2.2, pal.proSoft, 0.20, 3);
-  p2.group.position.set(0.9, -1.5, -1.2);
-  p2.group.rotation.set(-0.08, 0.18, 0.03);
-  leftRoot.add(p2.group);
-  leftItems.push(p2);
-
-  const p3 = makeDraftingPlate(2.2, 3.0, pal.pro, 0.16, 4);
-  p3.group.position.set(-2.3, -1.2, -2.5);
-  p3.group.rotation.set(0.04, 0.08, 0.06);
-  leftRoot.add(p3.group);
-  leftItems.push(p3);
-
-  const railLeft = makeTickRail(7.2, pal.pro, 0.20);
-  railLeft.mesh.position.set(-2.7, 0.0, 0.9);
-  leftRoot.add(railLeft.mesh);
-  leftItems.push(railLeft);
-
-  // Right hemisphere — Stepped CRT depth frames & voxel grid plane (Phosphor Green / Cyan)
-  const rightRoot = new Group();
-  rightRoot.position.set(5.8, 0.15, -1.0);
-  rightRoot.rotation.y = -0.24;
-  scene.add(rightRoot);
-
-  const rightItems = [];
-  const c1 = makeCrtFrame(3.4, 2.6, 0.72, pal.exp, 0.25);
-  c1.group.position.set(0.45, 0.95, 0.3);
-  c1.group.rotation.set(0.04, -0.14, 0.02);
-  rightRoot.add(c1.group);
-  rightItems.push(c1);
-
-  const c2 = makeCrtFrame(2.5, 1.9, 0.5, pal.cyan, 0.21);
-  c2.group.position.set(-0.85, -1.1, -1.1);
-  c2.group.rotation.set(-0.05, -0.2, -0.02);
-  rightRoot.add(c2.group);
-  rightItems.push(c2);
-
-  const c3 = makeCrtFrame(1.85, 1.45, 0.36, pal.exp, 0.16);
-  c3.group.position.set(2.1, -0.6, -2.35);
-  c3.group.rotation.set(0.06, -0.09, -0.03);
-  rightRoot.add(c3.group);
-  rightItems.push(c3);
-
-  const voxelPlane = makeVoxelPlane(5.2, 3.8, 8, 6, pal.cyan, 0.16);
-  voxelPlane.mesh.position.set(0.2, -2.85, -1.2);
-  voxelPlane.mesh.rotation.x = -Math.PI * 0.42;
-  rightRoot.add(voxelPlane.mesh);
-  rightItems.push(voxelPlane);
+  // Left & right ambient depth dust/coordinate points (tinted per hemisphere)
+  const leftDots = makeDepthParticles(68, -1, pal.pro, dotTex, pal.pointsOpacity);
+  const rightDots = makeDepthParticles(68, 1, pal.exp, dotTex, pal.pointsOpacity);
+  const cyanDots = makeDepthParticles(24, 1, pal.cyan, dotTex, pal.pointsOpacity * 0.72);
+  fieldRoot.add(leftDots.obj, rightDots.obj, cyanDots.obj);
 
   function applySize() {
     if (disposed) return;
@@ -200,23 +160,18 @@ export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
-    // Widen horizontal spread gracefully on 1920px+ vs 1280px
-    const spread = Math.max(4.7, Math.min(7.2, 4.4 + (w / h) * 1.45));
-    leftRoot.position.x = -spread;
-    rightRoot.position.x = spread;
   }
 
   function applyTheme(next) {
     currentTheme = next === 'light' ? 'light' : 'dark';
     const nextPal = PALETTES[currentTheme];
-    leftItems.forEach((item, idx) => {
-      const hex = idx === 1 ? nextPal.proSoft : nextPal.pro;
-      item.mats.forEach(m => m.color.setHex(hex));
-    });
-    rightItems.forEach((item, idx) => {
-      const hex = idx === 1 || idx === 3 ? nextPal.cyan : nextPal.exp;
-      item.mats.forEach(m => m.color.setHex(hex));
-    });
+    floorGrid.mat.color.setHex(nextPal.grid);
+    upperGrid.mat.color.setHex(nextPal.grid);
+    leftDots.mat.color.setHex(nextPal.pro);
+    rightDots.mat.color.setHex(nextPal.exp);
+    cyanDots.mat.color.setHex(nextPal.cyan);
+    floorGrid.mat.opacity = nextPal.gridOpacity;
+    upperGrid.mat.opacity = nextPal.gridOpacity * 0.55;
     renderOnce();
   }
 
@@ -232,43 +187,29 @@ export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
     lastTs = now;
     clock += dt;
 
-    const k = 1 - Math.exp(-5.2 * dt);
+    const k = 1 - Math.exp(-4.8 * dt);
     curX += (targetX - curX) * k;
     curY += (targetY - curY) * k;
 
-    const goalPro = focusZone === 'pro' ? 1 : focusZone === 'exp' ? -0.45 : 0;
-    const goalExp = focusZone === 'exp' ? 1 : focusZone === 'pro' ? -0.45 : 0;
-    const fk = 1 - Math.exp(-6.0 * dt);
+    const goalPro = focusZone === 'pro' ? 1 : focusZone === 'exp' ? -0.35 : 0;
+    const goalExp = focusZone === 'exp' ? 1 : focusZone === 'pro' ? -0.35 : 0;
+    const fk = 1 - Math.exp(-5.5 * dt);
     curProBoost += (goalPro - curProBoost) * fk;
     curExpBoost += (goalExp - curExpBoost) * fk;
 
-    const breatheA = Math.sin(clock * 0.48) * 0.03;
-    const breatheB = Math.cos(clock * 0.42) * 0.025;
+    // Smooth recessed 3D parallax camera drift & gentle idle breathing
+    camera.position.x = curX * 0.85 + Math.sin(clock * 0.24) * 0.14;
+    camera.position.y = 0.35 - curY * 0.45 + Math.cos(clock * 0.21) * 0.08;
+    camera.lookAt(curX * 0.25, -curY * 0.18, -9.5);
 
-    // Left drafting plates respond smoothly to pointer and pro focus
-    leftRoot.rotation.y = 0.24 + curX * 0.14 + breatheA - curProBoost * 0.06;
-    leftRoot.rotation.x = -curY * 0.08 + breatheB * 0.6;
-    leftRoot.position.z = -1.0 + curProBoost * 0.85;
-    leftRoot.position.y = 0.1 + Math.sin(clock * 0.35) * 0.09;
+    leftDots.obj.position.y = Math.sin(clock * 0.28) * 0.22;
+    rightDots.obj.position.y = Math.cos(clock * 0.26) * 0.22;
+    cyanDots.obj.position.y = Math.sin(clock * 0.32 + 1.2) * 0.18;
 
-    // Right CRT depth frames respond smoothly to pointer and explore focus
-    rightRoot.rotation.y = -0.24 + curX * 0.14 - breatheA + curExpBoost * 0.09;
-    rightRoot.rotation.x = -curY * 0.09 - breatheB * 0.5 + curExpBoost * 0.04;
-    rightRoot.position.z = -1.0 + curExpBoost * 0.9;
-    rightRoot.position.y = 0.15 + Math.cos(clock * 0.39) * 0.09;
-
-    // Update material opacities gracefully
-    const themeGain = currentTheme === 'light' ? 0.95 : 1.0;
-    leftItems.forEach(item => {
-      item.mats.forEach((m, i) => {
-        m.opacity = Math.max(0.06, Math.min(0.54, item.baseOpacity[i] * themeGain * (1 + curProBoost * 0.45)));
-      });
-    });
-    rightItems.forEach(item => {
-      item.mats.forEach((m, i) => {
-        m.opacity = Math.max(0.06, Math.min(0.52, item.baseOpacity[i] * themeGain * (1 + curExpBoost * 0.45)));
-      });
-    });
+    const baseOp = PALETTES[currentTheme].pointsOpacity;
+    leftDots.mat.opacity = Math.max(0.08, Math.min(0.42, baseOp * (1 + curProBoost * 0.55)));
+    rightDots.mat.opacity = Math.max(0.08, Math.min(0.42, baseOp * (1 + curExpBoost * 0.55)));
+    cyanDots.mat.opacity = Math.max(0.06, Math.min(0.32, baseOp * 0.72 * (1 + curExpBoost * 0.55)));
 
     renderer.render(scene, camera);
     raf = window.requestAnimationFrame(step);
@@ -308,6 +249,7 @@ export function mountEntryScene3D(canvas, { theme = 'dark' } = {}) {
     window.removeEventListener('resize', applySize);
     document.removeEventListener('visibilitychange', onVisibility);
     canvas.removeEventListener('webglcontextlost', onContextLost);
+    if (dotTex) dotTex.dispose();
     scene.traverse(obj => {
       if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
       if (obj.material) {

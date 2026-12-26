@@ -18,9 +18,7 @@
 
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointerMq = window.matchMedia('(pointer: fine)');
-    const artifacts = [...gate.querySelectorAll('.entry-artifact')];
-    const jumpArtifacts = [...gate.querySelectorAll('[data-entry-jump]')];
-    const seenArtifacts = [...gate.querySelectorAll('[data-entry-mark-seen]')];
+    const toys = [...gate.querySelectorAll('.entry-toy')];
     const zoneEls = [...gate.querySelectorAll('[data-entry-zone]')];
     const canvas3d = document.getElementById('entry-3d-canvas');
     const svgEl = gate.querySelector('.entry-signal-svg');
@@ -29,6 +27,7 @@
     const fluidTrailEl = document.getElementById('entry-fluid-halo-trail');
     const choiceCards = [...gate.querySelectorAll('.entry-choice')];
     let scene3d = null;
+    let toysCtrl = null;
     let sceneDisposed = false;
     let themeObserver = null;
     let pointerRaf = 0;
@@ -59,11 +58,11 @@
     const previous = bgRegions.map(el => ({ el, inert: el.inert, hidden: el.getAttribute('aria-hidden') }));
 
     function getFocusables() {
-      const visibleArtifacts = artifacts.filter(el => {
+      const visibleToys = toys.filter(el => {
         const st = window.getComputedStyle(el.parentElement || el);
         return st.display !== 'none' && st.visibility !== 'hidden' && !el.hidden;
       });
-      return [primaryBtn, exploreLink, ...visibleArtifacts];
+      return [primaryBtn, exploreLink, ...visibleToys];
     }
 
     function setFocusZone(zone) {
@@ -110,9 +109,23 @@
       });
     }
 
+    function maybeMountToys() {
+      if (sceneDisposed || toysCtrl || gate.hidden || root.dataset.entryGate !== 'active') return;
+      import('/professional/entry-toys.js').then(mod => {
+        if (sceneDisposed || gate.hidden || root.dataset.entryGate !== 'active') return;
+        toysCtrl = mod.mountEntryToys(gate, { onFocusZone: setFocusZone });
+      }).catch(() => {
+        // Toys remain harmless inert buttons if module fails to load.
+      });
+    }
+
     function releaseGate() {
       listeners.abort();
       clearPointerEffects();
+      if (toysCtrl) {
+        try { toysCtrl.dispose(); } catch {}
+        toysCtrl = null;
+      }
       disposeScene3D();
       delete gate.dataset.entryFocus;
       gate.hidden = true;
@@ -381,13 +394,6 @@
       }, options);
     });
 
-    jumpArtifacts.forEach(btn => {
-      btn.addEventListener('click', () => dismissGate(btn.dataset.entryJump), options);
-    });
-    seenArtifacts.forEach(link => {
-      link.addEventListener('click', markSeen, options);
-    });
-
     window.addEventListener('entry-controller-failed', releaseGate, options);
     primaryBtn.addEventListener('click', () => dismissGate(), options);
     exploreLink.addEventListener('click', markSeen, options);
@@ -411,6 +417,7 @@
     });
     root.dataset.entryGate = 'active';
     maybeMountScene3D();
+    maybeMountToys();
     window.dispatchEvent(new Event('entry-controller-ready'));
   })();
 

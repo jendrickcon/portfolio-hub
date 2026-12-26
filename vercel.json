@@ -55,6 +55,18 @@
       "destination": "/professional/about-field.js"
     },
     {
+      "source": "/kuro-mascot-3d.js",
+      "destination": "/professional/kuro-mascot-3d.js"
+    },
+    {
+      "source": "/kuro-mascot-rig.js",
+      "destination": "/professional/kuro-mascot-rig.js"
+    },
+    {
+      "source": "/kuro-studio-stage.js",
+      "destination": "/professional/kuro-studio-stage.js"
+    },
+    {
       "source": "/assets/evidence/:path*",
       "destination": "/professional/assets/evidence/:path*"
     },

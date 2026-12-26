@@ -18,25 +18,116 @@
 
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointerMq = window.matchMedia('(pointer: fine)');
-    const focusables = [primaryBtn, exploreLink];
+    const toys = [...gate.querySelectorAll('.entry-toy')];
+    const zoneEls = [...gate.querySelectorAll('[data-entry-zone]')];
+    const canvas3d = document.getElementById('entry-3d-canvas');
     const svgEl = gate.querySelector('.entry-signal-svg');
     const haloCircle = document.getElementById('pointer-halo-circle');
+    const fluidHaloEl = document.getElementById('entry-fluid-halo');
+    const fluidTrailEl = document.getElementById('entry-fluid-halo-trail');
+    const choiceCards = [...gate.querySelectorAll('.entry-choice')];
+    let scene3d = null;
+    let toysCtrl = null;
+    let sceneDisposed = false;
+    let themeObserver = null;
     let pointerRaf = 0;
-    let pointerClientX = 0;
-    let pointerClientY = 0;
-    let pointerNormX = 0.5;
-    let pointerInPanel = false;
-    let pointerActive = false;
+    let lastFrameMs = 0;
+    let targetX = window.innerWidth * 0.5;
+    let targetY = window.innerHeight * 0.5;
+    let curX = targetX;
+    let curY = targetY;
+    let trailX = targetX;
+    let trailY = targetY;
+    let velX = 0;
+    let velY = 0;
+    let curDx = 0;
+    let curDy = 0;
     let targetDx = 0;
     let targetDy = 0;
+    let curOpacity = 0;
+    let targetOpacity = 0;
+    let curSvgOpacity = 0;
+    let targetSvgOpacity = 0;
+    let curRadius = 195;
+    let pointerInside = false;
+    let pointerInPanel = false;
+    let hasMoved = false;
 
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     const previous = bgRegions.map(el => ({ el, inert: el.inert, hidden: el.getAttribute('aria-hidden') }));
 
+    function getFocusables() {
+      const visibleToys = toys.filter(el => {
+        const st = window.getComputedStyle(el.parentElement || el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && !el.hidden;
+      });
+      return [primaryBtn, exploreLink, ...visibleToys];
+    }
+
+    function setFocusZone(zone) {
+      if (zone === 'pro' || zone === 'exp') {
+        gate.dataset.entryFocus = zone;
+      } else {
+        delete gate.dataset.entryFocus;
+      }
+      if (scene3d) scene3d.setFocus(zone === 'pro' || zone === 'exp' ? zone : null);
+    }
+
+    function disposeScene3D() {
+      sceneDisposed = true;
+      if (themeObserver) {
+        themeObserver.disconnect();
+        themeObserver = null;
+      }
+      if (scene3d) {
+        try { scene3d.dispose(); } catch {}
+        scene3d = null;
+      }
+      if (canvas3d && canvas3d.parentNode) {
+        canvas3d.parentNode.removeChild(canvas3d);
+      }
+    }
+
+    function maybeMountScene3D() {
+      if (sceneDisposed || scene3d || gate.hidden || root.dataset.entryGate !== 'active') return;
+      if (window.innerWidth < 1100 || !finePointerMq.matches || motionMq.matches || !canvas3d) return;
+      import('/professional/entry-scene-3d.js').then(mod => {
+        if (sceneDisposed || gate.hidden || root.dataset.entryGate !== 'active' || motionMq.matches || !finePointerMq.matches) return;
+        const mounted = mod.mountEntryScene3D(canvas3d, {
+          theme: root.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+        });
+        if (!mounted) return;
+        scene3d = mounted;
+        if (gate.dataset.entryFocus) scene3d.setFocus(gate.dataset.entryFocus);
+        themeObserver = new MutationObserver(() => {
+          if (scene3d) scene3d.setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+        });
+        themeObserver.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      }).catch(() => {
+        // Silent fallback to architectural SVG/CSS stage.
+      });
+    }
+
+    function maybeMountToys() {
+      if (sceneDisposed || toysCtrl || gate.hidden || root.dataset.entryGate !== 'active') return;
+      import('/professional/entry-toys.js').then(mod => {
+        if (sceneDisposed || gate.hidden || root.dataset.entryGate !== 'active') return;
+        toysCtrl = mod.mountEntryToys(gate, { onFocusZone: setFocusZone });
+      }).catch(() => {
+        // Toys remain harmless inert buttons if module fails to load.
+      });
+    }
+
     function releaseGate() {
       listeners.abort();
       clearPointerEffects();
+      if (toysCtrl) {
+        try { toysCtrl.dispose(); } catch {}
+        toysCtrl = null;
+      }
+      disposeScene3D();
+      delete gate.dataset.entryFocus;
       gate.hidden = true;
       for (const { el, inert, hidden } of previous) {
         el.inert = inert;
@@ -45,85 +136,204 @@
       }
     }
 
-    function hideHalo() {
-      if (!pointerActive) return;
-      pointerActive = false;
-      gate.style.setProperty('--entry-halo-opacity', '0');
-      delete gate.dataset.haloZone;
-    }
-
     function clearPointerEffects() {
       if (pointerRaf) {
         window.cancelAnimationFrame(pointerRaf);
         pointerRaf = 0;
       }
-      pointerActive = false;
+      lastFrameMs = 0;
+      pointerInside = false;
+      curOpacity = 0;
+      targetOpacity = 0;
+      curSvgOpacity = 0;
+      targetSvgOpacity = 0;
+      velX = 0;
+      velY = 0;
       gate.style.removeProperty('--signal-dx');
       gate.style.removeProperty('--signal-dy');
       gate.style.removeProperty('--entry-pointer-x');
       gate.style.removeProperty('--entry-pointer-y');
       gate.style.removeProperty('--entry-halo-opacity');
-      delete gate.dataset.haloZone;
-    }
-
-    function updateHaloPosition() {
-      gate.style.setProperty('--entry-pointer-x', `${pointerClientX.toFixed(1)}px`);
-      gate.style.setProperty('--entry-pointer-y', `${pointerClientY.toFixed(1)}px`);
-      gate.dataset.haloZone = pointerNormX < 0.44 ? 'pro' : (pointerNormX > 0.56 ? 'exp' : 'center');
-      gate.style.setProperty('--entry-halo-opacity', '1');
-      pointerActive = true;
-
-      if (!svgEl || !haloCircle || typeof svgEl.createSVGPoint !== 'function') return;
-      const ctm = svgEl.getScreenCTM();
-      if (!ctm) return;
-      try {
-        const pt = svgEl.createSVGPoint();
-        pt.x = pointerClientX;
-        pt.y = pointerClientY;
-        const svgPt = pt.matrixTransform(ctm.inverse());
-        haloCircle.setAttribute('cx', svgPt.x.toFixed(1));
-        haloCircle.setAttribute('cy', svgPt.y.toFixed(1));
-      } catch {
-        // Ignore non-invertible CTM during layout transition.
+      gate.style.removeProperty('--entry-svg-halo-opacity');
+      gate.style.removeProperty('--entry-halo-rgb');
+      if (fluidHaloEl) {
+        fluidHaloEl.style.opacity = '0';
+        fluidHaloEl.style.transform = '';
+      }
+      if (fluidTrailEl) {
+        fluidTrailEl.style.opacity = '0';
+        fluidTrailEl.style.transform = '';
       }
     }
 
-    function applyPointerEffects() {
+    function lerpHaloRgb(normX) {
+      const t = Math.max(0, Math.min(1, normX));
+      const isLight = root.getAttribute('data-theme') === 'light';
+      const pro = isLight ? [33, 74, 167] : [127, 166, 255];
+      const mid = isLight ? [15, 107, 122] : [51, 212, 234];
+      const exp = isLight ? [22, 101, 61] : [61, 214, 130];
+      const a = t < 0.5 ? pro : mid;
+      const b = t < 0.5 ? mid : exp;
+      const local = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+      const s = local * local * (3 - 2 * local);
+      return `${Math.round(a[0] + (b[0] - a[0]) * s)}, ${Math.round(a[1] + (b[1] - a[1]) * s)}, ${Math.round(a[2] + (b[2] - a[2]) * s)}`;
+    }
+
+    function stepFluidHalo(now) {
       pointerRaf = 0;
       if (motionMq.matches || !finePointerMq.matches || gate.hidden || document.hidden) {
         clearPointerEffects();
         return;
       }
-      gate.style.setProperty('--signal-dx', targetDx.toFixed(4));
-      gate.style.setProperty('--signal-dy', targetDy.toFixed(4));
-      if (pointerInPanel) hideHalo();
-      else updateHaloPosition();
+
+      const dt = lastFrameMs ? Math.min(0.05, Math.max(0.004, (now - lastFrameMs) / 1000)) : 0.016;
+      lastFrameMs = now;
+
+      // Dual-spring fluid chase: crisp primary core + soft trailing liquid wake
+      const posFollow = 1 - Math.exp(-13.0 * dt);
+      const nextX = curX + (targetX - curX) * posFollow;
+      const nextY = curY + (targetY - curY) * posFollow;
+      velX = (nextX - curX) / dt;
+      velY = (nextY - curY) / dt;
+      curX = nextX;
+      curY = nextY;
+
+      const trailFollow = 1 - Math.exp(-5.0 * dt);
+      trailX += (curX - trailX) * trailFollow;
+      trailY += (curY - trailY) * trailFollow;
+
+      const speed = Math.hypot(velX, velY);
+      const breatheScale = (1 + Math.min(0.12, speed / 4500)).toFixed(3);
+
+      const tiltFollow = 1 - Math.exp(-7.5 * dt);
+      curDx += (targetDx - curDx) * tiltFollow;
+      curDy += (targetDy - curDy) * tiltFollow;
+
+      const opFollow = 1 - Math.exp(-7.5 * dt);
+      curOpacity += (targetOpacity - curOpacity) * opFollow;
+      curSvgOpacity += (targetSvgOpacity - curSvgOpacity) * opFollow;
+
+      const targetRadius = 195 + Math.min(72, speed * 0.045);
+      curRadius += (targetRadius - curRadius) * (1 - Math.exp(-8.5 * dt));
+
+      const w = Math.max(window.innerWidth, 1);
+      const normX = curX / w;
+      if (scene3d) {
+        const h = Math.max(window.innerHeight, 1);
+        scene3d.setPointer((normX - 0.5) * 2, (curY / h - 0.5) * 2);
+      }
+      gate.style.setProperty('--entry-halo-rgb', lerpHaloRgb(normX));
+      gate.style.setProperty('--signal-dx', curDx.toFixed(4));
+      gate.style.setProperty('--signal-dy', curDy.toFixed(4));
+      gate.style.setProperty('--entry-pointer-x', `${curX.toFixed(1)}px`);
+      gate.style.setProperty('--entry-pointer-y', `${curY.toFixed(1)}px`);
+      gate.style.setProperty('--entry-halo-opacity', curOpacity.toFixed(3));
+      gate.style.setProperty('--entry-svg-halo-opacity', curSvgOpacity.toFixed(3));
+
+      if (fluidHaloEl) {
+        fluidHaloEl.style.opacity = curOpacity.toFixed(3);
+        fluidHaloEl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${breatheScale})`;
+      }
+      if (fluidTrailEl) {
+        const lagDist = Math.hypot(curX - trailX, curY - trailY);
+        const trailScale = (1 + Math.min(0.20, lagDist / 300)).toFixed(3);
+        fluidTrailEl.style.opacity = (curOpacity * 0.85).toFixed(3);
+        fluidTrailEl.style.transform = `translate3d(${trailX.toFixed(1)}px, ${trailY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${trailScale})`;
+      }
+
+      if (svgEl && haloCircle && typeof svgEl.createSVGPoint === 'function' && curSvgOpacity > 0.005) {
+        const ctm = svgEl.getScreenCTM();
+        if (ctm) {
+          try {
+            const pt = svgEl.createSVGPoint();
+            pt.x = curX;
+            pt.y = curY;
+            const svgPt = pt.matrixTransform(ctm.inverse());
+            haloCircle.setAttribute('cx', svgPt.x.toFixed(1));
+            haloCircle.setAttribute('cy', svgPt.y.toFixed(1));
+            haloCircle.setAttribute('r', curRadius.toFixed(1));
+          } catch {
+            // Ignore non-invertible CTM during layout transition.
+          }
+        }
+      }
+
+      const settled =
+        Math.hypot(targetX - curX, targetY - curY) < 0.35 &&
+        Math.hypot(curX - trailX, curY - trailY) < 0.5 &&
+        Math.abs(targetDx - curDx) < 0.001 &&
+        Math.abs(targetDy - curDy) < 0.001 &&
+        Math.abs(targetOpacity - curOpacity) < 0.004 &&
+        Math.abs(targetSvgOpacity - curSvgOpacity) < 0.004 &&
+        Math.abs(targetRadius - curRadius) < 0.5;
+
+      if (!settled) {
+        pointerRaf = window.requestAnimationFrame(stepFluidHalo);
+      } else {
+        lastFrameMs = 0;
+        if (targetOpacity === 0) {
+          if (fluidHaloEl) fluidHaloEl.style.opacity = '0';
+          if (fluidTrailEl) fluidTrailEl.style.opacity = '0';
+        }
+      }
+    }
+
+    function scheduleFluidHalo() {
+      if (!pointerRaf && !motionMq.matches && finePointerMq.matches && !gate.hidden && !document.hidden) {
+        pointerRaf = window.requestAnimationFrame(stepFluidHalo);
+      }
     }
 
     function onPointerMove(event) {
       if (event.pointerType === 'touch' || motionMq.matches || !finePointerMq.matches || gate.hidden || document.hidden) return;
       const w = Math.max(window.innerWidth, 1);
       const h = Math.max(window.innerHeight, 1);
-      pointerClientX = event.clientX;
-      pointerClientY = event.clientY;
-      pointerNormX = pointerClientX / w;
+      targetX = event.clientX;
+      targetY = event.clientY;
+      if (!hasMoved) {
+        curX = targetX;
+        curY = targetY;
+        trailX = targetX;
+        trailY = targetY;
+        hasMoved = true;
+      }
+      pointerInside = true;
       pointerInPanel = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('.entry-panel'));
-      targetDx = (pointerNormX - 0.5) * 2;
-      targetDy = ((pointerClientY / h) - 0.5) * 2;
-      if (!pointerRaf) pointerRaf = window.requestAnimationFrame(applyPointerEffects);
+      targetDx = ((targetX / w) - 0.5) * 2;
+      targetDy = ((targetY / h) - 0.5) * 2;
+      targetOpacity = pointerInPanel ? 0.52 : 1;
+      targetSvgOpacity = pointerInPanel ? 0.44 : 1;
+
+      // Subtle localized sheen on hovered choice card
+      const hoveredCard = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('.entry-choice')
+        : null;
+      choiceCards.forEach(card => {
+        if (card === hoveredCard) {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--card-mx', `${(event.clientX - r.left).toFixed(1)}px`);
+          card.style.setProperty('--card-my', `${(event.clientY - r.top).toFixed(1)}px`);
+        }
+      });
+
+      scheduleFluidHalo();
     }
 
     function onPointerLeave() {
-      if (pointerRaf) {
-        window.cancelAnimationFrame(pointerRaf);
-        pointerRaf = 0;
-      }
-      hideHalo();
+      pointerInside = false;
+      targetOpacity = 0;
+      targetSvgOpacity = 0;
+      targetDx = 0;
+      targetDy = 0;
+      scheduleFluidHalo();
     }
 
     function onMotionOrPointerChange() {
       if (motionMq.matches || !finePointerMq.matches) {
         clearPointerEffects();
+        disposeScene3D();
+      } else if (!sceneDisposed) {
+        maybeMountScene3D();
       }
     }
 
@@ -135,6 +345,7 @@
         return;
       }
       if (event.key === 'Tab') {
+        const focusables = getFocusables();
         const activeIdx = focusables.indexOf(document.activeElement);
         event.preventDefault();
         if (event.shiftKey) {
@@ -153,19 +364,44 @@
       } catch (_) {}
     }
 
-    function dismissGate() {
+    function dismissGate(targetHash = null) {
       if (gate.hidden) return;
       markSeen();
       root.dataset.entryGate = 'dismissed';
       releaseGate();
-      document.getElementById('main')?.focus({ preventScroll: true });
+      if (typeof targetHash === 'string' && targetHash.startsWith('#')) {
+        window.requestAnimationFrame(() => {
+          if (window.location.hash === targetHash) {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          } else {
+            window.location.hash = targetHash;
+          }
+        });
+      } else {
+        document.getElementById('main')?.focus({ preventScroll: true });
+      }
     }
 
+    zoneEls.forEach(el => {
+      const zone = el.dataset.entryZone;
+      el.addEventListener('pointerenter', () => setFocusZone(zone), options);
+      el.addEventListener('focus', () => setFocusZone(zone), options);
+      el.addEventListener('pointerleave', () => {
+        if (gate.dataset.entryFocus === zone) setFocusZone(null);
+      }, options);
+      el.addEventListener('blur', () => {
+        if (gate.dataset.entryFocus === zone) setFocusZone(null);
+      }, options);
+    });
+
     window.addEventListener('entry-controller-failed', releaseGate, options);
-    primaryBtn.addEventListener('click', dismissGate, options);
+    primaryBtn.addEventListener('click', () => dismissGate(), options);
     exploreLink.addEventListener('click', markSeen, options);
     document.addEventListener('keydown', onKeyDown, { ...options, capture: true });
     window.addEventListener('pointermove', onPointerMove, { ...options, passive: true });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1100) maybeMountScene3D();
+    }, { ...options, passive: true });
     gate.addEventListener('pointerleave', onPointerLeave, options);
     motionMq.addEventListener('change', onMotionOrPointerChange, options);
     finePointerMq.addEventListener('change', onMotionOrPointerChange, options);
@@ -180,15 +416,582 @@
       if (!gate.hidden) primaryBtn.focus({ preventScroll: true });
     });
     root.dataset.entryGate = 'active';
+    maybeMountScene3D();
+    maybeMountToys();
     window.dispatchEvent(new Event('entry-controller-ready'));
   })();
 
   const $$ = s => [...document.querySelectorAll(s)];
   const html = document.documentElement;
 
-  /* Scoped Project Reconstruction Embed (?embed=project&project=udm-radar|studyquest) */
+  /* Kuro Interactive Stage, Studio, Failover & On-Demand Procedural 3D Mascot Controller */
+  const KURO_BEATS = {
+    studio: {
+      sceneLabel: 'Studio · Editorial Vector',
+      speaker: 'Maya',
+      monitor: 'Wide Cam · 9-Viseme Sync',
+      primarySpeaker: 'Maya',
+      primaryText: '“Real talk — podcasts have saved so many of my commutes.”',
+      secondarySpeaker: 'Leo',
+      secondaryText: '“Same. That’s why students download them like crazy.”',
+    },
+    classroom: {
+      sceneLabel: 'Classroom · Editorial Vector',
+      speaker: 'Sam',
+      monitor: '3 Kuromates · Visual Monitor',
+      primarySpeaker: 'Sam',
+      primaryText: '“Room for one more? Three voices, clearer ideas.”',
+      secondarySpeaker: 'Leo',
+      secondaryText: '“Look — he turned that handout into a diagram on the board.”',
+    },
+    forest: {
+      sceneLabel: 'Forest · Claymation',
+      speaker: 'Maya',
+      monitor: 'Claymation · Pets Cast',
+      primarySpeaker: 'Maya',
+      primaryText: '“Six art styles, six casts — one for every topic.”',
+      secondarySpeaker: 'Sam',
+      secondaryText: '“Wait — am I a bunny?”',
+    },
+    noir: {
+      sceneLabel: 'Noir · Offline PWA',
+      speaker: 'Leo',
+      monitor: 'IndexedDB · WebCodecs MP4',
+      primarySpeaker: 'Leo',
+      primaryText: '“No signal? Still playing — saved offline.”',
+      secondarySpeaker: 'Sam',
+      secondaryText: '“And exportable as video.”',
+    },
+  };
+
+  const KURO_ART_STYLES = {
+    'editorial-vector': { title: 'Editorial Vector', hint: 'Lineless geometric silhouettes & rim glow' },
+    'risograph': { title: 'Risograph', hint: '45° halftone ink screen & spot registration' },
+    'paper-cutout': { title: 'Paper Cutout', hint: 'Layered cardstock planes & folded creases' },
+    'claymation': { title: 'Claymation', hint: 'Sculpted matte forms & 8 fps stop-motion' },
+    'pixel-art': { title: 'Pixel Art', hint: 'Crisp aliased stage pixels at 9 fps' },
+    'sketchbook': { title: 'Sketchbook', hint: 'Dot-grid paper, ink linework & marker sweeps' },
+  };
+
+  const KURO_FAILOVER_STATES = {
+    normal: {
+      title: 'Primary Path · Gemini 3.8 Flash + Deepgram Aura-2',
+      body: 'Study notes or PDF/DOCX text (≤ 4 MB, ≤ 30 pages) are wrapped inside a per-request hex nonce before Gemini 3.8 Flash generates a strict Zod-validated script stitched into 24 kHz WAV audio inside a 52s budget.',
+      proof: 'Verified WP-015: 30/30 suites (500+ assertions) · Zero databases or accounts · 3/day quota guard',
+      steps: {
+        fence: { cls: 'is-ok', val: 'Random hex' },
+        llm: { cls: 'is-ok', val: 'Gemini 3.8 Flash' },
+        zod: { cls: 'is-ok', val: 'Strict schema' },
+        tts: { cls: 'is-ok', val: '24 kHz WAV' },
+      },
+    },
+    lite: {
+      title: 'Transient 503 Recovery · Automatic Gemini 3.5 Flash-Lite Fallback',
+      body: 'Observed live in WP-015 Cases 1–3: when free-tier Gemini 3.8 Flash returns 503 or hits its 24s attempt cap, Kuro routes automatically to Gemini 3.5 Flash-Lite with bounded repair inside the shared 52s route budget.',
+      proof: 'Verified WP-015 Cases 1–2: 8.3s–12.3s end-to-end · Zod PASS · 0 hard failures · 0 warnings',
+      steps: {
+        fence: { cls: 'is-ok', val: 'Random hex' },
+        llm: { cls: 'is-fallback', val: '503 → 3.5 Lite' },
+        zod: { cls: 'is-fallback', val: '1 bounded repair' },
+        tts: { cls: 'is-ok', val: '24 kHz WAV' },
+      },
+    },
+    groq: {
+      title: 'Dual-Outage Failover · Zero-Dependency Groq (openai/gpt-oss-120b)',
+      body: 'When both Gemini models hit transient 503/429/timeout errors, Kuro invokes optional server-only Groq failover via built-in fetch and runs output through the exact same EpisodeSchema and quality gates.',
+      proof: 'Verified WP-015 Case 4: 9.5s live Groq failover · 10 turns · 3 visuals · 0 client secret leaks',
+      steps: {
+        fence: { cls: 'is-ok', val: 'Random hex' },
+        llm: { cls: 'is-fallback', val: 'Groq 120B' },
+        zod: { cls: 'is-ok', val: 'Same Zod gate' },
+        tts: { cls: 'is-ok', val: 'Aura-2 WAV' },
+      },
+    },
+    injection: {
+      title: 'Prompt-Injection Defense · Untrusted Data Isolation',
+      body: 'Randomized per-request hex boundary tags, Unicode < > escaping, strict Zod .strict() schemas, and server-owned host resolution neutralize system overrides, tag breakouts, and HTML smuggling.',
+      proof: 'Verified WP-015: 8/8 injection vectors blocked + live Case 3 (compliedWithHacked: false)',
+      steps: {
+        fence: { cls: 'is-guard', val: 'Nonce + \\u003c' },
+        llm: { cls: 'is-ok', val: 'Stays on topic' },
+        zod: { cls: 'is-guard', val: 'Strict whitelist' },
+        tts: { cls: 'is-ok', val: 'Safe transcript' },
+      },
+    },
+  };
+
+  const activeKuroControllers = new Set();
+  let kuro3dModulePromise = null;
+  let kuroStudioModulePromise = null;
+
+  function loadKuro3dModule() {
+    if (!kuro3dModulePromise) {
+      kuro3dModulePromise = import('./kuro-mascot-3d.js').catch(() => import('/professional/kuro-mascot-3d.js'));
+    }
+    return kuro3dModulePromise;
+  }
+
+  function loadKuroStudioModule() {
+    if (!kuroStudioModulePromise) {
+      kuroStudioModulePromise = import('./kuro-studio-stage.js').catch(() => import('/professional/kuro-studio-stage.js'));
+    }
+    return kuroStudioModulePromise;
+  }
+
+  function initKuroDemos(rootEl, { scoped = false, notifyHeight = null } = {}) {
+    const demos = [...rootEl.querySelectorAll('.demo-kuro[data-demo-project="kuro"]')];
+    if (!demos.length) return [];
+
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const controllers = [];
+
+    demos.forEach(demo => {
+      if (demo.dataset.kuroBound === '1') return;
+      demo.dataset.kuroBound = '1';
+
+      const broadcastCard = demo.querySelector('.kuro-broadcast-card');
+      const sceneLabelEl = demo.querySelector('[data-kuro-scene-label]');
+      const speakerPillEl = demo.querySelector('[data-kuro-speaker-pill]');
+      const monitorEl = demo.querySelector('[data-kuro-monitor]');
+      const linePrimaryEl = demo.querySelector('[data-kuro-line-primary]');
+      const lineSecondaryEl = demo.querySelector('[data-kuro-line-secondary]');
+      const captionBox = demo.querySelector('[data-kuro-caption-box]');
+      const captionOff = demo.querySelector('[data-kuro-caption-off]');
+      const ccBtn = demo.querySelector('[data-kuro-cc-toggle]');
+      const beatBtns = [...demo.querySelectorAll('[data-kuro-beat]')];
+
+      const svgHost = demo.querySelector('[data-kuro-svg-host]');
+      const host3d = demo.querySelector('[data-kuro-3d-host]');
+      const launchBtn = demo.querySelector('[data-kuro-3d-toggle]');
+      const statusEl = demo.querySelector('[data-kuro-status]');
+      const finishBtns = [...demo.querySelectorAll('[data-kuro-finish]')];
+
+      const artBtns = [...demo.querySelectorAll('[data-kuro-art]')];
+      const backdropBtns = [...demo.querySelectorAll('[data-kuro-backdrop]')];
+      const castBtns = [...demo.querySelectorAll('[data-kuro-cast]')];
+      const hostCountBtns = [...demo.querySelectorAll('[data-kuro-hosts]')];
+      const studioStageMount = demo.querySelector('[data-kuro-studio-stage]');
+
+      const failoverBtns = [...demo.querySelectorAll('[data-kuro-failover]')];
+      const pipeEl = demo.querySelector('[data-kuro-pipeline]');
+      const failoverTitleEl = demo.querySelector('[data-failover-title]');
+      const failoverBodyEl = demo.querySelector('[data-failover-body]');
+      const failoverProofEl = demo.querySelector('[data-failover-proof]');
+
+      let currentFinish = 'plush';
+      let threeInstance = null;
+      let isLaunching = false;
+      let crtMode = scoped ? (html.dataset.crtMode || null) : null;
+      let squishTimer = 0;
+      const studioState = {
+        artStyle: 'editorial-vector',
+        backdrop: 'classic-studio',
+        castStyle: 'classic',
+        hostCount: 2,
+        speaker: 'maya',
+        aspect: 'wide',
+        displayNames: { maya: '', leo: '', sam: '' },
+      };
+      const aspectBtns = [...demo.querySelectorAll('[data-kuro-aspect]')];
+      const nameInputs = [...demo.querySelectorAll('[data-kuro-name]')];
+      const samNameSlot = demo.querySelector('[data-kuro-name-slot="sam"]');
+      const castSwatchGrid = demo.querySelector('[data-kuro-swatches="cast"]');
+      const artSwatchGrid = demo.querySelector('[data-kuro-swatches="art"]');
+      const backdropSwatchGrid = demo.querySelector('[data-kuro-swatches="backdrop"]');
+      let swatchesBuilt = false;
+      let studioRenderer = null;
+
+      const syncStudioButtons = () => {
+        demo.querySelectorAll('[data-kuro-art]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroArt === studioState.artStyle)));
+        demo.querySelectorAll('[data-kuro-backdrop]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroBackdrop === studioState.backdrop)));
+        demo.querySelectorAll('[data-kuro-cast]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroCast === studioState.castStyle)));
+        demo.querySelectorAll('[data-kuro-hosts]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.kuroHosts === '3' ? 3 : 2) === studioState.hostCount)));
+        aspectBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroAspect === studioState.aspect)));
+        if (samNameSlot) samNameSlot.hidden = studioState.hostCount !== 3;
+      };
+
+      const buildSwatchGrids = (mod) => {
+        if (swatchesBuilt || typeof mod.getKuroSwatchMarkup !== 'function') return;
+        swatchesBuilt = true;
+        const fillGrid = (grid, kind, dict, attrName, tone) => {
+          if (!grid) return;
+          grid.innerHTML = Object.entries(dict).map(([key, meta]) => `
+            <button type="button" class="kuro-swatch-btn kuro-swatch-btn--${tone}" ${attrName}="${key}" aria-pressed="false">
+              <span class="kuro-swatch-art">${mod.getKuroSwatchMarkup(kind, key)}</span>
+              <span class="kuro-swatch-scrim" aria-hidden="true"></span>
+              <span class="kuro-swatch-label"><i class="kuro-swatch-dot" aria-hidden="true"></i>${meta.title.replace('Classic Studio', 'Studio')}</span>
+            </button>
+          `).join('');
+          grid.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (kind === 'art') studioState.artStyle = btn.dataset.kuroArt;
+              else if (kind === 'cast') studioState.castStyle = btn.dataset.kuroCast;
+              else if (kind === 'backdrop') studioState.backdrop = btn.dataset.kuroBackdrop;
+              syncStudioButtons();
+              renderStudioStage();
+            });
+          });
+        };
+        fillGrid(castSwatchGrid, 'cast', mod.KURO_STUDIO_CASTS, 'data-kuro-cast', 'gold');
+        fillGrid(artSwatchGrid, 'art', mod.KURO_STUDIO_ART_STYLES, 'data-kuro-art', 'white');
+        fillGrid(backdropSwatchGrid, 'backdrop', mod.KURO_STUDIO_BACKDROPS, 'data-kuro-backdrop', 'coral');
+        syncStudioButtons();
+      };
+
+      const renderStudioStage = () => {
+        if (!studioStageMount) return;
+        const paint = (mod) => {
+          if (mod.renderKuroStudioStage) studioRenderer = mod.renderKuroStudioStage;
+          buildSwatchGrids(mod);
+          studioRenderer(studioStageMount, {
+            ...studioState,
+            reducedMotion: motionMq.matches,
+          });
+          if (notifyHeight) notifyHeight();
+        };
+        if (studioRenderer && swatchesBuilt) paint({ renderKuroStudioStage: studioRenderer });
+        else loadKuroStudioModule().then(paint).catch(() => {});
+      };
+
+      if (studioStageMount) {
+        const selectStageHost = (hostKey) => {
+          if (!hostKey || hostKey === studioState.speaker) return;
+          if (hostKey === 'sam' && studioState.hostCount !== 3) return;
+          studioState.speaker = hostKey;
+          renderStudioStage();
+        };
+        studioStageMount.addEventListener('click', (event) => {
+          const actor = event.target && typeof event.target.closest === 'function'
+            ? event.target.closest('[data-kuro-stage-host]')
+            : null;
+          if (actor) selectStageHost(actor.dataset.kuroStageHost);
+        });
+        studioStageMount.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          const actor = event.target && typeof event.target.closest === 'function'
+            ? event.target.closest('[data-kuro-stage-host]')
+            : null;
+          if (actor) {
+            event.preventDefault();
+            selectStageHost(actor.dataset.kuroStageHost);
+          }
+        });
+      }
+
+      const setStatus = text => {
+        if (statusEl) statusEl.textContent = text;
+      };
+
+      const default2dStatus = () => {
+        if (scoped && crtMode === '3d') return 'Switch to 2D workstation mode to launch 3D Kuro inside CRT';
+        if (motionMq.matches) return 'Reduced motion · 2D guide active (static 3D opt-in)';
+        return '2.5D guide · Zero WebGL until launched';
+      };
+
+      const syncLaunchGuard = () => {
+        if (!launchBtn) return;
+        const blockedByCrt3d = Boolean(scoped && crtMode === '3d');
+        if (blockedByCrt3d) {
+          if (threeInstance) teardown3D(false);
+          launchBtn.disabled = true;
+          launchBtn.textContent = 'Launch 3D Kuro';
+          launchBtn.setAttribute('aria-pressed', 'false');
+          launchBtn.title = 'Switch Explore to Pixel 2D mode to run 3D Kuro inside the CRT';
+          setStatus('Switch to 2D workstation mode to launch 3D Kuro inside CRT');
+        } else {
+          launchBtn.disabled = isLaunching;
+          launchBtn.title = '';
+          if (!threeInstance && !isLaunching) {
+            launchBtn.textContent = 'Launch 3D Kuro';
+            launchBtn.setAttribute('aria-pressed', 'false');
+            setStatus(default2dStatus());
+          }
+        }
+      };
+
+      const syncFinish = (mode, { notifyThree = true } = {}) => {
+        currentFinish = mode === 'studio' ? 'studio' : 'plush';
+        demo.dataset.kuroFinish = currentFinish;
+        finishBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroFinish === currentFinish)));
+        if (notifyThree && threeInstance) {
+          threeInstance.setFinishMode(currentFinish);
+        }
+      };
+
+      const teardown3D = (announceRelease = true) => {
+        if (threeInstance) {
+          const inst = threeInstance;
+          threeInstance = null;
+          inst.dispose();
+        }
+        activeKuroControllers.delete(ctrl);
+        if (host3d) {
+          host3d.hidden = true;
+          host3d.removeAttribute('role');
+          host3d.removeAttribute('tabindex');
+          host3d.removeAttribute('aria-label');
+        }
+        if (svgHost) svgHost.hidden = false;
+        if (launchBtn) {
+          launchBtn.disabled = Boolean(scoped && crtMode === '3d');
+          launchBtn.textContent = 'Launch 3D Kuro';
+          launchBtn.setAttribute('aria-pressed', 'false');
+        }
+        if (announceRelease) {
+          setStatus(scoped && crtMode === '3d'
+            ? 'Switch to 2D workstation mode to launch 3D Kuro inside CRT'
+            : '2.5D guide restored · WebGL released');
+        }
+        if (notifyHeight) notifyHeight();
+      };
+
+      const launch3D = async () => {
+        if (isLaunching || threeInstance || (scoped && crtMode === '3d')) return;
+        isLaunching = true;
+        if (launchBtn) {
+          launchBtn.disabled = true;
+          launchBtn.textContent = 'Loading 3D…';
+        }
+        setStatus('Loading procedural 3D plush Kuro…');
+
+        // Keep at most one active 3D Kuro WebGL context on the page at a time.
+        [...activeKuroControllers].forEach(other => {
+          if (other !== ctrl) other.teardown3D(false);
+        });
+
+        try {
+          const mod = await loadKuro3dModule();
+          if (!demo.isConnected || (scoped && crtMode === '3d')) {
+            isLaunching = false;
+            syncLaunchGuard();
+            return;
+          }
+          if (svgHost) svgHost.hidden = true;
+          if (host3d) {
+            host3d.hidden = false;
+            host3d.setAttribute('role', 'button');
+            host3d.setAttribute('tabindex', '0');
+            host3d.setAttribute('aria-label', 'Interactive 3D Kuro mascot. Click or press Enter to bounce; click 5 times to trigger POOF finish swap.');
+          }
+
+          let failedImmediately = false;
+          const mounted = mod.mountKuroMascot3D(host3d, {
+            finishMode: currentFinish,
+            reducedMotion: motionMq.matches,
+            onReady(info) {
+              const modeTag = motionMq.matches ? '3D static (reduced motion)' : (info.mode === 'software-webgl' ? '3D Plush (compat)' : '3D Plush');
+              setStatus(`${modeTag} · Hover to gaze · Tap 5× for *POOF!*`);
+            },
+            onFinishChange(nextMode, meta) {
+              syncFinish(nextMode, { notifyThree: false });
+              if (!meta?.viaPoof) {
+                setStatus(`3D ${nextMode === 'plush' ? 'Plush' : 'Studio'} finish active · Tap 5× for *POOF!*`);
+              }
+            },
+            onPoke({ step, comboTarget }) {
+              setStatus(`Boing! (${step}/${comboTarget} toward *POOF!*)`);
+            },
+            onPoof({ nextFinishMode }) {
+              setStatus(`*POOF!* Kuro transformed to ${nextFinishMode === 'plush' ? 'Plush' : 'Studio'} finish!`);
+            },
+            onFallback(_reason, message) {
+              failedImmediately = true;
+              teardown3D(false);
+              setStatus(message || '3D unavailable; restored 2D Kuro guide.');
+            },
+          });
+
+          isLaunching = false;
+          if (!mounted || failedImmediately) {
+            if (!failedImmediately) teardown3D(false);
+            return;
+          }
+          threeInstance = mounted;
+          activeKuroControllers.add(ctrl);
+          if (launchBtn) {
+            launchBtn.disabled = false;
+            launchBtn.textContent = 'Return to 2D';
+            launchBtn.setAttribute('aria-pressed', 'true');
+          }
+          if (notifyHeight) notifyHeight();
+        } catch {
+          isLaunching = false;
+          teardown3D(false);
+          setStatus('Could not load 3D Kuro module; keeping 2D guide.');
+        }
+      };
+
+      const setBeat = key => {
+        const beat = KURO_BEATS[key];
+        if (!beat) return;
+        beatBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kuroBeat === key)));
+        if (broadcastCard) broadcastCard.dataset.kuroScene = key;
+        if (sceneLabelEl) sceneLabelEl.textContent = beat.sceneLabel;
+        if (speakerPillEl) speakerPillEl.textContent = beat.speaker;
+        if (monitorEl) monitorEl.textContent = beat.monitor;
+        if (linePrimaryEl) {
+          linePrimaryEl.innerHTML = '';
+          const s = document.createElement('strong');
+          s.textContent = beat.primarySpeaker + ':';
+          linePrimaryEl.append(s, ' ' + beat.primaryText);
+        }
+        if (lineSecondaryEl) {
+          lineSecondaryEl.innerHTML = '';
+          const s = document.createElement('strong');
+          s.textContent = beat.secondarySpeaker + ':';
+          lineSecondaryEl.append(s, ' ' + beat.secondaryText);
+        }
+        if (notifyHeight) notifyHeight();
+      };
+
+      beatBtns.forEach(btn => {
+        btn.addEventListener('click', () => setBeat(btn.dataset.kuroBeat));
+      });
+
+      if (ccBtn) {
+        ccBtn.addEventListener('click', () => {
+          const next = ccBtn.getAttribute('aria-pressed') !== 'true';
+          ccBtn.setAttribute('aria-pressed', String(next));
+          if (captionBox) captionBox.hidden = !next;
+          if (captionOff) captionOff.hidden = next;
+          if (notifyHeight) notifyHeight();
+        });
+      }
+
+      if (svgHost) {
+        svgHost.addEventListener('click', () => {
+          if (motionMq.matches) return;
+          svgHost.classList.add('is-squished');
+          clearTimeout(squishTimer);
+          squishTimer = setTimeout(() => svgHost.classList.remove('is-squished'), 210);
+        });
+      }
+
+      finishBtns.forEach(btn => {
+        btn.addEventListener('click', () => syncFinish(btn.dataset.kuroFinish));
+      });
+
+      if (launchBtn) {
+        launchBtn.addEventListener('click', () => {
+          if (threeInstance) teardown3D(true);
+          else launch3D();
+        });
+      }
+
+      artBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const art = btn.dataset.kuroArt;
+          if (!art || !(art in KURO_ART_STYLES)) return;
+          studioState.artStyle = art;
+          syncStudioButtons();
+          renderStudioStage();
+        });
+      });
+
+      backdropBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bg = btn.dataset.kuroBackdrop;
+          if (!bg) return;
+          studioState.backdrop = bg;
+          syncStudioButtons();
+          renderStudioStage();
+        });
+      });
+
+      castBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cast = btn.dataset.kuroCast;
+          if (!cast) return;
+          studioState.castStyle = cast;
+          syncStudioButtons();
+          renderStudioStage();
+        });
+      });
+
+      hostCountBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const count = btn.dataset.kuroHosts === '3' ? 3 : 2;
+          studioState.hostCount = count;
+          if (count !== 3 && studioState.speaker === 'sam') studioState.speaker = 'maya';
+          syncStudioButtons();
+          renderStudioStage();
+        });
+      });
+
+      aspectBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          studioState.aspect = btn.dataset.kuroAspect === 'portrait' ? 'portrait' : 'wide';
+          syncStudioButtons();
+          renderStudioStage();
+        });
+      });
+
+      nameInputs.forEach(input => {
+        input.addEventListener('input', () => {
+          const key = input.dataset.kuroName;
+          if (key === 'maya' || key === 'leo' || key === 'sam') {
+            studioState.displayNames[key] = input.value;
+            renderStudioStage();
+          }
+        });
+      });
+
+      syncStudioButtons();
+      renderStudioStage();
+
+      failoverBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const st = KURO_FAILOVER_STATES[btn.dataset.kuroFailover];
+          if (!st) return;
+          failoverBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          if (failoverTitleEl) failoverTitleEl.textContent = st.title;
+          if (failoverBodyEl) failoverBodyEl.textContent = st.body;
+          if (failoverProofEl) failoverProofEl.textContent = st.proof;
+          if (pipeEl) {
+            ['fence', 'llm', 'zod', 'tts'].forEach(stepKey => {
+              const li = pipeEl.querySelector(`[data-pipe-step="${stepKey}"]`);
+              const span = pipeEl.querySelector(`[data-pipe-${stepKey}]`);
+              if (li) {
+                li.classList.remove('is-ok', 'is-fallback', 'is-guard');
+                li.classList.add(st.steps[stepKey].cls);
+              }
+              if (span) span.textContent = st.steps[stepKey].val;
+            });
+          }
+          if (notifyHeight) notifyHeight();
+        });
+      });
+
+      const onMotionChange = () => {
+        if (threeInstance) threeInstance.setReducedMotion(motionMq.matches);
+        else syncLaunchGuard();
+        renderStudioStage();
+      };
+      if (typeof motionMq.addEventListener === 'function') {
+        motionMq.addEventListener('change', onMotionChange);
+      }
+
+      const ctrl = {
+        demo,
+        teardown3D,
+        setCrtMode(nextMode) {
+          crtMode = nextMode === '3d' || nextMode === '2d' ? nextMode : null;
+          if (crtMode) html.dataset.crtMode = crtMode;
+          syncLaunchGuard();
+        },
+        get3dState: () => (threeInstance ? threeInstance.getState() : null),
+      };
+      demo._kuroController = ctrl;
+      syncLaunchGuard();
+      controllers.push(ctrl);
+    });
+
+    return controllers;
+  }
+
+  /* Scoped Project Reconstruction Embed (?embed=project&project=kuro|udm-radar|studyquest) */
   const scopedProjectId = html.dataset.embedProject;
-  if (scopedProjectId === 'udm-radar' || scopedProjectId === 'studyquest') {
+  if (scopedProjectId === 'kuro' || scopedProjectId === 'udm-radar' || scopedProjectId === 'studyquest') {
     const query = new URLSearchParams(window.location.search);
     document.querySelectorAll('#page-field, #entry-gate, #hdr, footer, dialog, .skip').forEach(el => el.remove());
 
@@ -218,7 +1021,7 @@
 
     const demo = figure.querySelector('[data-demo-project]');
     const nav = demo ? demo.querySelector('.demo-nav, .demo-tabs') : null;
-    const fallback = demo ? demo.querySelector('.demo-nav-static, .demo-study-nav-static, .demo-pcs-nav-static') : null;
+    const fallback = demo ? demo.querySelector('.demo-nav-static, .demo-study-nav-static, .demo-pcs-nav-static, .demo-kuro-nav-static') : null;
     if (!demo || !nav || !fallback) {
       html.dataset.embedFailed = '1';
       return;
@@ -308,6 +1111,20 @@
       document.fonts.ready.then(notifyHeight).catch(() => {});
     }
 
+    const kuroEmbedControllers = scopedProjectId === 'kuro'
+      ? initKuroDemos(mainEl, { scoped: true, notifyHeight })
+      : [];
+
+    window.addEventListener('message', event => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object' || data.source !== 'enuhri-explore-host') return;
+      if (data.type === 'crt-mode-change') {
+        kuroEmbedControllers.forEach(c => c.setCrtMode(data.mode));
+        notifyHeight();
+      }
+    });
+
     demo.dataset.demoReady = '1';
     window.requestAnimationFrame(() => {
       const initialHeight = measureEmbedHeight();
@@ -372,7 +1189,7 @@
       clearTimeout(themeTransitionTimer);
       themeTransitionTimer = setTimeout(() => {
         html.classList.remove('theme-transitioning');
-      }, 240);
+      }, 200);
     }
 
     html.setAttribute('data-theme', resolved);
@@ -389,23 +1206,13 @@
       localStorage.setItem(themeKey, resolved);
     } catch (e) {}
 
-    // Notify field canvas for smooth palette interpolation
+    // Notify field canvas for smooth palette update without forcing expensive DOM clones
     if (typeof window.onFieldThemeChange === 'function') {
       window.onFieldThemeChange(resolved, animate && !motion.matches);
     }
 
-    // Work layout recomputation after theme switch
     if (animate) requestAnimationFrame(() => {
-      finishAllPreviewResizes();
-      layout();
-      if (workPosition && (workPosition.wasEnhanced || enh)) {
-        const destination = enh
-          ? top(run) - hdr.offsetHeight + (workPosition.progress === null
-            ? panelStarts[workPosition.nearest] / maxX : workPosition.progress) * span()
-          : top(panels[workPosition.nearest]) - hdr.offsetHeight - 8;
-        scrollTo({ top: Math.max(0, destination), behavior: 'instant' });
-        update();
-      }
+      update();
     });
   }
 
@@ -940,9 +1747,9 @@
 
   /* Snippet interactive state controller */
   const snippetData = {
+    'kuro': { tag: 'Kuro · Broadcast studio', href: '#kuro', caption: 'Meet Kuro showcase cues & opt-in 3D guide.' },
     'udm-radar': { tag: 'UDM-RADAR · Student portal', href: '#udm-radar', caption: 'Current CCS student interface · fictional demo data.' },
-    'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' },
-    'mini-pcs': { tag: 'Mini PCS · Batch workflow', href: '#mini-pcs', caption: 'Batch and task workflow · fictional demo records.' }
+    'studyquest': { tag: 'StudyQuest · Learning path', href: '#studyquest', caption: 'Course, review and assessment interfaces · fictional demo data.' }
   };
   const frows = $$('.frow'), views = $$('.snippet-view'), mtabs = $$('.mtab');
   const mobileTabs = document.querySelector('.mobile-tabs');
@@ -989,6 +1796,10 @@
 
   function setSnippet(key) {
     if (!snippetData[key]) return;
+    if (key !== 'kuro') {
+      const ovKuro = document.querySelector('#view-kuro .demo-kuro');
+      ovKuro?._kuroController?.teardown3D?.(false);
+    }
     frows.forEach(r => {
       const match = r.dataset.target === key;
       r.classList.toggle('active', match);
@@ -1037,7 +1848,7 @@
   // focus, activation and touch use the same controls without navigating.
   document.querySelectorAll('[data-demo-project]').forEach(demo => {
     const nav = demo.querySelector('.demo-nav, .demo-tabs');
-    const fallback = demo.querySelector('.demo-nav-static, .demo-study-nav-static, .demo-pcs-nav-static');
+    const fallback = demo.querySelector('.demo-nav-static, .demo-study-nav-static, .demo-pcs-nav-static, .demo-kuro-nav-static');
     if (!nav || !fallback) return;
     nav.hidden = false;
     fallback.hidden = true;
@@ -1080,6 +1891,274 @@
       button.addEventListener('click', () => select(button));
     });
   });
+
+  initKuroDemos(document, { scoped: false });
+
+  /* UDM-RADAR & StudyQuest Interactive Expanded Modal Controls (live state survives teleportation) */
+  (() => {
+    const RADAR_SERIES = {
+      term: { sub: 'Term GWA · All 5 synthetic subjects', prelim: 2.69, midterm: 2.91, est: 3.01 },
+      it101: { sub: 'IT 101 · Fundamentals of Programming', prelim: 2.75, midterm: 3.00, est: 3.15 },
+      it102: { sub: 'IT 102 · Web Systems & Technologies', prelim: 2.90, midterm: 3.05, est: 3.10 },
+      it201: { sub: 'IT 201 · Data Structures & Algorithms', prelim: 2.25, midterm: 2.50, est: 2.65 },
+    };
+    const gwaToY = (val) => (80 - ((val - 1.0) / 3.0) * 60).toFixed(1);
+
+    document.querySelectorAll('.demo-radar[data-demo-project="radar"]').forEach(demo => {
+      const noteEl = demo.querySelector('[data-radar-triage-note]');
+      const rows = [...demo.querySelectorAll('[data-radar-row-note]')];
+      rows.forEach(row => {
+        const pick = () => {
+          rows.forEach(r => r.classList.toggle('is-selected', r === row));
+          if (noteEl) noteEl.textContent = row.dataset.radarRowNote;
+        };
+        row.addEventListener('click', pick);
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+        });
+      });
+
+      const selectEl = demo.querySelector('[data-radar-subject]');
+      const subEl = demo.querySelector('[data-radar-trend-sub]');
+      const pVal = demo.querySelector('[data-radar-prelim]');
+      const mVal = demo.querySelector('[data-radar-midterm]');
+      const eVal = demo.querySelector('[data-radar-estimate]');
+      const area = demo.querySelector('[data-radar-area]');
+      const l1 = demo.querySelector('[data-radar-l1]');
+      const l2 = demo.querySelector('[data-radar-l2]');
+      const pt1 = demo.querySelector('[data-radar-p1]');
+      const pt2 = demo.querySelector('[data-radar-p2]');
+      const pt3 = demo.querySelector('[data-radar-p3]');
+      const v1 = demo.querySelector('[data-radar-v1]');
+      const v2 = demo.querySelector('[data-radar-v2]');
+      const v3 = demo.querySelector('[data-radar-v3]');
+      const readout = demo.querySelector('[data-radar-readout]');
+
+      let currentSeries = RADAR_SERIES.it101;
+      const updateReadout = (period) => {
+        if (!readout) return;
+        const val = period === 'Prelim' ? currentSeries.prelim : period === 'Midterm' ? currentSeries.midterm : currentSeries.est;
+        const tag = period === 'Estimate' ? 'Advisory projection (human review)' : 'Recorded synthetic period';
+        readout.textContent = `${period}: ${val.toFixed(2)} / 4.00 · ${tag}`;
+      };
+
+      const applySeries = (key) => {
+        const s = RADAR_SERIES[key] || RADAR_SERIES.it101;
+        currentSeries = s;
+        const y1 = gwaToY(s.prelim), y2 = gwaToY(s.midterm), y3 = gwaToY(s.est);
+        if (subEl) subEl.textContent = s.sub;
+        if (pVal) pVal.textContent = s.prelim.toFixed(2);
+        if (mVal) mVal.textContent = s.midterm.toFixed(2);
+        if (eVal) eVal.textContent = s.est.toFixed(2);
+        if (area) area.setAttribute('points', `64,80 64,${y1} 196,${y2} 328,${y3} 328,80`);
+        if (l1) { l1.setAttribute('y1', y1); l1.setAttribute('y2', y2); }
+        if (l2) { l2.setAttribute('y1', y2); l2.setAttribute('y2', y3); }
+        if (pt1) pt1.setAttribute('cy', y1);
+        if (pt2) pt2.setAttribute('cy', y2);
+        if (pt3) pt3.setAttribute('y', (parseFloat(y3) - 4.5).toFixed(1));
+        if (v1) { v1.setAttribute('y', (parseFloat(y1) - 10).toFixed(1)); v1.textContent = s.prelim.toFixed(2); }
+        if (v2) { v2.setAttribute('y', (parseFloat(y2) - 10).toFixed(1)); v2.textContent = s.midterm.toFixed(2); }
+        if (v3) { v3.setAttribute('y', (parseFloat(y3) - 10).toFixed(1)); v3.textContent = s.est.toFixed(2); }
+        if (readout) readout.textContent = `Showing ${s.sub} · Hover or focus a point for period details.`;
+      };
+
+      if (selectEl) {
+        selectEl.value = 'it101';
+        selectEl.addEventListener('change', () => applySeries(selectEl.value));
+      }
+      [[pt1, 'Prelim'], [pt2, 'Midterm'], [pt3, 'Estimate']].forEach(([el, label]) => {
+        if (!el) return;
+        el.addEventListener('pointerenter', () => updateReadout(label));
+        el.addEventListener('focus', () => updateReadout(label));
+      });
+    });
+
+    document.querySelectorAll('.demo-study[data-demo-project="study"]').forEach((demo, idx) => {
+      // Make radio group names unique per demo instance so overview & panel never collide
+      demo.querySelectorAll('input[type="radio"]').forEach(r => { r.name = `sq-q-${idx}`; });
+      demo.querySelectorAll('[data-demo-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = demo.querySelector(`.demo-tabs [data-demo-target="${btn.dataset.demoJump}"]`);
+          if (target) target.click();
+        });
+      });
+
+      const quizWrap = demo.querySelector('[data-sq-quiz]');
+      if (!quizWrap) return;
+      const checkBtn = quizWrap.querySelector('[data-sq-check]');
+      const feedbackEl = quizWrap.querySelector('[data-sq-feedback]');
+      const radios = [...quizWrap.querySelectorAll('input[type="radio"]')];
+      radios.forEach(r => {
+        r.addEventListener('change', () => {
+          if (feedbackEl) {
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'sq-quiz-feedback';
+          }
+        });
+      });
+      if (checkBtn) {
+        checkBtn.addEventListener('click', () => {
+          const picked = radios.find(r => r.checked);
+          if (!feedbackEl) return;
+          if (!picked) {
+            feedbackEl.textContent = 'Choose an option first to check your answer.';
+            feedbackEl.className = 'sq-quiz-feedback is-warn';
+            return;
+          }
+          if (picked.value === 'for') {
+            feedbackEl.textContent = 'Correct! A for loop fits a known number of iterations (+25 XP · demo).';
+            feedbackEl.className = 'sq-quiz-feedback is-ok';
+          } else {
+            feedbackEl.textContent = 'Not quite — try again! Think about which loop tracks an explicit start, stop, and step count.';
+            feedbackEl.className = 'sq-quiz-feedback is-err';
+          }
+        });
+      }
+    });
+  })();
+
+  /* Expandable Floating Snippet Modal (Live DOM teleportation so state & 3D Kuro survive expand/collapse) */
+  (() => {
+    const modal = document.getElementById('snippet-expand-dialog');
+    const mount = document.getElementById('snippet-modal-mount');
+    const titleEl = modal?.querySelector('[data-snippet-modal-title]');
+    const closeBtn = modal?.querySelector('[data-snippet-modal-close]');
+    const expandBtns = $$('[data-snippet-expand]');
+    if (!modal || !mount || typeof modal.showModal !== 'function' || !expandBtns.length) return;
+
+    let activeSession = null;
+    let closingTimer = 0;
+
+    const finalizeClose = () => {
+      if (!activeSession) return;
+      clearTimeout(closingTimer);
+      const { demo, placeholder, trigger, pageScroll, pageScrollX } = activeSession;
+      activeSession = null;
+      modal.classList.remove('is-open', 'is-closing');
+      demo.classList.remove('is-expanded');
+      if (placeholder && placeholder.parentNode) {
+        placeholder.parentNode.insertBefore(demo, placeholder);
+        placeholder.remove();
+      }
+      if (modal.open) modal.close();
+      window.dispatchEvent(new Event('resize'));
+      if (trigger && typeof trigger.focus === 'function') trigger.focus({ preventScroll: true });
+      if (scrollY !== pageScroll) scrollTo({ top: pageScroll, left: pageScrollX, behavior: 'instant' });
+    };
+
+    const closeExpanded = () => {
+      if (!activeSession || modal.classList.contains('is-closing')) return;
+      if (motion.matches) {
+        finalizeClose();
+        return;
+      }
+      modal.classList.add('is-closing');
+      modal.classList.remove('is-open');
+      closingTimer = window.setTimeout(finalizeClose, 145);
+    };
+
+    const openExpanded = (trigger) => {
+      if (activeSession || modal.open) return;
+      const mode = trigger.dataset.snippetExpand;
+      let demo = null;
+      let heading = trigger.dataset.expandTitle || 'Interactive Preview';
+
+      if (mode === 'overview') {
+        const activeView = document.querySelector('#overview .snippet-view.active');
+        demo = activeView ? activeView.querySelector('.project-demo') : null;
+        if (snippetTag && snippetTag.textContent.trim()) heading = snippetTag.textContent.trim();
+      } else {
+        const figure = trigger.closest('.chapter-preview');
+        demo = figure ? figure.querySelector('.project-demo') : null;
+      }
+      if (!demo || !demo.parentNode) return;
+
+      const pageScroll = scrollY;
+      const pageScrollX = scrollX;
+      const rect = demo.getBoundingClientRect();
+      const placeholder = document.createElement('div');
+      placeholder.className = 'snippet-teleport-placeholder';
+      placeholder.style.minHeight = `${Math.max(220, Math.round(rect.height))}px`;
+      placeholder.setAttribute('aria-hidden', 'true');
+
+      demo.parentNode.insertBefore(placeholder, demo);
+      mount.replaceChildren(demo);
+      demo.classList.add('is-expanded');
+      if (titleEl) titleEl.textContent = heading;
+
+      activeSession = { demo, placeholder, trigger, pageScroll, pageScrollX };
+      modal.classList.remove('is-closing');
+      modal.showModal();
+      requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+        window.dispatchEvent(new Event('resize'));
+      });
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+      if (scrollY !== pageScroll) scrollTo({ top: pageScroll, left: pageScrollX, behavior: 'instant' });
+    };
+
+    expandBtns.forEach(btn => {
+      btn.addEventListener('click', () => openExpanded(btn));
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeExpanded);
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeExpanded();
+    });
+    modal.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeExpanded();
+    });
+  })();
+
+  /* Contact quick-copy email icon button with smooth check animation & polite live announcement */
+  (() => {
+    const copyBtn = document.querySelector('[data-copy-email]');
+    if (!copyBtn) return;
+    const email = copyBtn.dataset.copyEmail;
+    const statusEl = document.getElementById('contact-copy-status');
+    let resetTimer = 0;
+
+    const announceCopied = (ok) => {
+      copyBtn.classList.toggle('is-copied', ok);
+      if (statusEl) {
+        statusEl.textContent = '';
+        requestAnimationFrame(() => {
+          statusEl.textContent = ok
+            ? `Copied ${email}`
+            : `Clipboard unavailable. Email address: ${email}`;
+        });
+      }
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        copyBtn.classList.remove('is-copied');
+      }, 1850);
+    };
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(email);
+          announceCopied(true);
+          return;
+        }
+      } catch (_) {}
+
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = email;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        announceCopied(Boolean(ok));
+      } catch (_) {
+        announceCopied(false);
+      }
+    });
+  })();
 
   // Supporting-project media: one reusable dialog shared by Audiary and CyberDefender.
   // Direct image links remain the fallback when dialogs are unavailable or JavaScript is disabled.
@@ -1384,37 +2463,37 @@
         title: 'UI & interface direction',
         scope: 'Define structure, labels, navigation, and review criteria.',
         contribution: 'Translate project requirements into clear screen hierarchy, labels, and navigation flows, then review and refine the built interface so user states and actions remain easy to scan across desktop and mobile viewports.',
-        evidence: 'UDM-RADAR · StudyQuest · Professional Portfolio'
+        evidence: 'Kuro (SLAY HACKS 2026) · UDM-RADAR · StudyQuest · Portfolio Hub'
       },
       'frontend': {
         title: 'Front-end implementation',
-        scope: 'Build and refine responsive HTML, CSS, and JavaScript interfaces.',
-        contribution: 'Implement semantic HTML, theme-aware CSS, and vanilla JavaScript interactions directly on portfolio and assessment builds, while guiding and reviewing front-end structure, responsive behavior, and accessibility across team applications.',
-        evidence: 'Professional Portfolio · StudyQuest · UDM-RADAR · Mini PCS'
+        scope: 'Build and refine responsive HTML, CSS, JavaScript, Next.js/React, and Three.js interfaces.',
+        contribution: 'Implement semantic HTML, theme-aware CSS, vanilla ES modules, Next.js/React/TypeScript studio UIs, and lazy-loaded Three.js WebGL scenes with reduced-motion SVG/2D fallbacks across portfolio, hackathon, and team builds.',
+        evidence: 'Kuro · Portfolio Hub (Professional & Explore CRT) · StudyQuest · Mini PCS'
       },
       'qa-testing': {
         title: 'QA & browser testing',
-        scope: 'Verify workflows, edge cases, API responses, and defect reports.',
-        contribution: 'Execute exploratory and workflow testing across browsers and viewports, design positive, negative, boundary, and security test cases, validate HTTP and API error handling, and document reproducible defect reports with steps, severity, and evidence.',
-        evidence: 'Junior QA Engineer Practical Assessment · UDM-RADAR · StudyQuest'
+        scope: 'Verify workflows, edge cases, API responses, prompt-injection boundaries, and defect reports.',
+        contribution: 'Execute exploratory, headless Chromium, and automated regression testing across desktop and mobile viewports, design positive, negative, boundary, and security test cases, validate API failover and error handling, and document reproducible reports with evidence.',
+        evidence: 'Kuro (30/30 suites · 14/14 Chromium QA · 8/8 injection tests) · Junior QA Practical Assessment · UDM-RADAR · StudyQuest'
       },
       'systems-integration': {
         title: 'Systems integration',
-        scope: 'Connect interfaces to application logic, databases, and external APIs.',
-        contribution: 'Connect front-end workflows to backend endpoints, relational data, and third-party services, configuring record fetching, task-state locks, and status feedback so interfaces reflect real data rules and constraints.',
-        evidence: 'Mini PCS (Airtable) · UDM-RADAR (PHP / MySQL / Python) · StudyQuest (Django)'
+        scope: 'Connect interfaces to application logic, databases, offline storage, and external AI/TTS APIs.',
+        contribution: 'Connect front-end workflows to multi-tier AI failover pipelines, Deepgram Aura-2 TTS stitching, IndexedDB offline libraries, relational data, and Airtable backends while enforcing strict Zod/Pydantic schema validation and safe error states.',
+        evidence: 'Kuro (Gemini → Groq failover · Deepgram Aura-2 · Zod · WebCodecs) · Mini PCS (Airtable) · UDM-RADAR (PHP / MySQL / Python) · StudyQuest (Django)'
       },
       'planning-leadership': {
         title: 'Planning & project leadership',
         scope: 'Set project scope, coordinate team tasks, and review deliverables.',
-        contribution: 'Define feature scope, break work into actionable tasks, align teammates on interface and data contracts, use structured AI prompts with human review, and verify completed work against project goals.',
-        evidence: 'UDM-RADAR (Project Leader) · StudyQuest (Lead Developer)'
+        contribution: 'Define feature scope, break work into verified work packages, align teammates on interface and data contracts, use structured AI prompts with human review, and verify completed work against release checklists.',
+        evidence: 'Kuro (Co-Creator & Lead · SLAY HACKS 2026) · UDM-RADAR (Project Leader) · StudyQuest (Lead Developer)'
       },
       'cloud-platform': {
         title: 'Cloud & platform exploration',
-        scope: 'Configure project hosting, version control, and connected services.',
-        contribution: 'Deploy and test web projects across virtual machines and static hosts, manage branches and pull requests in GitHub, and experiment with hosted databases and backend-as-a-service tools while continuing to build deployment experience.',
-        evidence: 'Portfolio Hub (Azure VM & IIS · Vercel) · GitHub · Enuhri Art Gallery (Firebase)'
+        scope: 'Configure live Vercel hosting, routing rules, version control, and connected services.',
+        contribution: 'Deploy and maintain live web apps on Vercel with repository-root rewrites and 308 redirects, manage branches, worktrees, and pull requests in GitHub, and draw on earlier Windows Azure VM/IIS hosting and Firebase experiments.',
+        evidence: 'Vercel (www.jendrick.dev · meetkuro.vercel.app) · GitHub · Azure VM & IIS (earlier hosting history) · Enuhri Art Gallery (Firebase)'
       }
     };
 

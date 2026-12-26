@@ -2083,19 +2083,23 @@ html[data-embed-mode="crt-compact"] {
 }
 
 /* =======================================================
-   KURO INTERACTIVE RECONSTRUCTION & ON-DEMAND 3D GUIDE
+   KURO INTERACTIVE 4-TAB SHOWCASE & ON-DEMAND 3D GUIDE
+   Stays true to Kuro's warm espresso dark studio in both
+   Dark Ink and Light Drafting Paper portfolio themes.
    ======================================================= */
 .demo-kuro{
   --kuro-bg:#141210;
-  --kuro-surface:#1f1a17;
-  --kuro-raised:#29221e;
+  --kuro-surface:#1e1a17;
+  --kuro-raised:#26201c;
   --kuro-border:#3b312a;
-  --kuro-text:#f6efe2;
+  --kuro-text:#faf7f2;
   --kuro-muted:#c4b6a3;
-  --kuro-coral:#ef6244;
-  --kuro-coral-soft:rgba(239,98,68,.16);
-  --kuro-cyan:#49eeff;
-  --kuro-cyan-ink:#072530;
+  --kuro-coral:#f2814c;
+  --kuro-coral-strong:#e26e38;
+  --kuro-coral-ink:#1a110c;
+  --kuro-coral-soft:rgba(242,129,76,.18);
+  --kuro-cyan:#38e8ff;
+  --kuro-cyan-ink:#06232b;
   --kuro-gold:#f5c156;
   --kuro-ok:#69d89c;
   --kuro-warn:#f4b956;
@@ -2104,186 +2108,367 @@ html[data-embed-mode="crt-compact"] {
   min-height:242px;
   border:1px solid var(--kuro-border);
 }
-[data-theme="light"] .demo-kuro{
-  --kuro-bg:#fbf7f0;
-  --kuro-surface:#ffffff;
-  --kuro-raised:#f2eadc;
-  --kuro-border:#d7cab6;
-  --kuro-text:#211a14;
-  --kuro-muted:#574a3e;
-  --kuro-coral:#c94226;
-  --kuro-coral-soft:rgba(201,66,38,.12);
-  --kuro-cyan:#0c6e85;
-  --kuro-cyan-ink:#ffffff;
-  --kuro-gold:#9b6b12;
-  --kuro-ok:#1d6f49;
-  --kuro-warn:#9a5b08;
-}
 .demo-kuro .demo-topbar{
   background:var(--kuro-surface);
   border-bottom:1px solid var(--kuro-border);
   color:var(--kuro-text);
-  padding:8px 11px;
+  padding:6px 10px;
 }
-.demo-kuro .demo-topbar strong{
-  font-size:13.5px;
+.demo-kuro .demo-topbar strong.kuro-brand{
+  font-size:13px;
   display:inline-flex;
-  align-items:baseline;
-  gap:0;
+  align-items:center;
+  gap:6px;
+  color:var(--kuro-text);
 }
+.kuro-brand-mark{
+  display:inline-flex;
+  width:18px;
+  height:18px;
+  flex:none;
+}
+.kuro-brand-mark svg{display:block;width:100%;height:100%}
 .demo-kuro .demo-topbar em{
   font-style:normal;
-  font-size:10px;
+  font-size:9.5px;
   font-weight:500;
   color:var(--kuro-muted);
-  margin-left:7px;
+  margin-left:4px;
 }
 .demo-kuro .kuro-dot{color:var(--kuro-coral)}
-.demo-kuro .demo-topbar>span{color:var(--kuro-muted);font-size:9.5px;white-space:nowrap}
-.demo-kuro-nav-static{padding:6px 10px;font-size:10px;color:var(--kuro-muted);background:var(--kuro-surface);border-bottom:1px solid var(--kuro-border)}
+.demo-kuro .demo-topbar>span{color:var(--kuro-muted);font-size:9px;white-space:nowrap}
+.demo-kuro-nav-static{padding:5px 10px;font-size:10px;color:var(--kuro-muted);background:var(--kuro-surface);border-bottom:1px solid var(--kuro-border)}
 .demo-kuro .demo-tabs{
   background:var(--kuro-surface);
   border-bottom:1px solid var(--kuro-border);
-  padding:4px 8px;
+  padding:3px 8px;
   gap:4px;
 }
 .demo-kuro .demo-tabs button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
   background:transparent;
   color:var(--kuro-muted);
   border:1px solid transparent;
+  min-height:28px;
+  padding:4px 9px;
+  font-size:10px;
+  transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease;
 }
+.demo-kuro .demo-tabs button:active{transform:scale(.96)}
 .demo-kuro .demo-tabs button[aria-pressed="true"]{
   background:var(--kuro-coral);
-  color:#ffffff;
+  color:var(--kuro-coral-ink);
   border-color:var(--kuro-coral);
+  font-weight:700;
 }
 .demo-kuro .demo-tabs button:hover:not([aria-pressed="true"]){
   background:var(--kuro-raised);
   color:var(--kuro-text);
 }
-.demo-kuro .demo-tabs button:focus-visible{outline-color:var(--kuro-cyan)}
-.demo-kuro-body{padding:9px 10px}
-
-/* Tab 1: Broadcast Stage + Mascot Dock */
-.kuro-stage-grid{
-  display:grid;
-  grid-template-columns:minmax(0,1.35fr) minmax(136px,.92fr);
-  gap:8px;
-  align-items:stretch;
-}
-.kuro-broadcast-card,
-.kuro-mascot-dock{
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  background:var(--kuro-surface);
-  border:1px solid var(--kuro-border);
-  border-radius:6px;
-  padding:7px;
-  min-width:0;
-}
-.kuro-broadcast-bar{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  flex-wrap:wrap;
-}
-.kuro-scene-pill{
-  font-size:9.5px;
-  font-weight:700;
-  color:var(--kuro-gold);
-  background:var(--kuro-raised);
-  border:1px solid var(--kuro-border);
+.demo-kuro .demo-tabs button:focus-visible{outline:2px solid var(--kuro-cyan);outline-offset:1px}
+.kuro-tab-badge,
+.kuro-pill-count{
+  display:inline-grid;
+  place-items:center;
+  min-width:15px;
+  height:15px;
+  padding:0 4px;
   border-radius:999px;
-  padding:2px 7px;
-  white-space:nowrap;
-}
-.kuro-speaker-pill{
-  font-size:9.5px;
-  font-weight:700;
-  color:var(--kuro-cyan);
-  margin-left:auto;
-}
-.kuro-cc-btn{
-  font:700 9.5px/1 var(--mono);
-  min-height:24px;
-  min-width:30px;
-  padding:3px 6px;
-  border-radius:4px;
-  border:1px solid var(--kuro-border);
-  background:var(--kuro-raised);
-  color:var(--kuro-muted);
-  cursor:pointer;
-}
-.kuro-cc-btn[aria-pressed="true"]{
-  background:var(--kuro-cyan);
-  color:var(--kuro-cyan-ink);
-  border-color:var(--kuro-cyan);
-}
-.kuro-cc-btn:focus-visible{outline:2px solid var(--kuro-cyan);outline-offset:1px}
-.kuro-stage-visual{
-  display:grid;
-  grid-template-columns:64px minmax(0,1fr);
-  gap:8px;
-  align-items:center;
-  padding:6px;
-  border-radius:6px;
-  background:var(--kuro-raised);
-  border:1px solid var(--kuro-border);
-  flex:1 1 auto;
-}
-.kuro-broadcast-card[data-kuro-scene="classroom"] .kuro-stage-visual{border-left:3px solid #60a5fa}
-.kuro-broadcast-card[data-kuro-scene="forest"] .kuro-stage-visual{border-left:3px solid #69d89c}
-.kuro-broadcast-card[data-kuro-scene="noir"] .kuro-stage-visual{border-left:3px solid #c084fc}
-.kuro-broadcast-card[data-kuro-scene="studio"] .kuro-stage-visual{border-left:3px solid var(--kuro-coral)}
-.kuro-poster-thumb{
-  display:block;
-  width:64px;
-  height:106px;
-  object-fit:cover;
-  border-radius:6px;
-  outline:1px solid var(--img-outline);
-  outline-offset:-1px;
-  background:#141210;
-}
-.kuro-cue-panel{
-  display:flex;
-  flex-direction:column;
-  gap:5px;
-  min-width:0;
-}
-.kuro-monitor-tag{
-  font:600 9px/1.2 var(--mono);
-  color:var(--kuro-cyan);
-  text-transform:uppercase;
-  letter-spacing:.04em;
-}
-.kuro-caption-box{
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-}
-.kuro-caption-line{
-  font-size:10.5px;
-  line-height:1.35;
+  font:700 8.5px/1 var(--mono);
+  font-variant-numeric:tabular-nums;
+  background:rgba(250,247,242,.14);
   color:var(--kuro-text);
 }
-.kuro-caption-sub{
-  font-size:9.5px;
-  line-height:1.32;
+.demo-kuro .demo-tabs button[aria-pressed="true"] .kuro-tab-badge{
+  background:rgba(26,17,12,.22);
+  color:var(--kuro-coral-ink);
+}
+.demo-kuro-body{padding:9px 10px}
+
+/* Tab 1: Home Hero (Acoustic Dwell Glow + Speech Bubble + Pixar "K" + 3-Orb Venn) */
+.demo-kuro [data-demo-view="home"]{
+  position:relative;
+  border-radius:6px;
+  background:
+    radial-gradient(280px circle at var(--kuro-mx, 74%) var(--kuro-my, 46%), rgba(242,129,76,.14), rgba(56,232,255,.04) 45%, transparent 72%);
+}
+.kuro-home-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.22fr) minmax(148px,.96fr);
+  gap:10px;
+  align-items:stretch;
+}
+.kuro-home-copy{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:6px;
+  min-width:0;
+}
+.kuro-home-eyebrow{
+  font:700 8.2px/1.1 var(--mono);
+  letter-spacing:.09em;
+  color:var(--kuro-coral);
+}
+.kuro-home-title{
+  margin:0;
+  font:700 18.5px/1.08 var(--sans);
+  letter-spacing:-.02em;
+  color:var(--kuro-text);
+}
+.kuro-home-sub{
+  margin:0;
+  font-size:9.8px;
+  line-height:1.36;
   color:var(--kuro-muted);
 }
-.kuro-caption-off{
-  font-size:9.5px;
-  font-style:italic;
-  color:var(--kuro-muted);
-}
-.kuro-beat-bar{
+.kuro-home-actions{
   display:flex;
   flex-wrap:wrap;
-  gap:4px;
+  gap:5px;
+  margin-top:2px;
 }
-.kuro-beat-bar button,
+.kuro-btn-coral,
+.kuro-btn-ghost{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:28px;
+  padding:5px 9px;
+  border-radius:999px;
+  font:700 9.5px/1.1 var(--sans);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.kuro-btn-coral{
+  background:var(--kuro-coral);
+  border:1px solid var(--kuro-coral);
+  color:var(--kuro-coral-ink);
+}
+.kuro-btn-coral:hover{background:var(--kuro-coral-strong);border-color:var(--kuro-coral-strong)}
+.kuro-btn-ghost{
+  background:var(--kuro-surface);
+  border:1px solid var(--kuro-border);
+  color:var(--kuro-text);
+  font-weight:600;
+}
+.kuro-btn-ghost:hover{background:var(--kuro-raised);border-color:rgba(250,247,242,.35)}
+.kuro-btn-coral:active,.kuro-btn-ghost:active,.kuro-continue-card:active,.kuro-pixar-k:active,.kuro-venn-orb:active,.kuro-ep-card:active,.kuro-ep-play-btn:active,.kuro-ep-cam-group button:active,.kuro-mode-capsule button:active,.kuro-topic-chip:active{transform:scale(.96)}
+.kuro-btn-coral:focus-visible,.kuro-btn-ghost:focus-visible,.kuro-continue-card:focus-visible,.kuro-pixar-k:focus-visible,.kuro-venn-close:focus-visible,.kuro-venn-orb:focus-visible,.kuro-25d-wrap:focus-visible,.kuro-mode-capsule button:focus-visible,.kuro-topic-chip:focus-visible,.kuro-ep-card:focus-visible,.kuro-ep-play-btn:focus-visible,.kuro-ep-cam-group button:focus-visible,.kuro-ep-scrub:focus-visible{
+  outline:2px solid var(--kuro-cyan);
+  outline-offset:2px;
+}
+.kuro-continue-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  margin-top:2px;
+  padding:6px 9px;
+  border-radius:8px;
+  border:1px solid var(--kuro-border);
+  background:var(--kuro-surface);
+  color:var(--kuro-text);
+  text-align:left;
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease;
+}
+.kuro-continue-card:hover{background:var(--kuro-raised);border-color:rgba(242,129,76,.55)}
+.kuro-continue-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kuro-continue-meta small{font:700 7.6px/1 var(--mono);letter-spacing:.08em;color:var(--kuro-gold)}
+.kuro-continue-meta strong{font:600 10.5px/1.2 var(--sans);color:var(--kuro-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kuro-continue-arrow{font-size:12px;color:var(--kuro-coral);flex:none}
+
+.kuro-home-visual{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+}
+.kuro-speech-bubble{
+  position:relative;
+  align-self:center;
+  max-width:100%;
+  padding:4px 10px;
+  border-radius:999px;
+  background:var(--kuro-surface);
+  border:1px solid rgba(56,232,255,.32);
+  color:var(--kuro-text);
+  font:500 8.8px/1.28 var(--sans);
+  text-align:center;
+  min-height:24px;
+  display:grid;
+  place-items:center;
+}
+.kuro-speech-bubble.is-pop{animation:kuroSpeechPop 240ms cubic-bezier(.2,.8,.2,1)}
+@keyframes kuroSpeechPop{0%{opacity:.5;transform:scale(.95)}100%{opacity:1;transform:scale(1)}}
+.kuro-hero-stage-row{
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr;
+  gap:6px;
+  align-items:center;
+}
+.kuro-home-visual.has-venn .kuro-hero-stage-row{
+  grid-template-columns:minmax(72px,.68fr) minmax(0,1.32fr);
+}
+.kuro-home-visual.has-venn .kuro-25d-wrap{width:72px;height:72px}
+.kuro-home-visual.has-venn .kuro-mascot-stage{height:108px}
+
+/* Pixar-Lamp "K" Floor Easter Egg */
+.kuro-pixar-k{
+  position:absolute;
+  right:6px;
+  bottom:5px;
+  z-index:4;
+  width:28px;
+  height:32px;
+  padding:2px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#f5e5c8;
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+  opacity:.86;
+  filter:drop-shadow(0 2px 6px rgba(245,193,86,.32));
+  transition:opacity 140ms ease,color 140ms ease;
+}
+.kuro-pixar-k:hover{opacity:1;color:#fff7e6}
+.kuro-pixar-k-glyph{
+  display:block;
+  width:100%;
+  height:100%;
+  transform:rotate(-10deg);
+  transform-origin:center 86%;
+}
+.kuro-pixar-k-glyph svg{display:block;width:100%;height:100%}
+.kuro-pixar-k-glyph[data-mood="stand-up"]{animation:kuroKStand 1.2s ease-in-out}
+.kuro-pixar-k-glyph[data-mood="stretch"]{animation:kuroKStretch 1.2s ease-in-out}
+.kuro-pixar-k-glyph[data-mood="peek"]{animation:kuroKPeek 1.2s ease-in-out}
+.kuro-pixar-k-glyph[data-mood="roll"]{animation:kuroKRoll 1.2s ease-in-out}
+.kuro-pixar-k-glyph[data-mood="shiver-yawn"]{animation:kuroKShiver 1.1s ease-in-out}
+@keyframes kuroKStand{0%,100%{transform:rotate(-10deg)}40%{transform:rotate(0deg) scale(1.06)}}
+@keyframes kuroKStretch{0%,100%{transform:rotate(-10deg) scale(1)}45%{transform:rotate(-6deg) scale(.92,1.16)}}
+@keyframes kuroKPeek{0%,100%{transform:rotate(-10deg)}45%{transform:rotate(-19deg)}}
+@keyframes kuroKRoll{0%,100%{transform:rotate(-10deg)}45%{transform:rotate(12deg)}}
+@keyframes kuroKShiver{0%,100%{transform:rotate(-10deg)}25%{transform:rotate(-13deg)}50%{transform:rotate(-7deg)}75%{transform:rotate(-12deg)}}
+
+/* Meet the Kuromates 3-Orb Venn Cluster */
+.kuro-venn-cluster{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:6px;
+  border-radius:8px;
+  background:var(--kuro-surface);
+  border:1px solid var(--kuro-border);
+  overflow:visible;
+  position:relative;
+  z-index:5;
+}
+.kuro-venn-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+}
+.kuro-venn-head span{font:700 8.5px/1 var(--sans);color:var(--kuro-text)}
+.kuro-venn-close{
+  padding:2px 6px;
+  min-height:20px;
+  border-radius:999px;
+  border:1px solid var(--kuro-border);
+  background:var(--kuro-raised);
+  color:var(--kuro-muted);
+  font:600 8px/1 var(--sans);
+  cursor:pointer;
+}
+.kuro-venn-close:hover{color:var(--kuro-text);border-color:var(--kuro-coral)}
+.kuro-venn-orbs{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px 4px 18px;
+  overflow:visible;
+}
+.kuro-venn-orb{
+  position:relative;
+  width:42px;
+  height:42px;
+  padding:0;
+  margin:0 -6px;
+  border-radius:50%;
+  border:2px solid var(--orb-accent);
+  background:#141210;
+  cursor:pointer;
+  overflow:visible;
+  transition:transform 220ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms ease;
+}
+.kuro-venn-orb--maya{z-index:2}
+.kuro-venn-orb--leo{z-index:3;margin-top:8px}
+.kuro-venn-orb--sam{z-index:2}
+.kuro-venn-orb-lens{
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  overflow:hidden;
+  background:#141210;
+}
+.kuro-venn-orb-lens svg{display:block;width:100%;height:100%}
+.kuro-venn-orb-tag{
+  position:absolute;
+  left:50%;
+  bottom:-11px;
+  transform:translateX(-50%);
+  padding:1px 5px;
+  border-radius:999px;
+  background:#141210;
+  border:1px solid var(--orb-accent);
+  color:#faf7f2;
+  font:700 7.2px/1.2 var(--sans);
+  white-space:nowrap;
+  pointer-events:none;
+}
+.kuro-venn-orb-combo{
+  display:none;
+  position:absolute;
+  left:50%;
+  top:-18px;
+  transform:translateX(-50%);
+  padding:2px 6px;
+  border-radius:999px;
+  background:#141210;
+  border:1px solid var(--orb-accent);
+  color:#faf7f2;
+  font:600 7px/1.1 var(--mono);
+  white-space:nowrap;
+  pointer-events:none;
+}
+.kuro-venn-orb:hover,.kuro-venn-orb:focus-visible,.kuro-venn-orb.is-active{
+  transform:scale(1.34);
+  z-index:8;
+  box-shadow:0 0 0 2px rgba(20,18,16,.85),0 8px 20px rgba(0,0,0,.55);
+}
+.kuro-venn-orb.is-active .kuro-venn-orb-combo,.kuro-venn-orb:hover .kuro-venn-orb-combo,.kuro-venn-orb:focus-visible .kuro-venn-orb-combo{display:block}
+.kuro-venn-orbs:has(.kuro-venn-orb--maya:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--leo{transform:translateX(8px)}
+.kuro-venn-orbs:has(.kuro-venn-orb--maya:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--sam{transform:translateX(12px)}
+.kuro-venn-orbs:has(.kuro-venn-orb--leo:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--maya{transform:translateX(-10px)}
+.kuro-venn-orbs:has(.kuro-venn-orb--leo:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--sam{transform:translateX(10px)}
+.kuro-venn-orbs:has(.kuro-venn-orb--sam:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--leo{transform:translateX(-8px)}
+.kuro-venn-orbs:has(.kuro-venn-orb--sam:is(:hover,:focus-visible,.is-active)) .kuro-venn-orb--maya{transform:translateX(-12px)}
+.kuro-venn-orb.is-pop{animation:kuroOrbPop 260ms cubic-bezier(.2,.8,.2,1)}
+@keyframes kuroOrbPop{0%{transform:scale(1.12)}55%{transform:scale(1.42)}100%{transform:scale(1.34)}}
+
+/* Shared Kuro chip/button controls */
 .kuro-chip-group button{
   font:600 9.5px/1.1 var(--sans);
   min-height:26px;
@@ -2293,20 +2478,17 @@ html[data-embed-mode="crt-compact"] {
   background:var(--kuro-raised);
   color:var(--kuro-muted);
   cursor:pointer;
-  transition:background .15s ease,border-color .15s ease,color .15s ease;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease;
 }
-.kuro-beat-bar button[aria-pressed="true"],
 .kuro-chip-group button[aria-pressed="true"]{
   background:var(--kuro-coral-soft);
   border-color:var(--kuro-coral);
   color:var(--kuro-text);
 }
-.kuro-beat-bar button:hover:not([aria-pressed="true"]),
 .kuro-chip-group button:hover:not([aria-pressed="true"]){
   border-color:var(--kuro-cyan);
   color:var(--kuro-text);
 }
-.kuro-beat-bar button:focus-visible,
 .kuro-chip-group button:focus-visible,
 .kuro-3d-btn:focus-visible,
 .kuro-finish-pill button:focus-visible{
@@ -2318,25 +2500,38 @@ html[data-embed-mode="crt-compact"] {
 .kuro-mascot-stage{
   position:relative;
   width:100%;
-  height:122px;
+  height:112px;
   display:grid;
   place-items:center;
-  border-radius:6px;
-  background:radial-gradient(circle at 50% 45%, rgba(248,200,104,.14), transparent 70%), var(--kuro-raised);
+  border-radius:8px;
+  background:radial-gradient(circle at 50% 45%, rgba(248,200,104,.16), transparent 72%), var(--kuro-surface);
   border:1px solid var(--kuro-border);
   overflow:visible;
 }
 .kuro-25d-wrap{
-  width:112px;
-  height:112px;
+  width:98px;
+  height:98px;
   display:flex;
   align-items:center;
   justify-content:center;
   cursor:pointer;
   transition:transform 200ms cubic-bezier(.34,1.56,.64,1);
 }
-.kuro-25d-wrap:hover{transform:scale(1.04, .97) translateY(-1px)}
-.kuro-25d-wrap.is-squished{transform:scale(1.1, .89)}
+.kuro-25d-wrap:hover{transform:scale(1.04,.97)}
+.kuro-25d-wrap.is-squished{transform:scale(1.1,.89)}
+.kuro-25d-dizzy-eyes{opacity:0}
+.kuro-25d-wrap[data-kuro-mood="dizzy"]{animation:kuroDizzyWobble .65s ease-in-out infinite}
+.kuro-25d-wrap[data-kuro-mood="dizzy"] .kuro-25d-eyes{opacity:0}
+.kuro-25d-wrap[data-kuro-mood="dizzy"] .kuro-25d-dizzy-eyes{
+  opacity:1;
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:kuroDizzySpin .85s linear infinite;
+}
+.kuro-25d-wrap[data-kuro-mood="poof"]{animation:kuroPoofPop 480ms cubic-bezier(.2,.8,.2,1)}
+@keyframes kuroDizzyWobble{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes kuroDizzySpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes kuroPoofPop{0%{transform:scale(.86)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
 .kuro-25d-svg{display:block;width:100%;height:100%;overflow:visible}
 .demo-kuro[data-kuro-finish="plush"] .kuro-svg-shell-studio{display:none}
 .demo-kuro[data-kuro-finish="studio"] .kuro-svg-shell-plush{display:none}
@@ -2352,11 +2547,11 @@ html[data-embed-mode="crt-compact"] {
   width:100%;
   height:100%;
   cursor:grab;
-  border-radius:6px;
+  border-radius:8px;
 }
 .kuro-3d-host:active{cursor:grabbing}
 .kuro-3d-host:focus-visible{outline:2px solid var(--kuro-cyan);outline-offset:1px}
-.kuro-3d-canvas{border-radius:6px}
+.kuro-3d-canvas{border-radius:8px}
 
 /* 5-click *POOF!* stylized cloud & twin-star burst */
 .kuro-poof-burst{
@@ -2392,28 +2587,29 @@ html[data-embed-mode="crt-compact"] {
   display:flex;
   align-items:center;
   gap:4px;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
 }
 .kuro-3d-btn{
   flex:1 1 auto;
-  min-height:28px;
-  padding:4px 8px;
-  border-radius:5px;
+  min-height:26px;
+  padding:4px 7px;
+  border-radius:6px;
   border:1px solid var(--kuro-coral);
   background:var(--kuro-coral);
-  color:#ffffff;
-  font:700 9.5px/1.1 var(--sans);
+  color:var(--kuro-coral-ink);
+  font:700 9.2px/1.1 var(--sans);
   cursor:pointer;
   white-space:nowrap;
-  transition:opacity .15s ease,background .15s ease,border-color .15s ease;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease,opacity .15s ease;
 }
+.kuro-3d-btn:hover:not(:disabled):not([aria-pressed="true"]){background:var(--kuro-coral-strong)}
 .kuro-3d-btn[aria-pressed="true"]{
   background:var(--kuro-raised);
   color:var(--kuro-cyan);
   border-color:var(--kuro-cyan);
 }
 .kuro-3d-btn:disabled{
-  opacity:.52;
+  opacity:.55;
   cursor:not-allowed;
   background:var(--kuro-raised);
   color:var(--kuro-muted);
@@ -2421,31 +2617,182 @@ html[data-embed-mode="crt-compact"] {
 }
 .kuro-finish-pill{
   display:inline-flex;
+  flex:none;
   border:1px solid var(--kuro-border);
-  border-radius:5px;
+  border-radius:6px;
   overflow:hidden;
-  background:var(--kuro-raised);
+  background:var(--kuro-surface);
 }
 .kuro-finish-pill button{
-  min-height:28px;
+  min-height:26px;
   padding:3px 6px;
   border:0;
   background:transparent;
   color:var(--kuro-muted);
-  font:600 9px/1 var(--sans);
+  font:600 8.8px/1 var(--sans);
   cursor:pointer;
 }
 .kuro-finish-pill button[aria-pressed="true"]{
-  background:var(--kuro-surface);
+  background:var(--kuro-raised);
   color:var(--kuro-gold);
   font-weight:700;
 }
 .kuro-mascot-status{
   margin:0;
-  font-size:8.8px;
-  line-height:1.3;
+  font-size:8.4px;
+  line-height:1.25;
   color:var(--kuro-muted);
+  text-align:center;
 }
+
+/* Tab 2: Create & Kuro Studio (Capsule Toggle + Hardware Console) */
+.kuro-mode-capsule{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3px;
+  padding:3px;
+  border-radius:999px;
+  background:#141210;
+  border:1px solid rgba(250,247,242,.14);
+}
+.kuro-mode-capsule button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:24px;
+  padding:3px 8px;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  color:var(--kuro-muted);
+  font:600 9.2px/1 var(--sans);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background-color 140ms ease,color 140ms ease;
+}
+.kuro-mode-capsule button[aria-pressed="true"]{
+  background:var(--kuro-coral);
+  color:var(--kuro-coral-ink);
+  font-weight:700;
+}
+.kuro-mode-capsule button:hover:not([aria-pressed="true"]){color:var(--kuro-text);background:rgba(250,247,242,.06)}
+.kuro-sparkle-ico{width:11px;height:11px;flex:none}
+.kuro-create-pane{display:flex;flex-direction:column;gap:5px}
+.kuro-create-pane[hidden],.kuro-studio-pane[hidden]{display:none !important}
+.kuro-field-label{display:flex;flex-direction:column;gap:2px}
+.kuro-field-label small{font:700 7.6px/1 var(--mono);color:var(--kuro-gold);letter-spacing:.06em}
+.kuro-topic-input{
+  width:100%;
+  resize:none;
+  padding:5px 7px;
+  border-radius:6px;
+  border:1px solid var(--kuro-border);
+  background:#141210;
+  color:var(--kuro-text);
+  font:500 9.8px/1.3 var(--sans);
+  outline:none;
+}
+.kuro-topic-input:focus{border-color:var(--kuro-coral)}
+.kuro-topic-chips{display:flex;flex-wrap:wrap;gap:3px}
+.kuro-topic-chip{
+  padding:2px 6px;
+  min-height:20px;
+  border-radius:999px;
+  border:1px solid var(--kuro-border);
+  background:var(--kuro-raised);
+  color:var(--kuro-muted);
+  font:500 8.2px/1.1 var(--sans);
+  cursor:pointer;
+}
+.kuro-topic-chip[aria-pressed="true"],.kuro-topic-chip:hover{border-color:var(--kuro-gold);color:var(--kuro-text)}
+.kuro-create-opts{display:flex;flex-direction:column;gap:4px}
+.kuro-create-cta-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.kuro-local-note{font:500 8px/1.2 var(--mono);color:var(--kuro-muted)}
+/* Keep inline Create tab compact inside the 1280×800 horizontal runway budget */
+.project-demo:not(.is-expanded) .kuro-create-console{gap:5px}
+.project-demo:not(.is-expanded) .kuro-create-pane{gap:4px}
+.project-demo:not(.is-expanded) .kuro-topic-input{height:34px;min-height:34px;padding:4px 6px;font-size:8.8px;line-height:1.25}
+.project-demo:not(.is-expanded) .kuro-topic-chips{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.project-demo:not(.is-expanded) .kuro-topic-chip{min-height:18px;padding:2px 5px;font-size:7.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.project-demo:not(.is-expanded) .kuro-create-opts{gap:3px}
+.project-demo:not(.is-expanded) .kuro-create-cta-row{gap:5px;margin-top:1px}
+.project-demo:not(.is-expanded) .kuro-create-cta-row .kuro-btn-coral{min-height:24px;padding:3px 9px;font-size:8.8px}
+.project-demo:not(.is-expanded) .kuro-local-note{font-size:7.4px}
+.project-demo:not(.is-expanded) .kuro-studio-pane .kuro-studio-compact-ctrls{display:flex;flex-direction:column;gap:4px}
+
+/* Tab 3: Episodes Player (Preloaded + Local Previews + Camera Modes) */
+.kuro-episodes-layout{display:flex;flex-direction:column;gap:7px}
+.kuro-ep-list{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
+.kuro-ep-card{
+  flex:1 1 0;
+  min-width:130px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding:5px 8px;
+  border-radius:6px;
+  border:1px solid var(--kuro-border);
+  background:var(--kuro-surface);
+  color:var(--kuro-text);
+  text-align:left;
+  cursor:pointer;
+  transition:background-color 140ms ease,border-color 140ms ease;
+}
+.kuro-ep-card strong{font:600 9.6px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kuro-ep-card span{font:500 8px/1.2 var(--mono);color:var(--kuro-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kuro-ep-card.is-active{border-color:var(--kuro-coral);background:var(--kuro-coral-soft)}
+.kuro-ep-player{display:flex;flex-direction:column;gap:5px;min-width:0}
+.kuro-ep-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.kuro-ep-head strong{font:600 10.5px/1.2 var(--sans);color:var(--kuro-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kuro-ep-head span{font:500 8.2px/1 var(--mono);color:var(--kuro-muted);white-space:nowrap;flex:none}
+.kuro-ep-stage-mount{border-radius:7px;overflow:hidden;border:1px solid var(--kuro-border);background:#11141f}
+.project-demo:not(.is-expanded) .kuro-ep-stage-mount .kuro-studio-svg{max-height:132px;aspect-ratio:640 / 340;margin:0 auto}
+.kuro-ep-controls{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  flex-wrap:wrap;
+}
+.kuro-ep-play-btn{
+  min-height:24px;
+  min-width:44px;
+  padding:3px 9px;
+  border-radius:999px;
+  border:1px solid var(--kuro-coral);
+  background:var(--kuro-coral);
+  color:var(--kuro-coral-ink);
+  font:700 9.2px/1 var(--sans);
+  cursor:pointer;
+}
+.kuro-ep-play-btn:hover{background:var(--kuro-coral-strong)}
+.kuro-ep-scrub{flex:1 1 80px;min-width:60px;accent-color:var(--kuro-coral);cursor:pointer}
+.kuro-ep-time{font:600 8.2px/1 var(--mono);color:var(--kuro-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kuro-cc-btn{
+  font:700 9px/1 var(--mono);
+  min-height:24px;
+  min-width:30px;
+  padding:3px 6px;
+  border-radius:4px;
+  border:1px solid var(--kuro-border);
+  background:var(--kuro-raised);
+  color:var(--kuro-muted);
+  cursor:pointer;
+}
+.kuro-cc-btn[aria-pressed="true"]{background:var(--kuro-cyan);color:var(--kuro-cyan-ink);border-color:var(--kuro-cyan)}
+.kuro-ep-cam-group{display:inline-flex;gap:2px;padding:2px;border-radius:5px;background:var(--kuro-surface);border:1px solid var(--kuro-border)}
+.kuro-ep-cam-group button{
+  min-height:20px;
+  padding:2px 6px;
+  border:0;
+  border-radius:3px;
+  background:transparent;
+  color:var(--kuro-muted);
+  font:600 8.2px/1 var(--sans);
+  cursor:pointer;
+}
+.kuro-ep-cam-group button[aria-pressed="true"]{background:var(--kuro-coral);color:var(--kuro-coral-ink)}
+.kuro-ep-export-note{margin:0;font:500 10.5px/1.35 var(--mono);color:var(--kuro-muted);padding:7px 10px;border-radius:7px;background:var(--kuro-surface);border:1px solid var(--kuro-border)}
 
 /* Tab 2: Kuro Studio (Live Composite SVG Stage + Interactive Controls)
    Inline uses a sleek 2-column split so it stays compact inside the 1440x900
@@ -2595,25 +2942,27 @@ html[data-embed-project] .project-demo:not(.is-expanded) .kuro-chip-group button
 
 @media(max-width:500px){
   .demo-kuro .demo-topbar em{display:none}
-  .kuro-stage-grid{grid-template-columns:1fr}
-  .kuro-mascot-stage{height:112px}
+  .kuro-home-grid{grid-template-columns:1fr}
+  .kuro-mascot-stage{height:118px}
   .kuro-ctrl-split{grid-template-columns:1fr}
   .kuro-pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .kuro-beat-bar button,.kuro-chip-group button,.kuro-3d-btn,.kuro-finish-pill button,.kuro-cc-btn{min-height:36px}
+  .kuro-chip-group button,.kuro-3d-btn,.kuro-finish-pill button,.kuro-cc-btn,.kuro-btn-coral,.kuro-btn-ghost,.kuro-ep-play-btn,.kuro-mode-capsule button,.kuro-ep-cam-group button{min-height:36px}
+  .kuro-topic-chip{min-height:30px;padding:4px 8px}
 }
-html[data-embed-project] .demo-kuro-body{padding:7px 8px}
+html[data-embed-project] .demo-kuro-body{padding:8px 10px 11px}
 html[data-embed-project] .demo-kuro .demo-topbar{padding:6px 10px}
-html[data-embed-project] .demo-kuro .kuro-mascot-stage{height:106px}
+html[data-embed-project] .demo-kuro .demo-tabs button{min-height:34px;padding:6px 12px;border-radius:6px}
+html[data-embed-project] .demo-kuro .kuro-mascot-stage{height:112px}
 html[data-embed-project] .demo-kuro .kuro-25d-wrap{width:98px;height:98px}
-html[data-embed-project] .demo-kuro .kuro-poster-thumb{height:94px}
 @media(max-width:440px){
   html[data-embed-project] .demo-kuro-body{padding:6px}
-  html[data-embed-project] .kuro-stage-grid{grid-template-columns:1fr}
+  html[data-embed-project] .demo-kuro .demo-tabs button{min-height:44px;padding:6px 8px}
+  html[data-embed-project] .kuro-home-grid{grid-template-columns:1fr}
   html[data-embed-project] .kuro-pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){
-  .kuro-25d-float,.kuro-25d-ring,.kuro-25d-blink,.kuro-poof-cloud,.kuro-poof-sparkle,.ks-host-speaking{animation:none !important}
-  .kuro-25d-wrap{transition:none !important}
+  .kuro-25d-float,.kuro-25d-ring,.kuro-25d-blink,.kuro-poof-cloud,.kuro-poof-sparkle,.ks-host-speaking,.kuro-speech-bubble.is-pop,.kuro-pixar-k-glyph,.kuro-25d-wrap[data-kuro-mood],.kuro-25d-wrap[data-kuro-mood="dizzy"] .kuro-25d-dizzy-eyes,.kuro-venn-orb.is-pop{animation:none !important}
+  .kuro-25d-wrap,.kuro-venn-orb,.kuro-venn-orbs .kuro-venn-orb{transition:none !important}
 }
 
 /* =======================================================
@@ -2981,28 +3330,63 @@ html[data-embed-project] .snippet-expand-btn{
   border-radius:12px;
   box-shadow:var(--neu-inset);
 }
-.project-demo.is-expanded .demo-topbar{padding:12px 16px}
-.project-demo.is-expanded .demo-topbar strong{font-size:16px}
-.project-demo.is-expanded .demo-tabs{padding:7px 12px;gap:6px}
-.project-demo.is-expanded .demo-tabs button{min-height:38px;padding:8px 14px;font-size:12px}
-.project-demo.is-expanded .demo-kuro-body{padding:14px 16px}
-.project-demo.is-expanded .kuro-stage-grid{
-  grid-template-columns:minmax(0,1.25fr) minmax(240px,1fr);
-  gap:14px;
+.project-demo.is-expanded .demo-topbar{padding:10px 16px}
+.project-demo.is-expanded .demo-topbar strong.kuro-brand{font-size:15px}
+.project-demo.is-expanded .demo-tabs{padding:6px 12px;gap:6px}
+.project-demo.is-expanded .demo-tabs button{min-height:36px;padding:7px 13px;font-size:12px}
+.project-demo.is-expanded .demo-kuro-body{padding:16px 18px}
+.project-demo.is-expanded .kuro-home-grid{
+  grid-template-columns:minmax(0,1.08fr) minmax(280px,1fr);
+  gap:24px;
+  align-items:center;
+  padding:8px 4px;
 }
-.project-demo.is-expanded .kuro-broadcast-card,
-.project-demo.is-expanded .kuro-mascot-dock{padding:12px;gap:10px}
-.project-demo.is-expanded .kuro-stage-visual{grid-template-columns:108px minmax(0,1fr);gap:14px;padding:10px}
-.project-demo.is-expanded .kuro-poster-thumb{width:108px;height:180px}
-.project-demo.is-expanded .kuro-caption-line{font-size:13.5px}
-.project-demo.is-expanded .kuro-caption-sub{font-size:12px}
-.project-demo.is-expanded .kuro-mascot-stage{height:245px}
+.project-demo.is-expanded .kuro-home-eyebrow{font-size:10px}
+.project-demo.is-expanded .kuro-home-title{font-size:clamp(28px,3.2vw,38px);line-height:1.05}
+.project-demo.is-expanded .kuro-home-sub{font-size:13.5px;line-height:1.5;max-width:44ch}
+.project-demo.is-expanded .kuro-home-actions{gap:10px;margin-top:8px}
+.project-demo.is-expanded .kuro-btn-coral,.project-demo.is-expanded .kuro-btn-ghost{min-height:40px;padding:9px 16px;font-size:13px}
+.project-demo.is-expanded .kuro-continue-card{padding:11px 14px;margin-top:10px;max-width:360px}
+.project-demo.is-expanded .kuro-continue-meta small{font-size:9px}
+.project-demo.is-expanded .kuro-continue-meta strong{font-size:13.5px}
+.project-demo.is-expanded .kuro-speech-bubble{font-size:12px;padding:7px 18px;min-height:34px;border-radius:999px}
+.project-demo.is-expanded .kuro-mascot-stage{height:245px;border-radius:14px}
 .project-demo.is-expanded .kuro-25d-wrap{width:205px;height:205px}
-.project-demo.is-expanded .kuro-3d-btn,
-.project-demo.is-expanded .kuro-finish-pill button{min-height:36px;font-size:11.5px;padding:6px 12px}
+.project-demo.is-expanded .kuro-home-visual.has-venn .kuro-hero-stage-row{grid-template-columns:minmax(120px,.7fr) minmax(0,1.3fr);gap:14px}
+.project-demo.is-expanded .kuro-home-visual.has-venn .kuro-mascot-stage{height:220px}
+.project-demo.is-expanded .kuro-home-visual.has-venn .kuro-25d-wrap{width:136px;height:136px}
+.project-demo.is-expanded .kuro-pixar-k{width:42px;height:48px;right:12px;bottom:10px}
+.project-demo.is-expanded .kuro-venn-cluster{padding:12px;border-radius:12px;gap:8px}
+.project-demo.is-expanded .kuro-venn-head span{font-size:12px}
+.project-demo.is-expanded .kuro-venn-close{font-size:10.5px;min-height:26px;padding:4px 10px}
+.project-demo.is-expanded .kuro-venn-orbs{padding:24px 12px 26px}
+.project-demo.is-expanded .kuro-venn-orb{width:76px;height:76px;margin:0 -10px;border-width:3px}
+.project-demo.is-expanded .kuro-venn-orb-tag{bottom:-14px;font-size:10px;padding:2px 8px}
+.project-demo.is-expanded .kuro-venn-orb-combo{top:-24px;font-size:9.5px;padding:3px 9px}
+.project-demo.is-expanded .kuro-3d-btn,.project-demo.is-expanded .kuro-finish-pill button{min-height:36px;font-size:11.5px;padding:6px 12px}
 .project-demo.is-expanded .kuro-mascot-status{font-size:11px}
-.project-demo.is-expanded .kuro-beat-bar button,
-.project-demo.is-expanded .kuro-chip-group button{min-height:34px;padding:6px 11px;font-size:11.5px}
+.project-demo.is-expanded .kuro-mode-capsule button{min-height:32px;font-size:11.5px;padding:6px 12px}
+.project-demo.is-expanded .kuro-sparkle-ico{width:13px;height:13px}
+.project-demo.is-expanded .kuro-create-pane{gap:10px;padding:12px 14px;border-radius:14px;background:#1e1a17;border:1px solid rgba(250,247,242,.10)}
+.project-demo.is-expanded .kuro-field-label small,.project-demo.is-expanded .kuro-ctrl-row small{font-size:9.5px}
+.project-demo.is-expanded .kuro-topic-input{font-size:13px;padding:9px 11px;min-height:66px;border-radius:9px}
+.project-demo.is-expanded .kuro-topic-chip{font-size:10.5px;min-height:28px;padding:4px 10px}
+.project-demo.is-expanded .kuro-create-opts{gap:8px}
+.project-demo.is-expanded .kuro-chip-group button{min-height:32px;padding:6px 11px;font-size:11.5px}
+.project-demo.is-expanded .kuro-local-note{font-size:10px}
+.project-demo.is-expanded .kuro-episodes-layout{display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr);gap:14px;align-items:start}
+.project-demo.is-expanded .kuro-ep-list{flex-direction:column;overflow-x:visible;gap:7px}
+.project-demo.is-expanded .kuro-ep-card{flex:none;padding:10px 12px;border-radius:10px;gap:4px}
+.project-demo.is-expanded .kuro-ep-card strong{font-size:12.5px}
+.project-demo.is-expanded .kuro-ep-card span{font-size:9.5px}
+.project-demo.is-expanded .kuro-ep-head strong{font-size:15px}
+.project-demo.is-expanded .kuro-ep-head span{font-size:10.5px}
+.project-demo.is-expanded .kuro-ep-stage-mount .kuro-studio-svg{max-height:330px;aspect-ratio:640 / 340;margin:0 auto}
+.project-demo.is-expanded .kuro-ep-play-btn{min-height:34px;min-width:60px;font-size:12px}
+.project-demo.is-expanded .kuro-cc-btn{min-height:34px;min-width:38px;font-size:11px}
+.project-demo.is-expanded .kuro-ep-cam-group button{min-height:28px;padding:4px 10px;font-size:11px}
+.project-demo.is-expanded .kuro-ep-time{font-size:10px}
+.project-demo.is-expanded .kuro-ep-export-note{font-size:10px;padding:6px 10px}
 /* Inline vs Expanded-Only Repo-Fidelity Visibility */
 .kuro-expanded-only,
 .radar-expanded-only,
@@ -3206,8 +3590,9 @@ html[data-embed-project] .snippet-expand-btn{
 .project-demo.is-expanded .demo-heading strong{font-size:19px}
 .project-demo.is-expanded .demo-study-body{padding:18px 20px}
 @media(max-width:780px){
-  .project-demo.is-expanded .kuro-stage-grid,
+  .project-demo.is-expanded .kuro-home-grid,
   .project-demo.is-expanded .kuro-studio-layout,
+  .project-demo.is-expanded .kuro-episodes-layout,
   .sq-dashboard-grid,
   .sq-forge-grid,
   .sq-review-grid,
@@ -3710,12 +4095,27 @@ html[data-embed-project] .snippet-expand-btn{
   .enh .media-copy p{font-size:11.5px;line-height:1.26}
   .enh .media-copy a{min-height:28px;padding:1px 0;font-size:12px}
   .enh .media-next{min-height:28px;margin-top:0}
+  .enh #overview .demo-kuro .demo-topbar{padding:5px 9px}
+  .enh #overview .demo-kuro .demo-tabs button{min-height:24px;padding:3px 7px;font-size:9.5px}
+  .enh #overview .demo-kuro-body{padding:6px 9px}
+  .enh #overview .kuro-home-title{font-size:16.5px}
+  .enh #overview .kuro-home-sub{font-size:9.2px;line-height:1.28}
+  .enh #overview .kuro-home-copy{gap:4px}
+  .enh #overview .kuro-mascot-stage{height:88px}
+  .enh #overview .kuro-25d-wrap{width:78px;height:78px}
+  .enh #overview .kuro-mascot-controls{gap:3px}
+  .enh #overview .kuro-3d-btn,.enh #overview .kuro-finish-pill button{min-height:23px;padding:2px 6px}
+  .enh #overview .snippet-foot{padding:5px 12px}
+  .enh #overview .snippet-top{padding:5px 12px}
+  .enh #overview .ov-main{gap:18px}
+  .enh #overview .ov-other{padding-top:10px}
 }
 
 /* Mobile 390px & 320px single-row Kuro tabs + tight framing */
 @media(max-width:440px){
-  .demo-kuro .demo-tabs{flex-wrap:nowrap;gap:3px;padding:4px 5px}
-  .demo-kuro .demo-tabs button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:10px;white-space:nowrap;min-height:40px}
+  .demo-kuro .demo-tabs{flex-wrap:nowrap;gap:2px;padding:4px}
+  .demo-kuro .demo-tabs button{flex:1 1 0;min-width:0;padding:6px 3px;font-size:9.2px;white-space:nowrap;min-height:40px;border-radius:7px}
+  .demo-kuro .kuro-tab-badge{min-width:13px;height:13px;padding:0 3px;font-size:7.6px}
 }
 
 /* Dark Ink clean flat elevation on floating chrome overlays */

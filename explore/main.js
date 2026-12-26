@@ -109,6 +109,13 @@ pixelModeSelect.value = pixelMode;
 const GITHUB_MARK_SVG = '<svg class="repo-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
 
 const INTERACTIVE_PREVIEW_CONFIG = {
+  'kuro': {
+    title: 'Kuro interactive project reconstruction',
+    embedUrl: '/?embed=project&project=kuro',
+    fallbackEmbedUrl: '/professional/index.html?embed=project&project=kuro',
+    caseStudyHref: '/#kuro',
+    posterAlt: 'Kuro 9:16 multi-host animated video podcast showcase and procedural 3D plush studio guide',
+  },
   'udm-radar': {
     title: 'UDM-RADAR interactive project reconstruction',
     embedUrl: '/?embed=project&project=udm-radar',
@@ -138,6 +145,12 @@ const LAUNCH_DESTINATIONS = {
     appName: 'Professional Portfolio',
     headline: 'OPENING PROFESSIONAL PORTFOLIO...',
     detail: 'HANDING OFF TO FULL SITE',
+  },
+  kuro: {
+    url: '/#kuro',
+    appName: 'Kuro Case Study',
+    headline: 'OPENING KURO CASE STUDY...',
+    detail: 'LOADING SHOWCASE, AI FAILOVER & 3D GUIDE',
   },
   'udm-radar': {
     url: '/#udm-radar',
@@ -181,7 +194,7 @@ const LAUNCH_DESTINATIONS = {
   },
 };
 
-// Six visible catalog slots (DevPath occupies Slot 06; Sandbox launches from centered floppy bay)
+// Six visible catalog slots (Kuro occupies Slot 02; Sandbox launches from centered floppy bay)
 const CATALOG_SLOTS = [
   {
     index: '01',
@@ -190,12 +203,38 @@ const CATALOG_SLOTS = [
     status: 'LIVE',
     category: 'Primary Hiring-Facing Portfolio',
     tagline: 'Evidence-Backed Case Studies, Public Résumé & System Reconstructions',
-    summary: 'The canonical hiring-facing portfolio served at /, presenting UDM-RADAR, StudyQuest, Mini PCS, supporting media, project-linked capabilities, and a phone-free public résumé.',
+    summary: 'The canonical hiring-facing portfolio served at /, presenting Kuro, UDM-RADAR, StudyQuest, Mini PCS, supporting media, project-linked capabilities, and a phone-free public résumé.',
     devStatus: 'LIVE — Primary Portfolio at /',
     link: '/',
   },
   {
     index: '02',
+    id: 'kuro',
+    name: 'Kuro',
+    status: 'LIVE',
+    statusKey: 'live',
+    category: '9:16 Multi-Host AI Video Podcast Studio (SLAY HACKS 2026)',
+    tagline: 'More Voices. Clearer Ideas.',
+    summary: 'Built for SLAY HACKS 2026 with John Rae Osorio (zap1104). Turns topics, pasted notes, or PDF/DOCX readings (<= 4 MB, <= 30 pages) into customizable 9:16 multi-host (Maya, Leo, Sam) animated video podcasts with offline PWA/IndexedDB storage, browser WebCodecs MP4 export, and a procedural Three.js 3D plush guide.',
+    features: [
+      '3-tier resilient script chain: Gemini 3.8 Flash → 3.5 Flash-Lite → zero-dependency Groq failover (9.5s verified)',
+      'Per-request hex-nonce prompt-injection fencing, strict Zod validation + bounded repair (8/8 defenses verified)',
+      'Kuro Studio customization: 6 procedural art styles, 6 casts, and 4 backdrops with 9:16 export parity',
+      'Deepgram Aura-2 24 kHz stitched WAV audio, offline PWA + IndexedDB library (15 episodes), WebCodecs/mediabunny MP4 export',
+      'Built-in 2:09 Meet Kuro showcase runs with zero API keys; live generation capped at 3/day early-preview quota',
+    ],
+    technologies: ['Next.js 16', 'React 19', 'TypeScript', 'Three.js', 'Zod', 'Gemini / Groq / Deepgram', 'WebCodecs / PWA'],
+    devStatus: 'LIVE EARLY PREVIEW AT MEETKURO.VERCEL.APP — 30/30 SUITES & 14/14 CHROMIUM QA PASS',
+    image: '../assets/projects/kuro.webp',
+    liveHref: 'https://meetkuro.vercel.app',
+    liveLabel: 'OPEN LIVE KURO ↗',
+    actions: [
+      { label: 'OPEN FULL CASE STUDY ▸', compactLabel: 'CASE STUDY', ariaLabel: 'Open full Kuro case study', href: '/#kuro', primary: true, external: false },
+      { label: 'VIEW SOURCE REPOSITORY', compactLabel: 'SOURCE', href: 'https://github.com/jendrickcon/kuro', primary: false, external: true, icon: 'github' },
+    ],
+  },
+  {
+    index: '03',
     id: 'udm-radar',
     name: 'UDM-RADAR',
     status: 'READY',
@@ -218,7 +257,7 @@ const CATALOG_SLOTS = [
     ],
   },
   {
-    index: '03',
+    index: '04',
     id: 'studyquest',
     name: 'StudyQuest',
     status: 'READY',
@@ -241,7 +280,7 @@ const CATALOG_SLOTS = [
     ],
   },
   {
-    index: '04',
+    index: '05',
     id: 'art-gallery',
     name: 'Enuhri Art Gallery',
     status: 'READY',
@@ -249,7 +288,7 @@ const CATALOG_SLOTS = [
     link: '/art-gallery/',
   },
   {
-    index: '05',
+    index: '06',
     id: 'cyberdefender',
     name: 'Cyber Defender',
     status: 'READY',
@@ -280,15 +319,18 @@ const CATALOG_SLOTS = [
       { label: 'VIEW SOURCE REPOSITORY', compactLabel: 'SOURCE', href: 'https://github.com/jendrickcon/portfolio-hub/tree/main/cyberdefender', primary: false, external: true, icon: 'github' },
     ],
   },
+];
+
+// Preserved direct-hash dossiers (keeps legacy #app=devpath bookmarks working cleanly after Slot 06 retirement)
+const LEGACY_DOSSIER_ENTRIES = [
   {
-    index: '06',
     id: 'devpath',
     name: 'DevPath',
     status: 'PAUSED PROTOTYPE',
     statusKey: 'paused',
     category: 'Architecture & Decision-Graph Prototype (Paused)',
     tagline: 'Graph-First Project Architecture Explorer',
-    summary: 'An experimental decision-graph prototype that maps project goals and constraints to candidate technical stacks and architecture trade-offs. Development is currently paused: the Game Architecture branch is interactive, while Software & Systems and Website & Web App domains remain incomplete.',
+    summary: 'An experimental decision-graph prototype that maps project goals and constraints to candidate technical stacks and architecture trade-offs. Development is currently paused: the Game Architecture branch is interactive, while Software & Systems and Website & Web App domains remain incomplete. Retired from the 6-slot CRT catalog grid; still launchable directly at /devpath/ and from Other Projects.',
     features: [
       'Interactive Game Architecture decision graph with constraint filtering',
       'Dual Blueprint / Root visual themes and live architecture breadcrumb trail',
@@ -304,7 +346,7 @@ const CATALOG_SLOTS = [
   },
 ];
 
-const INLINE_DOSSIER_IDS = new Set(['udm-radar', 'studyquest', 'cyberdefender', 'devpath']);
+const INLINE_DOSSIER_IDS = new Set(['kuro', 'udm-radar', 'studyquest', 'cyberdefender', 'devpath']);
 
 const STATE_GLOW_HEX = {
   standby: '#6b7c3e',
@@ -1249,6 +1291,16 @@ async function applyDisplayMode(targetMode, { manual = false, announceChange = f
     }
   }
 
+  if (activeDossierPreview?.iframe?.contentWindow) {
+    try {
+      activeDossierPreview.iframe.contentWindow.postMessage({
+        source: 'enuhri-explore-host',
+        type: 'crt-mode-change',
+        mode: displayMode,
+      }, window.location.origin);
+    } catch {}
+  }
+
   if (prevFocus && document.body.contains(prevFocus) && document.activeElement !== prevFocus) {
     focusSafely(prevFocus);
   }
@@ -1977,7 +2029,8 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
   screenContentEl.classList.remove('is-embed-active');
   if (webglScene) webglScene.setEmbedMode(false);
   const normalizedId = appId === 'app-06' ? 'devpath' : appId;
-  const entry = CATALOG_SLOTS.find((a) => a.id === normalizedId);
+  const entry = CATALOG_SLOTS.find((a) => a.id === normalizedId)
+    || LEGACY_DOSSIER_ENTRIES.find((a) => a.id === normalizedId);
   if (!entry || !INLINE_DOSSIER_IDS.has(entry.id)) {
     setUrlHash('#menu', { replace: true });
     renderMenu({ shouldFocus: false, updateHistory: false, immediatePose: true });
@@ -1999,7 +2052,7 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
     setPixelScenePose('dossier', immediatePose);
   }
 
-  setScreenLightState(entry.id === 'devpath' ? 'paused' : 'menu');
+  setScreenLightState(entry.id === 'devpath' ? 'paused' : entry.statusKey === 'live' ? 'live' : 'menu');
 
   const previewCfg = INTERACTIVE_PREVIEW_CONFIG[entry.id] || null;
   let mediaHtml = '';
@@ -2040,10 +2093,15 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
   const primaryAction = actionsList.find((a) => a.primary) || null;
   const repoAction = actionsList.find((a) => !a.primary && a.icon === 'github') || null;
 
+  const liveLaunchHtml = entry.liveHref
+    ? `<a id="dossier-live-app-link" class="dossier-action-btn dossier-action-btn--primary dossier-case-btn" href="${entry.liveHref}" target="_blank" rel="noopener noreferrer" aria-label="Open live ${entry.name} web app, opens in a new tab">${entry.liveLabel || 'OPEN LIVE APP ↗'}<span class="sr-only">, opens in a new tab</span></a>`
+    : '';
+
   const previewToggleHtml = previewCfg
     ? `
       <div id="dossier-preview-launch-row" class="dossier-actions dossier-actions--preview">
         <button type="button" id="dossier-preview-toggle-btn" class="dossier-play-btn dossier-preview-toggle-btn" aria-expanded="false">TRY INTERACTIVE PREVIEW</button>
+        ${liveLaunchHtml}
       </div>
     `
     : '';
@@ -2289,12 +2347,20 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
       focusSafely(noticeEl);
     };
 
+    const withCrtMode = (url) => {
+      const modeVal = displayMode === '3d' || displayMode === '2d' ? displayMode : '2d';
+      const sep = url.includes('?') ? '&' : '?';
+      return `${url}${sep}crtMode=${modeVal}`;
+    };
+
     const openInteractivePreview = () => {
       teardownDossierPreview();
       const customOverride = typeof window.__EXPLORE_PREVIEW_URL_OVERRIDE === 'string' && window.__EXPLORE_PREVIEW_URL_OVERRIDE
         ? window.__EXPLORE_PREVIEW_URL_OVERRIDE
         : null;
-      const initialSrc = customOverride || previewCfg.embedUrl;
+      const primaryUrl = withCrtMode(previewCfg.embedUrl);
+      const fallbackUrl = withCrtMode(previewCfg.fallbackEmbedUrl);
+      const initialSrc = customOverride || primaryUrl;
 
       animateMediaShellHeight(() => {
         mediaShell.dataset.previewState = 'loading';
@@ -2376,11 +2442,11 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
         const hasReadyDemo = Boolean(doc && doc.querySelector('[data-demo-project][data-demo-ready="1"]'));
 
         if (!isScopedDoc || isFailedDoc || !hasReadyDemo) {
-          if (!state.fallbackTried && state.currentSrc === previewCfg.embedUrl && !isFailedDoc) {
+          if (!state.fallbackTried && state.currentSrc === primaryUrl && !isFailedDoc) {
             state.fallbackTried = true;
-            state.currentSrc = previewCfg.fallbackEmbedUrl;
+            state.currentSrc = fallbackUrl;
             armTimeout();
-            iframe.src = previewCfg.fallbackEmbedUrl;
+            iframe.src = fallbackUrl;
             return;
           }
           failInteractivePreview();
@@ -2393,11 +2459,11 @@ function renderDossier(appId, { updateHistory = true, immediatePose = false } = 
 
       iframe.addEventListener('error', () => {
         if (activeDossierPreview !== state || state.iframe !== iframe) return;
-        if (!state.fallbackTried && state.currentSrc === previewCfg.embedUrl) {
+        if (!state.fallbackTried && state.currentSrc === primaryUrl) {
           state.fallbackTried = true;
-          state.currentSrc = previewCfg.fallbackEmbedUrl;
+          state.currentSrc = fallbackUrl;
           armTimeout();
-          iframe.src = previewCfg.fallbackEmbedUrl;
+          iframe.src = fallbackUrl;
           return;
         }
         failInteractivePreview();

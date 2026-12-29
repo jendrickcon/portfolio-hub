@@ -1,11 +1,15 @@
-// Act 1 — Compact Retro 3D Print-Kiosk ("ENUHRI PRESS · MK-IV"), Iteration 3
+// Act 1 — Compact Retro 3D Print-Kiosk ("ENUHRI PRESS · MK-IV"), Iteration 4
 // Vendored Three.js r170, zero external CDN dependencies.
-// Iteration 3 upgrades:
-//  - Mirror-matched 3D newsprint broadsheet top fold (The Daily Enuhri + Kuro Article 01 + silver foil bar)
-//  - Dynamic straight-down Stage 3 aerial pan (x = 0) matched 1:1 to Act 2 .broadsheet { width, topY }
-//  - Two-phase Stage 3 flatten-clear -> forward slide so the kiosk glides off-screen before crossfade
-//  - Exact aerial frame rendered before onSequenceComplete() and held steady while Act 2 fades in
-//  - projectedPaperRect exposed from the 4 projected world corners of the 3D paper mesh
+// Iteration 4 upgrades:
+//  - Internal cavity paper coil (outDist < 0 -> z >= -0.25, zero rear protrusion)
+//  - slotShade repositioned behind tearBarMesh above y = 0.235 (zero Z-clipping)
+//  - 128x128 procedural ABS micro-grain roughness/bump texture + beveled red pressButton
+//  - 0 FPS idle sleep (rAF stops when pointer/hover smoothing settles; wakes on input/resize/print)
+//  - Portrait mobile 320px closer CRT framing + tap-anywhere-on-CRT print trigger
+//  - Live-DOM measured masthead texture + exact alpha-cut organic top deckle (alphaTest: 0.5 + customDepthMaterial)
+//  - Seamless transparent WebGL ground dissolve (scene.background = null, clearAlpha 1->0, fog fade, table fade, ruler glide)
+//  - Unlit tone-matched overlay (MeshBasicMaterial, toneMapped: false, fog: false, shared paperGeo +0.0004 Y)
+//  - Masthead-only Stage 3 frustum lock (Kuro strictly off-screen below y = vh at swap) + onSequenceComplete(lockPose)
 
 function solveHomography(src, dst) {
   const a = [];
@@ -49,6 +53,88 @@ function easeOutCubic(t) {
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+// Safe irregular torn-fiber deckle profile fallback (normalized x: 0..1, y: 0..deckleH px)
+const FALLBACK_DECKLE_PROFILE = [
+  { x: 0.0, y: 7.4 },
+  { x: 0.035, y: 9.8 },
+  { x: 0.072, y: 6.2 },
+  { x: 0.118, y: 10.6 },
+  { x: 0.16, y: 7.1 },
+  { x: 0.21, y: 9.2 },
+  { x: 0.258, y: 5.8 },
+  { x: 0.305, y: 9.9 },
+  { x: 0.352, y: 6.6 },
+  { x: 0.405, y: 10.4 },
+  { x: 0.452, y: 6.9 },
+  { x: 0.502, y: 9.5 },
+  { x: 0.548, y: 5.9 },
+  { x: 0.598, y: 9.7 },
+  { x: 0.648, y: 6.4 },
+  { x: 0.702, y: 10.2 },
+  { x: 0.748, y: 6.8 },
+  { x: 0.802, y: 9.4 },
+  { x: 0.848, y: 5.6 },
+  { x: 0.896, y: 9.1 },
+  { x: 0.946, y: 6.5 },
+  { x: 1.0, y: 8.6 },
+];
+
+function getSafeDeckleProfile(profile, deckleH) {
+  const maxY = Number.isFinite(deckleH) && deckleH > 0 ? deckleH : 18;
+  if (!Array.isArray(profile) || profile.length < 2) {
+    return FALLBACK_DECKLE_PROFILE.map((p) => ({ x: p.x, y: (p.y / 18) * maxY }));
+  }
+  const clean = [];
+  for (let i = 0; i < profile.length; i++) {
+    const pt = profile[i];
+    const x = Number(pt?.x);
+    const y = Number(pt?.y);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      clean.push({ x: clamp01(x), y: Math.max(0, Math.min(maxY, y)) });
+    }
+  }
+  if (clean.length < 2) {
+    return FALLBACK_DECKLE_PROFILE.map((p) => ({ x: p.x, y: (p.y / 18) * maxY }));
+  }
+  clean.sort((a, b) => a.x - b.x);
+  if (clean[0].x > 0.001) clean.unshift({ x: 0, y: clean[0].y });
+  if (clean[clean.length - 1].x < 0.999) clean.push({ x: 1, y: clean[clean.length - 1].y });
+  return clean;
+}
+
+function createAbsGrainTexture(THREE) {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < img.data.length; i += 4) {
+    // Subtle satin-matte pebble micro-grain around ~0.66 roughness value
+    const v = Math.floor(168 + (rand() - 0.5) * 32 + (rand() - 0.5) * 16);
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function createCuttingMatTexture(THREE) {
@@ -173,6 +259,23 @@ function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
   return curY;
 }
 
+function wrapTextLines(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = words[i];
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 function drawKuroFallbackStudio(ctx, x, y, w, h) {
   // Warm espresso studio backdrop matching kuro.webp
   const bg = ctx.createRadialGradient(x + w * 0.72, y + h * 0.56, w * 0.08, x + w * 0.5, y + h * 0.5, w * 0.78);
@@ -187,7 +290,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  // Left editorial column inside Kuro capture
   const lx = x + w * 0.088;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -204,7 +306,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.fillText('Drop in a topic or study notes. Your Kuromates turn it', lx, y + h * 0.44);
   ctx.fillText('into a voiced multi-host podcast—with synced captions.', lx, y + h * 0.49);
 
-  // Orange primary pill
   roundRectPath(ctx, lx, y + h * 0.59, 82, 22, 11);
   ctx.fillStyle = '#F48A4D';
   ctx.fill();
@@ -214,7 +315,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.textBaseline = 'middle';
   ctx.fillText('Create a new episode →', lx + 41, y + h * 0.59 + 11);
 
-  // Secondary outline pill
   roundRectPath(ctx, lx + 87, y + h * 0.59, 76, 22, 11);
   ctx.fillStyle = 'rgba(28, 17, 10, 0.72)';
   ctx.fill();
@@ -225,7 +325,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.font = '600 7.5px "IBM Plex Sans", system-ui, sans-serif';
   ctx.fillText('Your Kuro Episodes  1', lx + 87 + 38, y + h * 0.59 + 11);
 
-  // Continue listening card
   roundRectPath(ctx, lx, y + h * 0.72, 152, 29, 7);
   ctx.fillStyle = 'rgba(30, 18, 10, 0.72)';
   ctx.fill();
@@ -241,7 +340,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.font = '600 8px "IBM Plex Sans", system-ui, sans-serif';
   ctx.fillText('Why One Piece Endures', lx + 9, y + h * 0.785);
 
-  // Speech bubble above plush Kuro
   const kx = x + w * 0.79;
   const ky = y + h * 0.58;
   roundRectPath(ctx, kx - 33, y + h * 0.165, 66, 20, 6);
@@ -256,19 +354,16 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.textBaseline = 'middle';
   ctx.fillText('Welcome to Kuro.', kx, y + h * 0.165 + 10);
 
-  // Yellow felt stand base
   roundRectPath(ctx, kx - 24, ky + 48, 48, 13, 6.5);
   ctx.fillStyle = '#DFC470';
   ctx.fill();
 
-  // U-shaped light blue mic cradle
   ctx.strokeStyle = '#B8CADB';
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.arc(kx, ky + 16, 36, 0.25, Math.PI - 0.25, false);
   ctx.stroke();
 
-  // Navy cat ears
   ctx.fillStyle = '#153463';
   ctx.beginPath();
   ctx.moveTo(kx - 28, ky - 24);
@@ -283,21 +378,18 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.closePath();
   ctx.fill();
 
-  // Cyan side headphone muffs
   roundRectPath(ctx, kx - 42, ky - 14, 14, 34, 7);
   ctx.fillStyle = '#6FC1DE';
   ctx.fill();
   roundRectPath(ctx, kx + 28, ky - 14, 14, 34, 7);
   ctx.fill();
 
-  // Navy headphone band arc
   ctx.strokeStyle = '#173768';
   ctx.lineWidth = 9;
   ctx.beginPath();
   ctx.arc(kx, ky + 2, 34, Math.PI + 0.15, -0.15, false);
   ctx.stroke();
 
-  // Plush cream body
   roundRectPath(ctx, kx - 29, ky - 27, 58, 70, 22);
   ctx.fillStyle = '#EAE0CE';
   ctx.fill();
@@ -305,11 +397,9 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Navy horizontal stripe
   ctx.fillStyle = '#1E4378';
   ctx.fillRect(kx - 28, ky + 17, 56, 3.5);
 
-  // Dark stitched screen face
   roundRectPath(ctx, kx - 20, ky - 17, 40, 29, 7);
   ctx.fillStyle = '#171C24';
   ctx.fill();
@@ -319,7 +409,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Cyan glowing eyes & wavy smile
   ctx.fillStyle = '#7CE5F7';
   ctx.beginPath();
   ctx.arc(kx - 9, ky - 6, 4.2, 0, Math.PI * 2);
@@ -333,7 +422,6 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
   ctx.quadraticCurveTo(kx + 5, ky + 8, kx + 10, ky + 4);
   ctx.stroke();
 
-  // Tiny voice equalizer grille + orange buttons
   roundRectPath(ctx, kx - 11, ky + 27, 22, 9, 4);
   ctx.fillStyle = '#161B22';
   ctx.fill();
@@ -351,7 +439,7 @@ function drawKuroFallbackStudio(ctx, x, y, w, h) {
 }
 
 function createNewspaperTexture(THREE) {
-  // 1024 x 1414 matches exact paperW/paperL aspect (0.84 / 1.16 = 0.7241)
+  // 1024 x 1414 matches exact paperW / paperL aspect (0.84 / 1.16 = 0.7241)
   const w = 1024;
   const h = 1414;
   const c = document.createElement('canvas');
@@ -362,360 +450,393 @@ function createNewspaperTexture(THREE) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
 
-  function drawMaskingTape(tx, ty, angleDeg) {
+  function drawMaskingTape(tx, ty, angleDeg, s = 1) {
     ctx.save();
     ctx.translate(tx, ty);
     ctx.rotate((angleDeg * Math.PI) / 180);
     ctx.fillStyle = 'rgba(232, 217, 174, 0.88)';
     ctx.strokeStyle = 'rgba(138, 120, 82, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.fillRect(-30, -9.5, 60, 19);
-    ctx.strokeRect(-30, -9.5, 60, 19);
+    ctx.lineWidth = Math.max(0.8, s);
+    ctx.fillRect(-30 * s, -9.5 * s, 60 * s, 19 * s);
+    ctx.strokeRect(-30 * s, -9.5 * s, 60 * s, 19 * s);
     ctx.restore();
   }
 
-  function paint(kuroImg = null) {
-    // Base warm newsprint gradient matching .broadsheet-inner
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#F6F1E5');
+  function paint(kuroImg = null, md = null) {
+    const B_w = Number.isFinite(md?.B_w) && md.B_w > 120 ? md.B_w : 980;
+    const deckleH = Number.isFinite(md?.deckleH) && md.deckleH > 0 ? md.deckleH : 18;
+    const M_h = Number.isFinite(md?.M_h) && md.M_h > 100 ? md.M_h : 286;
+    const scale = w / B_w;
+    const m = md?.metrics || {};
+
+    const bgColor = typeof m.bgColor === 'string' && m.bgColor ? m.bgColor : '#F6F1E5';
+    const inkColor = typeof m.inkColor === 'string' && m.inkColor ? m.inkColor : '#181A1F';
+    const padXCss = Number.isFinite(m.padX) && m.padX >= 8
+      ? m.padX
+      : Math.max(16, Math.min(44, B_w * 0.04));
+    const padX = padXCss * scale;
+    const cw = w - padX * 2;
+    const deckleH_c = deckleH * scale;
+
+    // Clear full canvas transparent so pixels above the organic top deckle stay alpha = 0
+    ctx.clearRect(0, 0, w, h);
+
+    // Alpha-cut organic top deckle silhouette identical to live .deckle-top
+    const pts = getSafeDeckleProfile(md?.deckleProfile, deckleH);
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const px = pts[i].x * w;
+      const py = pts[i].y * scale;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.clip();
+
+    // Base warm newsprint gradient matching .broadsheet-inner (top seamless into deckle)
+    const bg = ctx.createLinearGradient(0, deckleH_c, 0, h);
+    bg.addColorStop(0, bgColor);
     bg.addColorStop(0.55, '#F4EEE1');
     bg.addColorStop(1, '#EFE6D5');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle newsprint fiber speckle
-    for (let i = 0; i < 900; i++) {
+    // Subtle newsprint fiber grain matching live broadsheet paper feel
+    for (let i = 0; i < 820; i++) {
       const fx = (i * 197 + 13) % w;
       const fy = (i * 353 + 29) % h;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(82, 66, 42, 0.042)' : 'rgba(255, 255, 255, 0.09)';
-      ctx.fillRect(fx, fy, (i % 4) + 1, 1.5);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(82, 66, 42, 0.032)' : 'rgba(255, 255, 255, 0.06)';
+      ctx.fillRect(fx, fy, (i % 3) + 1, 1.4);
     }
 
-    const padX = 46;
-    const cw = w - padX * 2; // 932
+    // ---- Measured Live-DOM Masthead (y = 0..M_h * scale) ----
+    const ruleTopY = (Number.isFinite(m.ruleTopY) ? m.ruleTopY : deckleH + 28) * scale;
+    const ruleBotY = (Number.isFinite(m.ruleBotY) ? m.ruleBotY : M_h - 2) * scale;
+    const kickerFontSize = (Number.isFinite(m.kickerFontSize) ? m.kickerFontSize : 12) * scale;
+    const kickerY = (Number.isFinite(m.kickerY) ? m.kickerY : deckleH + 42) * scale;
+    const titleFontSize = (Number.isFinite(m.titleFontSize) ? m.titleFontSize : Math.min(72, Math.max(36, B_w * 0.0735))) * scale;
+    const titleY = (Number.isFinite(m.titleY) ? m.titleY : deckleH + 68) * scale;
+    const subFontSize = (Number.isFinite(m.subFontSize) ? m.subFontSize : 16) * scale;
+    const subLineHeight = (Number.isFinite(m.subLineHeight) ? m.subLineHeight : 24.8) * scale;
+    const subY = (Number.isFinite(m.subY) ? m.subY : deckleH + 170) * scale;
 
     // Top double editorial rule (.masthead-rule-top)
-    ctx.fillStyle = '#181A1F';
-    ctx.fillRect(padX, 48, cw, 4);
-    ctx.fillRect(padX, 54, cw, 1.5);
+    ctx.fillStyle = inkColor;
+    ctx.fillRect(padX, ruleTopY, cw, 4 * scale);
+    ctx.fillRect(padX, ruleTopY + 4.5 * scale, cw, 1.5 * scale);
 
-    // Dateline bar (.masthead-meta)
-    ctx.font = '600 13px "IBM Plex Mono", Consolas, monospace';
+    // Dateline bar (.masthead-meta has padding: 8px 0; flex justify-content: space-between)
     ctx.fillStyle = '#434A54';
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'left';
-    ctx.fillText('MANILA · VOL. 04', padX, 65);
-    ctx.textAlign = 'center';
-    ctx.fillText('INTERACTIVE EDITION', w / 2, 65);
-    ctx.textAlign = 'right';
-    ctx.fillText('ENUHRI PRESS', w - padX, 65);
+    ctx.font = `600 ${kickerFontSize.toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+    ctx.textBaseline = 'middle';
+    const kickerFontPx = Number.isFinite(m.kickerFontSize) ? m.kickerFontSize : 12;
+    const kickerCenterY = Math.max(
+      ruleTopY + 6 * scale + kickerFontSize * 0.85,
+      kickerY + (8 + 0.65 * kickerFontPx) * scale
+    );
+    const rawKicker = md?.kickerText;
+    let kickerParts = ['MANILA · VOL. 04', 'INTERACTIVE EDITION', 'ENUHRI PRESS'];
+    if (Array.isArray(rawKicker) && rawKicker.length >= 2) {
+      kickerParts = rawKicker.map((s) => String(s || '').trim()).filter(Boolean);
+    } else if (typeof rawKicker === 'string' && rawKicker.trim()) {
+      const splitTokens = rawKicker.includes('|')
+        ? rawKicker.split('|')
+        : rawKicker.split(/\s{2,}·\s{2,}/);
+      const cleaned = splitTokens.map((s) => s.trim()).filter(Boolean);
+      if (cleaned.length >= 2) {
+        kickerParts = cleaned;
+      } else if (cleaned.length === 1) {
+        kickerParts = [cleaned[0]];
+      }
+    }
+    if (kickerParts.length >= 3 && B_w >= 460) {
+      ctx.textAlign = 'left';
+      ctx.fillText(kickerParts[0], padX, kickerCenterY);
+      ctx.textAlign = 'center';
+      ctx.fillText(kickerParts[1], w / 2, kickerCenterY);
+      ctx.textAlign = 'right';
+      ctx.fillText(kickerParts[2], w - padX, kickerCenterY);
+    } else if (kickerParts.length >= 2) {
+      ctx.textAlign = 'left';
+      ctx.fillText(kickerParts[0], padX, kickerCenterY);
+      ctx.textAlign = 'right';
+      ctx.fillText(kickerParts[kickerParts.length - 1], w - padX, kickerCenterY);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(kickerParts[0], w / 2, kickerCenterY);
+    }
 
     // Centered bold Newsreader masthead (.masthead-title)
+    const mastheadText = typeof md?.mastheadText === 'string' && md.mastheadText.trim()
+      ? md.mastheadText.trim()
+      : 'The Daily Enuhri';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 75px "Newsreader", Georgia, serif';
-    ctx.fillText('The Daily Enuhri', w / 2, 92);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = inkColor;
+    ctx.font = `700 ${titleFontSize.toFixed(2)}px "Newsreader", Georgia, serif`;
+    if ('letterSpacing' in ctx) {
+      ctx.letterSpacing = `${(-0.02 * titleFontSize).toFixed(2)}px`;
+    }
+    ctx.fillText(mastheadText, w / 2, titleY + titleFontSize * 0.50);
+    if ('letterSpacing' in ctx) {
+      ctx.letterSpacing = '0px';
+    }
 
     // Mid rule (.masthead-rule-mid)
-    ctx.fillStyle = '#181A1F';
-    ctx.fillRect(padX, 180, cw, 2);
+    const ruleMidY = Number.isFinite(m.ruleMidY)
+      ? m.ruleMidY * scale
+      : Math.min(subY - 12 * scale, titleY + titleFontSize + 18 * scale);
+    ctx.fillStyle = inkColor;
+    ctx.fillRect(padX, ruleMidY, cw, 2 * scale);
 
-    // Centered 2-line subtitle (.masthead-lead)
-    ctx.textBaseline = 'top';
-    const leadPartA = 'Jendrick A. Coniconde';
-    const leadPartB = ' — BSIT developer in Manila completing his 486-hour OJT placement.';
-    ctx.font = '700 16.5px "IBM Plex Sans", system-ui, sans-serif';
-    const wA = ctx.measureText(leadPartA).width;
-    ctx.font = '400 16.5px "IBM Plex Sans", system-ui, sans-serif';
-    const wB = ctx.measureText(leadPartB).width;
-    const startX = (w - (wA + wB)) / 2;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#292D34';
-    ctx.font = '700 16.5px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText(leadPartA, startX, 196);
-    ctx.font = '400 16.5px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText(leadPartB, startX + wA, 196);
-
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      'Building clear UI architecture, resilient front-end systems, QA workflows, and full-stack integrations.',
-      w / 2,
-      222
-    );
-
-    // Double / bottom divider rule separating masthead from Article 01
-    ctx.fillStyle = '#181A1F';
-    ctx.fillRect(padX, 256, cw, 2);
-    ctx.fillRect(padX, 261, cw, 1);
-
-    // ---- Article 01: Kuro (Two-column layout matching live Act 2) ----
-    const artY = 286;
-    const colGap = 25;
-    const lw = Math.round((cw - colGap) * (1.05 / 2.05)); // ~465
-    const rx = padX + lw + colGap;
-    const rw = cw - lw - colGap; // ~442
-
-    // Left column
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#B8322A';
-    ctx.font = '600 12.5px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('01 · Hackathon flagship · SLAY HACKS 2026', padX, artY);
-
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 42px "Newsreader", Georgia, serif';
-    ctx.fillText('Kuro', padX, artY + 20);
-
-    ctx.fillStyle = '#434A54';
-    ctx.font = '400 15.5px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText('AI multi-host animated podcast studio & 3D plush guide', padX, artY + 70);
-
-    const rows = [
-      { k: 'Role', v: 'Co-Creator & Lead (with John Rae Osorio / zap1104)', maxLines: 2 },
-      { k: 'Built', v: 'Studio UI/UX, 3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and QA.', maxLines: 3 },
-      { k: 'Evidence', v: '30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), 8/8 injection defenses, 9.5s live Groq failover.', maxLines: 4 },
-      { k: 'Stack', v: 'Next.js 16 · React · TypeScript · Three.js · Zod', maxLines: 1 },
-    ];
-    let ry = artY + 102;
-    const dtW = 104;
-    rows.forEach((row) => {
-      ctx.fillStyle = '#434A54';
-      ctx.font = '600 12.5px "IBM Plex Mono", Consolas, monospace';
-      ctx.fillText(row.k, padX, ry + 2);
-      ctx.fillStyle = '#181A1F';
-      ctx.font = '400 14.2px "IBM Plex Sans", system-ui, sans-serif';
-      ry = drawWrappedText(ctx, row.v, padX + dtW, ry, lw - dtW, 21.5, row.maxLines) + 9;
-    });
-
-    // Outline "View repository" & dark "Launch Live App" buttons
-    const btnY = Math.max(ry + 8, artY + 304);
-    const btnH = 42;
-    roundRectPath(ctx, padX, btnY, 144, btnH, 6);
-    ctx.strokeStyle = '#181A1F';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '600 13.5px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('View repository', padX + 72, btnY + btnH / 2);
-
-    roundRectPath(ctx, padX + 154, btnY, 142, btnH, 6);
-    ctx.fillStyle = '#181A1F';
-    ctx.fill();
-    ctx.fillStyle = '#F4EEE1';
-    ctx.fillText('Launch Live App', padX + 154 + 71, btnY + btnH / 2);
-    ctx.textBaseline = 'top';
-
-    // Right column: white taped Kuro photo card
-    const cardPad = 8.5;
-    const imgW = rw - cardPad * 2;
-    const imgH = Math.round(imgW * (10 / 16)); // exact 16:10
-    const cardH = cardPad + imgH + 46;
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(24, 26, 31, 0.16)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 9;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(rx, artY, rw, cardH);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rx + 0.5, artY + 0.5, rw - 1, cardH - 1);
-
-    const imgX = rx + cardPad;
-    const imgY = artY + cardPad;
-    ctx.fillStyle = '#14161A';
-    ctx.fillRect(imgX, imgY, imgW, imgH);
-    if (kuroImg && kuroImg.complete && kuroImg.naturalWidth > 0) {
-      // object-fit: contain matching live .taped-photo img
-      const natRatio = kuroImg.naturalWidth / kuroImg.naturalHeight;
-      const boxRatio = imgW / imgH;
-      let dw = imgW;
-      let dh = imgH;
-      if (natRatio > boxRatio) {
-        dh = imgW / natRatio;
-      } else {
-        dw = imgH * natRatio;
-      }
-      ctx.drawImage(kuroImg, imgX + (imgW - dw) / 2, imgY + (imgH - dh) / 2, dw, dh);
+    // Measured subtitle lines (.masthead-lead)
+    const boldPrefix = 'Jendrick A. Coniconde';
+    const defaultLead =
+      'Jendrick A. Coniconde — BSIT developer in Manila completing his 486-hour OJT placement. Building clear UI architecture, resilient front-end systems, QA workflows, and full-stack integrations.';
+    const maxLeadWidth = Math.min(cw, 68 * subFontSize * 0.55);
+    let linesToDraw = [];
+    if (Array.isArray(m.subLines) && m.subLines.length > 0) {
+      linesToDraw = m.subLines.map((entry, idx) => {
+        if (typeof entry === 'string') {
+          return { text: entry, y: subY + idx * subLineHeight + subLineHeight * 0.5 };
+        }
+        return {
+          text: String(entry?.text ?? ''),
+          y: Number.isFinite(entry?.y)
+            ? entry.y * scale + subLineHeight * 0.5
+            : subY + idx * subLineHeight + subLineHeight * 0.5,
+        };
+      });
     } else {
-      drawKuroFallbackStudio(ctx, imgX, imgY, imgW, imgH);
-    }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(imgX + 0.5, imgY + 0.5, imgW - 1, imgH - 1);
-
-    drawMaskingTape(rx + 46, artY + 2, -8);
-    drawMaskingTape(rx + rw - 46, artY + 2, 7);
-
-    // Caption beneath thumbnail
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#434A54';
-    ctx.font = '400 11.2px "IBM Plex Mono", Consolas, monospace';
-    drawWrappedText(
-      ctx,
-      'Kuro · verified capture · Early preview enforces a 3/day generation quota under free-tier Gemini limits; the 2:09 Meet Kuro showcase runs with zero keys.',
-      imgX,
-      imgY + imgH + 8,
-      imgW,
-      14.5,
-      2
-    );
-
-    // ---- Silver Scratch-Off Foil Bar (matching paper-physics.js paintFoil) ----
-    const foilY = btnY + btnH + 22;
-    const foilH = 169;
-    ctx.save();
-    roundRectPath(ctx, padX, foilY, cw, foilH, 6);
-    ctx.clip();
-
-    const fg = ctx.createLinearGradient(padX, foilY, padX + cw, foilY + foilH);
-    fg.addColorStop(0, '#B9C0C9');
-    fg.addColorStop(0.28, '#DCE1E7');
-    fg.addColorStop(0.54, '#A8B0BC');
-    fg.addColorStop(0.80, '#D4DAE2');
-    fg.addColorStop(1, '#9BA4B1');
-    ctx.fillStyle = fg;
-    ctx.fillRect(padX, foilY, cw, foilH);
-
-    ctx.strokeStyle = 'rgba(42, 48, 58, 0.12)';
-    ctx.lineWidth = 2;
-    for (let sx = padX - foilH; sx < padX + cw + foilH; sx += 14) {
-      ctx.beginPath();
-      ctx.moveTo(sx, foilY);
-      ctx.lineTo(sx + foilH * 0.72, foilY + foilH);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 420; i++) {
-      const px = padX + ((i * 173) % cw);
-      const py = foilY + ((i * 97) % foilH);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(28,34,42,0.12)';
-      ctx.fillRect(px, py, (i % 3) + 1, 2);
+      ctx.font = `400 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+      const wrapped = wrapTextLines(ctx, defaultLead, maxLeadWidth);
+      linesToDraw = wrapped.map((line, idx) => ({
+        text: line,
+        y: subY + idx * subLineHeight + subLineHeight * 0.5,
+      }));
     }
 
-    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#1E232B';
-    ctx.font = '600 15px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w / 2, foilY + foilH / 2 - 9);
-    ctx.font = '400 12.5px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillStyle = '#3B424E';
-    ctx.fillText('Drag across foil or use Quick reveal', w / 2, foilY + foilH / 2 + 16);
+    ctx.fillStyle = '#292D34';
+    for (let i = 0; i < linesToDraw.length; i++) {
+      const { text, y: ly } = linesToDraw[i];
+      if (!text) continue;
+      if (i === 0 && text.startsWith(boldPrefix)) {
+        const rest = text.slice(boldPrefix.length);
+        ctx.font = `700 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        const wBold = ctx.measureText(boldPrefix).width;
+        ctx.font = `400 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        const wRest = ctx.measureText(rest).width;
+        const startX = (w - (wBold + wRest)) / 2;
+        ctx.textAlign = 'left';
+        ctx.font = `700 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        ctx.fillText(boldPrefix, startX, ly);
+        ctx.font = `400 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        ctx.fillText(rest, startX + wBold, ly);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.font = `400 ${subFontSize.toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        ctx.fillText(text, w / 2, ly);
+      }
+    }
 
-    // Top-right 0% + Quick reveal pills matching live Act 2
-    roundRectPath(ctx, padX + cw - 144, foilY + 9, 32, 24, 4);
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.72)';
-    ctx.fill();
-    ctx.fillStyle = '#F4EEE1';
-    ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('0%', padX + cw - 128, foilY + 21);
+    // Bottom masthead rule (.masthead-rule-bot)
+    ctx.fillStyle = inkColor;
+    ctx.fillRect(padX, ruleBotY, cw, 2 * scale);
 
-    roundRectPath(ctx, padX + cw - 106, foilY + 9, 98, 28, 4);
-    ctx.fillStyle = '#F4EEE1';
-    ctx.fill();
-    ctx.strokeStyle = '#181A1F';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('Quick reveal', padX + cw - 57, foilY + 23);
+    // ---- Lower Broadsheet Content (visible during Stage 2 extrusion; off-screen below vh at Stage 3 lock) ----
+    const artY = ruleBotY + 24 * scale;
+    if (artY < h - 40) {
+      const s = scale;
+      const colGap = 24 * s;
+      const lw = B_w >= 640 ? Math.round((cw - colGap) * (1.05 / 2.05)) : cw;
+      const rx = padX + lw + colGap;
+      const rw = cw - lw - colGap;
+
+      // Article 01: Kuro
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#B8322A';
+      ctx.font = `600 ${(12 * s).toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+      ctx.fillText('01 · Hackathon flagship · SLAY HACKS 2026', padX, artY);
+
+      ctx.fillStyle = inkColor;
+      ctx.font = `700 ${(40 * s).toFixed(2)}px "Newsreader", Georgia, serif`;
+      ctx.fillText('Kuro', padX, artY + 18 * s);
+
+      ctx.fillStyle = '#434A54';
+      ctx.font = `400 ${(15 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+      ctx.fillText('AI multi-host animated podcast studio & 3D plush guide', padX, artY + 66 * s);
+
+      if (B_w >= 640 && rw > 120) {
+        const rows = [
+          { k: 'Role', v: 'Co-Creator & Lead (with John Rae Osorio / zap1104)', maxLines: 2 },
+          { k: 'Built', v: 'Studio UI/UX, 3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and QA.', maxLines: 3 },
+          { k: 'Evidence', v: '30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), 8/8 injection defenses, 9.5s live Groq failover.', maxLines: 4 },
+          { k: 'Stack', v: 'Next.js 16 · React · TypeScript · Three.js · Zod', maxLines: 1 },
+        ];
+        let ry = artY + 98 * s;
+        const dtW = 96 * s;
+        rows.forEach((row) => {
+          ctx.fillStyle = '#434A54';
+          ctx.font = `600 ${(12 * s).toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+          ctx.fillText(row.k, padX, ry + 2 * s);
+          ctx.fillStyle = inkColor;
+          ctx.font = `400 ${(14 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+          ry = drawWrappedText(ctx, row.v, padX + dtW, ry, lw - dtW, 21 * s, row.maxLines) + 8 * s;
+        });
+
+        const btnY = Math.max(ry + 8 * s, artY + 292 * s);
+        const btnH = 40 * s;
+        roundRectPath(ctx, padX, btnY, 138 * s, btnH, 6 * s);
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = 1.5 * s;
+        ctx.stroke();
+        ctx.fillStyle = inkColor;
+        ctx.font = `600 ${(13 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('View repository', padX + 69 * s, btnY + btnH / 2);
+
+        roundRectPath(ctx, padX + 148 * s, btnY, 136 * s, btnH, 6 * s);
+        ctx.fillStyle = inkColor;
+        ctx.fill();
+        ctx.fillStyle = '#F4EEE1';
+        ctx.fillText('Launch Live App', padX + 216 * s, btnY + btnH / 2);
+        ctx.textBaseline = 'top';
+
+        // Right column: taped Kuro photo card
+        const cardPad = 8 * s;
+        const imgW = rw - cardPad * 2;
+        const imgH = Math.round(imgW * (10 / 16));
+        const cardH = cardPad + imgH + 44 * s;
+        ctx.save();
+        ctx.shadowColor = 'rgba(24, 26, 31, 0.16)';
+        ctx.shadowBlur = 16 * s;
+        ctx.shadowOffsetY = 8 * s;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(rx, artY, rw, cardH);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(24, 26, 31, 0.22)';
+        ctx.lineWidth = Math.max(1, s);
+        ctx.strokeRect(rx + 0.5, artY + 0.5, rw - 1, cardH - 1);
+
+        const imgX = rx + cardPad;
+        const imgY = artY + cardPad;
+        ctx.fillStyle = '#14161A';
+        ctx.fillRect(imgX, imgY, imgW, imgH);
+        if (kuroImg && kuroImg.complete && kuroImg.naturalWidth > 0) {
+          const natRatio = kuroImg.naturalWidth / kuroImg.naturalHeight;
+          const boxRatio = imgW / imgH;
+          let dw = imgW;
+          let dh = imgH;
+          if (natRatio > boxRatio) dh = imgW / natRatio;
+          else dw = imgH * natRatio;
+          ctx.drawImage(kuroImg, imgX + (imgW - dw) / 2, imgY + (imgH - dh) / 2, dw, dh);
+        } else {
+          drawKuroFallbackStudio(ctx, imgX, imgY, imgW, imgH);
+        }
+        drawMaskingTape(rx + 44 * s, artY + 2 * s, -8, s);
+        drawMaskingTape(rx + rw - 44 * s, artY + 2 * s, 7, s);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#434A54';
+        ctx.font = `400 ${(10.8 * s).toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+        drawWrappedText(
+          ctx,
+          'Kuro · verified capture · Early preview enforces a 3/day generation quota under free-tier Gemini limits.',
+          imgX,
+          imgY + imgH + 8 * s,
+          imgW,
+          14 * s,
+          2
+        );
+
+        // Silver scratch-off foil bar
+        const foilY = btnY + btnH + 22 * s;
+        const foilH = Math.min(196 * s, h - foilY - 24);
+        if (foilH > 50) {
+          ctx.save();
+          roundRectPath(ctx, padX, foilY, cw, foilH, 6 * s);
+          ctx.clip();
+          const fg = ctx.createLinearGradient(padX, foilY, padX + cw, foilY + foilH);
+          fg.addColorStop(0, '#B9C0C9');
+          fg.addColorStop(0.28, '#DCE1E7');
+          fg.addColorStop(0.54, '#A8B0BC');
+          fg.addColorStop(0.80, '#D4DAE2');
+          fg.addColorStop(1, '#9BA4B1');
+          ctx.fillStyle = fg;
+          ctx.fillRect(padX, foilY, cw, foilH);
+          ctx.strokeStyle = 'rgba(42, 48, 58, 0.12)';
+          ctx.lineWidth = 2 * s;
+          for (let sx = padX - foilH; sx < padX + cw + foilH; sx += 14 * s) {
+            ctx.beginPath();
+            ctx.moveTo(sx, foilY);
+            ctx.lineTo(sx + foilH * 0.72, foilY + foilH);
+            ctx.stroke();
+          }
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#1E232B';
+          ctx.font = `600 ${(14.5 * s).toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+          ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w / 2, foilY + foilH / 2 - 8 * s);
+          ctx.font = `400 ${(12 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+          ctx.fillStyle = '#3B424E';
+          ctx.fillText('Drag across foil or use Quick reveal', w / 2, foilY + foilH / 2 + 16 * s);
+          ctx.restore();
+          roundRectPath(ctx, padX, foilY, cw, foilH, 6 * s);
+          ctx.strokeStyle = 'rgba(24, 26, 31, 0.34)';
+          ctx.lineWidth = 1.4 * s;
+          ctx.stroke();
+
+          // Lower Article 02 continuity (UDM-RADAR)
+          const divY = foilY + foilH + 26 * s;
+          if (divY < h - 100) {
+            ctx.fillStyle = 'rgba(24, 26, 31, 0.25)';
+            ctx.fillRect(padX, divY, cw, 1.5 * s);
+            const a2Y = divY + 22 * s;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#B8322A';
+            ctx.font = `600 ${(12 * s).toFixed(2)}px "IBM Plex Mono", Consolas, monospace`;
+            ctx.fillText('02 · Academic capstone · Synthetic advisory data', padX, a2Y);
+            ctx.fillStyle = inkColor;
+            ctx.font = `700 ${(38 * s).toFixed(2)}px "Newsreader", Georgia, serif`;
+            ctx.fillText('UDM-RADAR', padX, a2Y + 18 * s);
+            ctx.fillStyle = '#434A54';
+            ctx.font = `400 ${(14.5 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+            ctx.fillText('Role-based academic analytics & advisory trend portal', padX, a2Y + 64 * s);
+            ctx.fillStyle = inkColor;
+            ctx.font = `400 ${(13.5 * s).toFixed(2)}px "IBM Plex Sans", system-ui, sans-serif`;
+            drawWrappedText(
+              ctx,
+              'Project Leader · PHP · MySQL · Python decision-tree regressor presenting advisory estimates alongside recorded grades for human review.',
+              padX,
+              a2Y + 96 * s,
+              lw,
+              20 * s,
+              3
+            );
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(rx, a2Y, rw, Math.min(210 * s, h - a2Y - 24));
+            ctx.fillStyle = '#182230';
+            ctx.fillRect(rx + 8 * s, a2Y + 8 * s, rw - 16 * s, Math.min(176 * s, h - a2Y - 40));
+            drawMaskingTape(rx + 44 * s, a2Y + 2 * s, -6, s);
+            drawMaskingTape(rx + rw - 44 * s, a2Y + 2 * s, 8, s);
+          }
+        }
+      }
+    }
 
     ctx.restore();
-    roundRectPath(ctx, padX, foilY, cw, foilH, 6);
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.34)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // ---- Lower Broadsheet Fold Continuity (Article 02: UDM-RADAR) ----
-    const divY = foilY + foilH + 26;
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.25)';
-    ctx.fillRect(padX, divY, cw, 1.5);
-
-    const a2Y = divY + 24;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#B8322A';
-    ctx.font = '600 12.5px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('02 · Academic capstone · Synthetic advisory data', padX, a2Y);
-
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 40px "Newsreader", Georgia, serif';
-    ctx.fillText('UDM-RADAR', padX, a2Y + 20);
-
-    ctx.fillStyle = '#434A54';
-    ctx.font = '400 15px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText('Role-based academic analytics & advisory trend portal', padX, a2Y + 68);
-
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '400 14px "IBM Plex Sans", system-ui, sans-serif';
-    drawWrappedText(
-      ctx,
-      'Project Leader · PHP · MySQL · Python decision-tree regressor presenting advisory estimates alongside recorded grades for human review.',
-      padX,
-      a2Y + 100,
-      lw,
-      21,
-      3
-    );
-
-    roundRectPath(ctx, padX, a2Y + 188, 144, 40, 6);
-    ctx.strokeStyle = '#181A1F';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '600 13px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('View repository', padX + 72, a2Y + 208);
-
-    // Subtle dashboard thumbnail placeholder for UDM-RADAR
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(rx, a2Y, rw, 224);
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rx + 0.5, a2Y + 0.5, rw - 1, 223);
-    ctx.fillStyle = '#182230';
-    ctx.fillRect(rx + 8, a2Y + 8, rw - 16, 186);
-    ctx.fillStyle = '#2B3B52';
-    ctx.fillRect(rx + 22, a2Y + 24, 130, 14);
-    ctx.fillStyle = '#5CA0E6';
-    ctx.fillRect(rx + 22, a2Y + 52, 86, 48);
-    ctx.fillStyle = '#365882';
-    ctx.fillRect(rx + 120, a2Y + 52, 136, 48);
-    ctx.fillStyle = '#263952';
-    ctx.fillRect(rx + 268, a2Y + 52, 140, 48);
-    ctx.fillStyle = '#8AA7C7';
-    for (let b = 0; b < 5; b++) {
-      ctx.fillRect(rx + 26 + b * 74, a2Y + 168 - (b % 3) * 18 - 16, 42, 16 + (b % 3) * 18);
-    }
-    drawMaskingTape(rx + 44, a2Y + 2, -6);
-    drawMaskingTape(rx + rw - 44, a2Y + 2, 8);
-
-    // Secondary muted silver foil strip for Article 02
-    const f2Y = a2Y + 250;
-    const f2H = Math.min(169, h - f2Y - 40);
-    if (f2H > 60) {
-      const fg2 = ctx.createLinearGradient(padX, f2Y, padX + cw, f2Y + f2H);
-      fg2.addColorStop(0, '#B9C0C9');
-      fg2.addColorStop(0.5, '#DCE1E7');
-      fg2.addColorStop(1, '#9BA4B1');
-      ctx.fillStyle = fg2;
-      ctx.fillRect(padX, f2Y, cw, f2H);
-      ctx.strokeStyle = 'rgba(24, 26, 31, 0.30)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(padX, f2Y, cw, f2H);
-      ctx.fillStyle = '#1E232B';
-      ctx.font = '600 14px "IBM Plex Mono", Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w / 2, f2Y + f2H / 2);
-    }
-
     tex.needsUpdate = true;
   }
 
-  paint(null);
+  paint(null, null);
   return { tex, repaint: paint };
 }
 
@@ -762,9 +883,11 @@ function createRollerTexture(THREE) {
 export async function createKioskScene({
   canvas,
   overlayEl,
+  getTargetMastheadMetrics,
   getTargetBroadsheetRect,
   onHardwarePrint,
   onStageChange,
+  onFooterFade,
   onSequenceComplete,
   onFallbackRequired,
 }) {
@@ -772,6 +895,11 @@ export async function createKioskScene({
   const STAGE_EXTRUDE_END = 1.55;
   const STAGE_AERIAL_END = 2.45;
   const FLAT_SHIFT_Z = 1.32;
+  const TABLE_Y = 0.012;
+  const SLOT_Y = 0.210;
+  const SLOT_Z = 0.390;
+  const Z_KIOSK_FRONT = 0.4655;
+  const IDLE_SETTLE_EPS = 0.0005;
 
   const THREE = await import('/explore/vendor/three.module.min.js');
 
@@ -780,7 +908,7 @@ export async function createKioskScene({
     renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
-      alpha: false,
+      alpha: true,
       powerPreference: 'high-performance',
     });
   } catch (err) {
@@ -790,12 +918,15 @@ export async function createKioskScene({
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
+  renderer.setClearColor(0x151a20, 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x151a20);
-  scene.fog = new THREE.Fog(0x151a20, 6.8, 14.5);
+  // Keep scene.background null so renderer.setClearAlpha(1 - tBg) reveals live CSS body cutting mat!
+  scene.background = null;
+  const activeFog = new THREE.Fog(0x151a20, 6.8, 14.5);
+  scene.fog = activeFog;
 
   const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.08, 28);
 
@@ -820,10 +951,33 @@ export async function createKioskScene({
   mouthLight.position.set(0, 0.32, 0.88);
   scene.add(mouthLight);
 
+  const absGrainTex = createAbsGrainTexture(THREE);
   const matTex = createCuttingMatTexture(THREE);
-  const tableMat = new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.82, metalness: 0.06 });
-  const puttyMat = new THREE.MeshStandardMaterial({ color: 0xddd3c1, roughness: 0.62, metalness: 0.04 });
-  const puttyTrimMat = new THREE.MeshStandardMaterial({ color: 0xc4b8a3, roughness: 0.68, metalness: 0.04 });
+  // Pre-enable transparent on tableMat to prevent mid-Stage-3 shader recompile hitches
+  const tableMat = new THREE.MeshStandardMaterial({
+    map: matTex,
+    roughness: 0.82,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 1,
+    depthWrite: true,
+  });
+  const puttyMat = new THREE.MeshStandardMaterial({
+    color: 0xddd3c1,
+    roughness: 0.94,
+    roughnessMap: absGrainTex,
+    bumpMap: absGrainTex,
+    bumpScale: 0.0022,
+    metalness: 0.04,
+  });
+  const puttyTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xc4b8a3,
+    roughness: 1.0,
+    roughnessMap: absGrainTex,
+    bumpMap: absGrainTex,
+    bumpScale: 0.0026,
+    metalness: 0.04,
+  });
   const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1a1f27, roughness: 0.52, metalness: 0.14 });
   const cavityMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.94, metalness: 0.05 });
   const tearBarMat = new THREE.MeshStandardMaterial({ color: 0xaab0b8, roughness: 0.28, metalness: 0.82 });
@@ -834,7 +988,7 @@ export async function createKioskScene({
     color: 0xc74233,
     emissive: new THREE.Color(0x3a0b07),
     emissiveIntensity: 0.24,
-    roughness: 0.36,
+    roughness: 0.34,
     metalness: 0.08,
   });
   const ledMat = new THREE.MeshStandardMaterial({
@@ -856,12 +1010,31 @@ export async function createKioskScene({
     roughness: 0.42,
     metalness: 0.42,
   });
+
   const paperBundle = createNewspaperTexture(THREE);
   const paperTex = paperBundle.tex;
   const paperMat = new THREE.MeshStandardMaterial({
     map: paperTex,
     roughness: 0.90,
     metalness: 0.0,
+    alphaTest: 0.5,
+    side: THREE.DoubleSide,
+  });
+  // Matching shadow-cutout depth material so cast shadows follow the organic top deckle silhouette
+  const paperDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: paperTex,
+    alphaTest: 0.5,
+  });
+  // Unlit tone-matched overlay plane (no alphaTest so opacity fades smoothly 0->1 with zero 0.5 pop;
+  // transparent alpha=0 pixels above the deckle stay invisible at every opacity!)
+  const unlitPaperMat = new THREE.MeshBasicMaterial({
+    map: paperTex,
+    toneMapped: false,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false,
     side: THREE.DoubleSide,
   });
 
@@ -869,6 +1042,7 @@ export async function createKioskScene({
   const tableMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), tableMat);
   tableMesh.rotation.x = -Math.PI / 2;
   tableMesh.receiveShadow = true;
+  tableMesh.renderOrder = 0;
   scene.add(tableMesh);
 
   // Etched steel metric ruler on left side for crisp tabletop scale
@@ -917,7 +1091,7 @@ export async function createKioskScene({
     kioskGroup.add(foot);
   });
 
-  // Lower printer plinth
+  // Lower printer plinth (z ∈ [-0.425, 0.405], y ∈ [0.025, 0.435])
   const plinthGeo = new THREE.ExtrudeGeometry(roundedRect(1.48, 0.36, 0.045), {
     depth: 0.78,
     bevelEnabled: true,
@@ -979,13 +1153,18 @@ export async function createKioskScene({
   trayLip.receiveShadow = true;
   kioskGroup.add(trayLip);
 
-  // Soft dark feed-shadow strip right under the tear-bar inside the slot opening
-  const slotShadeMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.42 });
-  const slotShade = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.03), slotShadeMat);
-  slotShade.position.set(-0.14, 0.216, 0.415);
+  // Feed-shadow strip moved behind tearBarMesh above y = 0.235 so emerging paper passes cleanly underneath
+  const slotShadeMat = new THREE.MeshBasicMaterial({
+    color: 0x05070a,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+  });
+  const slotShade = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.026), slotShadeMat);
+  slotShade.position.set(-0.14, 0.251, 0.406);
   kioskGroup.add(slotShade);
 
-  // Right-side chamfered button collar, chunky red press button, and status LED
+  // Right-side chamfered button collar, slightly beveled red press button, and status LED
   const btnCollarGeo = new THREE.ExtrudeGeometry(roundedRect(0.20, 0.14, 0.018), {
     depth: 0.034,
     bevelEnabled: true,
@@ -997,7 +1176,16 @@ export async function createKioskScene({
   btnCollar.position.set(0.54, 0.215, 0.372);
   kioskGroup.add(btnCollar);
 
-  const pressButton = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.092, 0.056), buttonMat);
+  const pressButtonGeo = new THREE.ExtrudeGeometry(roundedRect(0.130, 0.080, 0.012), {
+    depth: 0.044,
+    bevelEnabled: true,
+    bevelThickness: 0.007,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+    curveSegments: 3,
+  });
+  pressButtonGeo.translate(0, 0, -0.022);
+  const pressButton = new THREE.Mesh(pressButtonGeo, buttonMat);
   pressButton.position.set(0.54, 0.215, 0.414);
   pressButton.castShadow = true;
   pressButton.name = 'print-hardware-button';
@@ -1099,17 +1287,29 @@ export async function createKioskScene({
   cornerBL.position.set(-apW / 2 + 0.014, -apH / 2 + 0.014, cZ);
   headGroup.add(cornerTL, cornerTR, cornerBR, cornerBL);
 
-  // ---- Dynamic Subdivided 3D Newsprint Mesh (Arc-Length J-Curve -> Flat Table) ----
+  // ---- Dynamic Subdivided 3D Newsprint Mesh (Internal Cavity Coil -> Gravity J-Curve -> Flat Table) ----
   const paperW = 0.84;
   const paperL = 1.16;
-  const segX = 4;
-  const segZ = 42;
+  const segX = 12;
+  const segZ = 64;
   const paperGeo = new THREE.PlaneGeometry(paperW, paperL, segX, segZ);
   const paperMesh = new THREE.Mesh(paperGeo, paperMat);
+  paperMesh.customDepthMaterial = paperDepthMat;
   paperMesh.castShadow = true;
   paperMesh.receiveShadow = true;
   paperMesh.frustumCulled = false;
+  paperMesh.renderOrder = 1;
   kioskGroup.add(paperMesh);
+
+  // Shared-geometry unlit overlay plane (+0.0004 Y) for ΔRGB <= 2 parity at Stage 3 swap
+  const unlitPaperMesh = new THREE.Mesh(paperGeo, unlitPaperMat);
+  unlitPaperMesh.position.set(0, 0.0004, 0);
+  unlitPaperMesh.castShadow = false;
+  unlitPaperMesh.receiveShadow = false;
+  unlitPaperMesh.frustumCulled = false;
+  unlitPaperMesh.visible = false;
+  unlitPaperMesh.renderOrder = 2;
+  kioskGroup.add(unlitPaperMesh);
 
   const pAttr = paperGeo.attributes.position;
   const uvAttr = paperGeo.attributes.uv;
@@ -1123,23 +1323,51 @@ export async function createKioskScene({
   }
 
   // Last computed deformation stats for mathematical QA verification
-  const paperStats = { minY: 0, maxY: 0, flatVertices: 0, totalVertices: pAttr.count, maxDrop: 0 };
-
-  const TABLE_Y = 0.012;
-  const SLOT_Y = 0.210;
-  const SLOT_Z = 0.390;
+  const paperStats = {
+    minY: 0,
+    maxY: 0,
+    minZ: 0,
+    maxZ: 0,
+    flatVertices: 0,
+    totalVertices: pAttr.count,
+    maxDrop: 0,
+  };
 
   function marchPaperProfile(outDist) {
-    // True arc-length march so paper never stretches like rubber:
-    // gravity curves the unsupported span smoothly downward, then tangent contact flattens along TABLE_Y!
+    // Hidden tail inside printer (outDist < 0): feed throat straight back, then coil cleanly
+    // downward and back around an internal cavity roll (z >= -0.05, strictly >= -0.25).
     if (outDist <= 0) {
-      return { y: SLOT_Y, z: SLOT_Z + outDist, onTable: false };
+      const d = -outDist;
+      const throatRun = 0.37; // z from 0.390 back to 0.020
+      if (d <= throatRun) {
+        return { y: SLOT_Y, z: SLOT_Z - d, onTable: false };
+      }
+      const R0 = 0.068;
+      const centerY = SLOT_Y - R0; // 0.142
+      const centerZ = SLOT_Z - throatRun; // 0.020
+      let rem = d - throatRun;
+      let theta = 0;
+      let r = R0;
+      const step = 0.012;
+      while (rem > 0) {
+        const ds = Math.min(step, rem);
+        rem -= ds;
+        r = Math.max(0.034, R0 - theta * 0.0022);
+        theta += ds / r;
+      }
+      return {
+        y: centerY + r * Math.cos(theta),
+        z: centerZ - r * Math.sin(theta),
+        onTable: false,
+      };
     }
+
+    // Arc-length gravity march out of rollers onto TABLE_Y
     const step = 0.008;
     let remaining = outDist;
     let cy = SLOT_Y;
     let cz = SLOT_Z;
-    let angle = 0; // radians below horizontal (+Z -> -Y)
+    let angle = 0;
 
     while (remaining > 0) {
       const ds = Math.min(step, remaining);
@@ -1147,10 +1375,8 @@ export async function createKioskScene({
       if (cy > TABLE_Y + 0.0005) {
         const clearance = cy - TABLE_Y;
         if (clearance > 0.044) {
-          // Firm natural gravity bend downward out of the rollers
           angle = Math.min(0.95, angle + ds * 4.2);
         } else {
-          // Smooth paper stiffness ease straightening tangent onto cutting mat
           angle = Math.max(0.16, angle * (clearance / 0.044));
         }
         cz += Math.cos(angle) * ds;
@@ -1173,9 +1399,13 @@ export async function createKioskScene({
     const centerShiftX = lerp(-0.14, 0.0, flattenAmt);
 
     paperMesh.position.x = centerShiftX;
+    unlitPaperMesh.position.x = centerShiftX;
+    unlitPaperMesh.position.y = 0.0004;
 
     let minY = Infinity;
     let maxY = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
     let flatCount = 0;
 
     for (let i = 0; i < pAttr.count; i++) {
@@ -1193,7 +1423,6 @@ export async function createKioskScene({
         z = lerp(z, flatZ, flattenAmt);
       }
 
-      // Delicate side edge curl only while unsupported in mid-air
       const edgeCurl =
         !prof.onTable && outDist > 0 && flattenAmt < 0.85
           ? (1 - flattenAmt) * Math.max(0, Math.abs(bx) / (paperW / 2) - 0.55) * 0.015
@@ -1203,6 +1432,8 @@ export async function createKioskScene({
       pAttr.setXYZ(i, bx, finalY, z);
       if (finalY < minY) minY = finalY;
       if (finalY > maxY) maxY = finalY;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
       if (prof.onTable || flattenAmt > 0.9) flatCount += 1;
     }
 
@@ -1212,6 +1443,8 @@ export async function createKioskScene({
 
     paperStats.minY = +minY.toFixed(4);
     paperStats.maxY = +maxY.toFixed(4);
+    paperStats.minZ = +minZ.toFixed(4);
+    paperStats.maxZ = +maxZ.toFixed(4);
     paperStats.flatVertices = flatCount;
     paperStats.maxDrop = +(SLOT_Y - minY).toFixed(4);
   }
@@ -1252,82 +1485,157 @@ export async function createKioskScene({
     projectedPaperRect.height = +(maxY - minY).toFixed(1);
   }
 
-  function resolveTargetBroadsheetRect(vw, vh) {
-    const fallbackW = Math.min(980, Math.max(280, vw - 32));
-    const fallback = { width: fallbackW, topY: 68 };
-    if (typeof getTargetBroadsheetRect !== 'function') return fallback;
-    try {
-      const rect = getTargetBroadsheetRect();
-      const w = Number(rect?.width);
-      const topY = Number(rect?.topY);
-      if (
-        Number.isFinite(w) &&
-        w > 80 &&
-        Number.isFinite(topY) &&
-        topY >= 0 &&
-        topY < vh * 0.7
-      ) {
-        return { width: w, topY };
+  function resolveMastheadMetrics(vw, vh) {
+    const fallbackBw = vw <= 640 ? Math.max(280, vw - 20) : Math.min(980, Math.max(280, vw - 32));
+    const fallbackPtop = vw <= 640 ? 64 : 68;
+    const fallbackMh = vw <= 420 ? 380 : vw <= 640 ? 340 : 290;
+    const fallbackPadX = Math.max(16, Math.min(44, fallbackBw * 0.04));
+
+    const fallback = {
+      B_w: fallbackBw,
+      P_top: fallbackPtop,
+      M_h: fallbackMh,
+      deckleH: 18,
+      kickerText: 'MANILA · VOL. 04',
+      mastheadText: 'The Daily Enuhri',
+      deckleProfile: FALLBACK_DECKLE_PROFILE.map((p) => ({ x: p.x, y: p.y })),
+      metrics: {
+        kickerY: 18 + 28 + 14,
+        kickerFontSize: 12,
+        titleY: 18 + 28 + 40,
+        titleFontSize: Math.min(72, Math.max(36, vw * 0.07)),
+        subLines: null,
+        subY: 18 + 28 + 124,
+        subLineHeight: 24.8,
+        subFontSize: 16,
+        ruleTopY: 18 + 28,
+        ruleBotY: fallbackMh - 2,
+        padX: fallbackPadX,
+        bgColor: '#F6F1E5',
+        inkColor: '#181A1F',
+      },
+    };
+
+    if (typeof getTargetMastheadMetrics === 'function') {
+      try {
+        const res = getTargetMastheadMetrics();
+        if (res && typeof res === 'object') {
+          const B_w = Number.isFinite(res.B_w) && res.B_w > 80 ? res.B_w : fallback.B_w;
+          const P_top = Number.isFinite(res.P_top) && res.P_top >= 0 && res.P_top < vh * 0.7 ? res.P_top : fallback.P_top;
+          const M_h = Number.isFinite(res.M_h) && res.M_h > 80 ? res.M_h : fallback.M_h;
+          const deckleH = Number.isFinite(res.deckleH) && res.deckleH > 0 ? res.deckleH : fallback.deckleH;
+          const rm = res.metrics && typeof res.metrics === 'object' ? res.metrics : {};
+          return {
+            B_w,
+            P_top,
+            M_h,
+            deckleH,
+            kickerText: res.kickerText ?? fallback.kickerText,
+            mastheadText: typeof res.mastheadText === 'string' && res.mastheadText.trim()
+              ? res.mastheadText.trim()
+              : fallback.mastheadText,
+            deckleProfile: getSafeDeckleProfile(res.deckleProfile, deckleH),
+            metrics: {
+              kickerY: Number.isFinite(rm.kickerY) ? rm.kickerY : fallback.metrics.kickerY,
+              kickerFontSize: Number.isFinite(rm.kickerFontSize) && rm.kickerFontSize > 4 ? rm.kickerFontSize : fallback.metrics.kickerFontSize,
+              titleY: Number.isFinite(rm.titleY) ? rm.titleY : fallback.metrics.titleY,
+              titleFontSize: Number.isFinite(rm.titleFontSize) && rm.titleFontSize > 10 ? rm.titleFontSize : fallback.metrics.titleFontSize,
+              subLines: Array.isArray(rm.subLines) ? rm.subLines : null,
+              subY: Number.isFinite(rm.subY) ? rm.subY : fallback.metrics.subY,
+              subLineHeight: Number.isFinite(rm.subLineHeight) && rm.subLineHeight > 6 ? rm.subLineHeight : fallback.metrics.subLineHeight,
+              subFontSize: Number.isFinite(rm.subFontSize) && rm.subFontSize > 6 ? rm.subFontSize : fallback.metrics.subFontSize,
+              ruleTopY: Number.isFinite(rm.ruleTopY) ? rm.ruleTopY : fallback.metrics.ruleTopY,
+              ruleMidY: Number.isFinite(rm.ruleMidY) ? rm.ruleMidY : undefined,
+              ruleBotY: Number.isFinite(rm.ruleBotY) ? rm.ruleBotY : M_h - 2,
+              padX: Number.isFinite(rm.padX) && rm.padX >= 8 ? rm.padX : Math.max(16, Math.min(44, B_w * 0.04)),
+              bgColor: typeof rm.bgColor === 'string' && rm.bgColor ? rm.bgColor : fallback.metrics.bgColor,
+              inkColor: typeof rm.inkColor === 'string' && rm.inkColor ? rm.inkColor : fallback.metrics.inkColor,
+            },
+          };
+        }
+      } catch {
+        // Fallback safely if caller measurement throws
       }
-    } catch {
-      // Fallback safely if caller rect read throws
+    }
+
+    // Legacy fallback tolerance
+    if (typeof getTargetBroadsheetRect === 'function') {
+      try {
+        const rect = getTargetBroadsheetRect();
+        if (Number.isFinite(rect?.width) && rect.width > 80) fallback.B_w = rect.width;
+        if (Number.isFinite(rect?.topY) && rect.topY >= 0 && rect.topY < vh * 0.7) fallback.P_top = rect.topY;
+      } catch {
+        // Ignore legacy read error
+      }
     }
     return fallback;
   }
 
-  // ---- Strictly Straight-On Camera Presets (x = 0 across EVERY stage!) ----
-  function getCameraPresets(vw, vh) {
+  let width = Math.max(1, window.innerWidth);
+  let height = Math.max(1, window.innerHeight);
+  let cachedMasthead = resolveMastheadMetrics(width, height);
+
+  // ---- Strictly Straight-On Camera Presets + Masthead-Only Frustum Lock Math ----
+  function getCameraPresets(vw, vh, md = cachedMasthead) {
     const portrait = vw < vh;
-    const targetRect = resolveTargetBroadsheetRect(vw, vh);
+    const { B_w, P_top, M_h } = md;
+    const S_lock = Math.min(1.55, Math.max(1.02, (vw * 0.90) / B_w));
+    const lockedWidthPx = B_w * S_lock;
+    const topY_lock = Math.max(P_top + 12, Math.round(vh - (M_h - 6) * S_lock));
     const zTopFinal = SLOT_Z + 0.08 + FLAT_SHIFT_Z;
     const aerialFov = portrait ? 32 : 22;
-    const aerialTanHalf = Math.tan(THREE.MathUtils.degToRad(aerialFov / 2));
-    // Exact distance from camera to TABLE_Y so projected paperW === targetRect.width
-    const aerialDist = (paperW * vh) / (2 * Math.max(80, targetRect.width) * aerialTanHalf);
+    const tanH = Math.tan(THREE.MathUtils.degToRad(aerialFov / 2));
+    const aerialDist = (paperW * vh) / (2 * Math.max(80, lockedWidthPx) * tanH);
     const aerialY = TABLE_Y + aerialDist;
-    const visH = 2 * aerialDist * aerialTanHalf;
-    // Exact target Z so projected top edge (zTopFinal) === targetRect.topY
-    const aerialTargetZ = zTopFinal + (vh * 0.5 - targetRect.topY) * (visH / vh);
-    // Tiny +0.002 Z offset keeps lookAt up vector well-conditioned with ~0.06 deg tilt
-    const aerialPos = [0, aerialY, aerialTargetZ + 0.002];
+    const visH = 2 * aerialDist * tanH;
+    const aerialTargetZ = zTopFinal + (vh * 0.5 - topY_lock) * (visH / vh);
+    const aerialPos = [0, aerialY, aerialTargetZ + 0.0005];
     const aerialTarget = [0, TABLE_Y, aerialTargetZ];
+
+    const lockPose = {
+      S_lock,
+      topY_lock,
+      lockedWidthPx,
+      B_w,
+      P_top,
+      M_h,
+    };
 
     if (portrait) {
       const aspect = Math.max(0.38, vw / Math.max(1, vh));
-      const fov = 38;
+      const fov = vw <= 640 ? 40 : 38;
       const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-      const idleZ = Math.max(3.55, 0.91 / (tanHalf * aspect));
-      const extrudeZ = Math.max(2.95, idleZ - 0.56);
+      // Frame portrait kiosk closer on narrow widths (320px-390px) while keeping full housing & red button inside frame
+      const targetHalfW = vw <= 640 ? 0.85 : 0.90;
+      const distFromScreen = targetHalfW / (tanHalf * aspect);
+      const idleZ = Math.max(3.45, distFromScreen + 0.25);
+      const extrudeZ = Math.max(2.90, idleZ - 0.56);
       return {
-        idle: { pos: [0, 1.38 + (idleZ - 4.2) * 0.14, idleZ], target: [0, 0.56, 0.06], fov },
-        extrude: { pos: [0, 1.66 + (idleZ - 4.2) * 0.10, extrudeZ], target: [0, 0.24, 0.52], fov: 36 },
+        idle: { pos: [0, 1.24 + Math.max(0, idleZ - 4.4) * 0.10, idleZ], target: [0, 0.56, 0.06], fov },
+        extrude: { pos: [0, 1.56 + Math.max(0, idleZ - 4.4) * 0.08, extrudeZ], target: [0, 0.24, 0.52], fov: 36 },
         aerial: { pos: aerialPos, target: aerialTarget, fov: aerialFov },
-        targetRect,
+        lockPose,
         zTopFinal,
       };
     }
     if (vw <= 1300) {
       return {
         idle: { pos: [0, 1.38, 3.88], target: [0, 0.65, 0.04], fov: 34 },
-        // Straight-on (x = 0): slightly UP (+0.28) & slightly FORWARD (-0.64)
         extrude: { pos: [0, 1.66, 3.24], target: [0, 0.28, 0.48], fov: 34 },
         aerial: { pos: aerialPos, target: aerialTarget, fov: aerialFov },
-        targetRect,
+        lockPose,
         zTopFinal,
       };
     }
     return {
       idle: { pos: [0, 1.38, 3.74], target: [0, 0.65, 0.04], fov: 34 },
-      // Straight-on (x = 0): slightly UP (+0.28) & slightly FORWARD (-0.66)
       extrude: { pos: [0, 1.66, 3.08], target: [0, 0.26, 0.50], fov: 34 },
       aerial: { pos: aerialPos, target: aerialTarget, fov: aerialFov },
-      targetRect,
+      lockPose,
       zTopFinal,
     };
   }
 
-  let width = Math.max(1, window.innerWidth);
-  let height = Math.max(1, window.innerHeight);
   let paused = false;
   let disposed = false;
   let contextLost = false;
@@ -1337,18 +1645,67 @@ export async function createKioskScene({
   let mode = 'idle'; // 'idle' | 'printing' | 'done'
   let printStartMs = 0;
   let lastStage = 'idle';
+  let currentStageT = 0;
+  let currentExtrudeAmt = 0.09;
+  let currentClearAlpha = 1;
+  let currentUnlitOpacity = 0;
+  let currentTableOpacity = 1;
+  let lastFooterAlpha = 1;
   let loadedKuroImg = null;
+  let latestLockPose = getCameraPresets(width, height, cachedMasthead).lockPose;
 
-  const refreshPaperTexture = () => {
+  function applyFooterAlpha(alpha) {
+    const a = clamp01(alpha);
+    if (Math.abs(a - lastFooterAlpha) > 0.001 || (a === 0 && lastFooterAlpha !== 0) || (a === 1 && lastFooterAlpha !== 1)) {
+      lastFooterAlpha = a;
+      onFooterFade?.(a);
+    }
+  }
+
+  function applyStageVisualState(clearAlpha, tableOpacity, unlitOpacity, rulerX, fogFadeT) {
+    currentClearAlpha = clamp01(clearAlpha);
+    currentTableOpacity = clamp01(tableOpacity);
+    currentUnlitOpacity = clamp01(unlitOpacity);
+
+    renderer.setClearColor(0x151a20, currentClearAlpha);
+
+    tableMat.opacity = currentTableOpacity;
+    tableMat.depthWrite = currentTableOpacity >= 0.999;
+    tableMesh.visible = currentTableOpacity > 0.004;
+
+    unlitPaperMat.opacity = currentUnlitOpacity;
+    unlitPaperMesh.visible = currentUnlitOpacity > 0.002;
+
+    rulerMesh.position.x = rulerX;
+
+    if (fogFadeT >= 0.99) {
+      scene.fog = null;
+    } else {
+      activeFog.near = lerp(6.8, 40.0, fogFadeT);
+      activeFog.far = lerp(14.5, 80.0, fogFadeT);
+      scene.fog = activeFog;
+    }
+  }
+
+  const refreshMastheadMetrics = () => {
     if (disposed || contextLost) return;
-    paperBundle.repaint(loadedKuroImg);
-    if (!document.hidden && (paused || mode === 'done')) {
-      renderer.render(scene, camera);
+    cachedMasthead = resolveMastheadMetrics(width, height);
+    latestLockPose = getCameraPresets(width, height, cachedMasthead).lockPose;
+    paperBundle.repaint(loadedKuroImg, cachedMasthead);
+    if (!document.hidden) {
+      renderAt(performance.now());
+      if (mode === 'idle' && !paused && needsIdleAnimation()) {
+        startLoop();
+      }
     }
   };
 
+  paperBundle.repaint(loadedKuroImg, cachedMasthead);
+
   if (typeof document !== 'undefined' && document.fonts?.ready) {
-    document.fonts.ready.then(refreshPaperTexture).catch(() => {});
+    document.fonts.ready.then(() => {
+      if (!disposed) refreshMastheadMetrics();
+    }).catch(() => {});
   }
 
   const kuroImage = new Image();
@@ -1356,7 +1713,10 @@ export async function createKioskScene({
   kuroImage.onload = () => {
     if (disposed) return;
     loadedKuroImg = kuroImage;
-    refreshPaperTexture();
+    paperBundle.repaint(loadedKuroImg, cachedMasthead);
+    if (!document.hidden && !contextLost) {
+      renderer.render(scene, camera);
+    }
   };
   kuroImage.src = '/assets/projects/kuro.webp';
 
@@ -1366,6 +1726,16 @@ export async function createKioskScene({
   let smoothPY = 0;
   let hoverPrint = false;
   let smoothTwitch = 0;
+  let idleNeedsMoreFrames = false;
+
+  function needsIdleAnimation() {
+    if (hoverPrint) return true;
+    return (
+      Math.abs(smoothPX - pointerNDCX) >= IDLE_SETTLE_EPS ||
+      Math.abs(smoothPY - pointerNDCY) >= IDLE_SETTLE_EPS ||
+      Math.abs(smoothTwitch) >= IDLE_SETTLE_EPS
+    );
+  }
 
   const raycaster = new THREE.Raycaster();
   const clickVec = new THREE.Vector2();
@@ -1421,12 +1791,19 @@ export async function createKioskScene({
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (!paused && !contextLost) renderAt(performance.now());
+    cachedMasthead = resolveMastheadMetrics(width, height);
+    latestLockPose = getCameraPresets(width, height, cachedMasthead).lockPose;
+    paperBundle.repaint(loadedKuroImg, cachedMasthead);
+    if (!paused && !contextLost) {
+      renderAt(performance.now());
+      if (mode === 'idle' && needsIdleAnimation()) startLoop();
+    }
   }
 
   function renderAt(now) {
     if (disposed || contextLost) return;
-    const presets = getCameraPresets(width, height);
+    const presets = getCameraPresets(width, height, cachedMasthead);
+    latestLockPose = presets.lockPose;
 
     let camX = 0;
     let camY = presets.idle.pos[1];
@@ -1448,9 +1825,31 @@ export async function createKioskScene({
     };
 
     if (mode === 'idle') {
+      const prevPX = smoothPX;
+      const prevPY = smoothPY;
+      const prevTw = smoothTwitch;
       smoothPX = lerp(smoothPX, pointerNDCX, 0.08);
       smoothPY = lerp(smoothPY, pointerNDCY, 0.08);
-      smoothTwitch = lerp(smoothTwitch, hoverPrint ? 1 : 0, 0.14);
+      const targetTwitch = hoverPrint ? 1 : 0;
+      smoothTwitch = lerp(smoothTwitch, targetTwitch, 0.14);
+
+      const settleDelta = Math.max(
+        Math.abs(smoothPX - pointerNDCX),
+        Math.abs(smoothPY - pointerNDCY),
+        Math.abs(smoothTwitch - targetTwitch),
+        Math.abs(smoothPX - prevPX),
+        Math.abs(smoothPY - prevPY),
+        Math.abs(smoothTwitch - prevTw)
+      );
+
+      if (!hoverPrint && settleDelta < IDLE_SETTLE_EPS) {
+        smoothPX = pointerNDCX;
+        smoothPY = pointerNDCY;
+        smoothTwitch = 0;
+        idleNeedsMoreFrames = false;
+      } else {
+        idleNeedsMoreFrames = true;
+      }
 
       kioskGroup.rotation.y = smoothPX * 0.032;
       kioskGroup.rotation.x = -smoothPY * 0.016;
@@ -1469,10 +1868,13 @@ export async function createKioskScene({
       mouthLight.intensity = hoverPrint ? 0.52 : 0.32;
 
       const microJitter = hoverPrint ? Math.sin(now * 0.024) * 0.18 + 0.82 : 0;
+      currentStageT = 0;
+      currentExtrudeAmt = 0.09;
+      applyStageVisualState(1, 1, 0, -1.12, 0);
+      applyFooterAlpha(1);
       updatePaperMesh(0.09, 0, 0, smoothTwitch * microJitter);
       overlayOpacity = 1;
     } else if (mode === 'done') {
-      // Hold exact matched aerial frame cleanly while Act 2 crossfades in
       kioskGroup.rotation.y = 0;
       kioskGroup.rotation.x = 0;
       kioskGroup.position.y = 0;
@@ -1484,12 +1886,16 @@ export async function createKioskScene({
       tgtY = presets.aerial.target[1];
       tgtZ = presets.aerial.target[2];
       fov = presets.aerial.fov;
+      currentStageT = 1;
+      currentExtrudeAmt = 1.0;
       applyAerialLights(1);
+      applyStageVisualState(0, 0, 1, -2.85, 1);
+      applyFooterAlpha(0);
       updatePaperMesh(1.0, 1.0, 1.0, 0);
       overlayOpacity = 0;
+      idleNeedsMoreFrames = false;
     } else if (mode === 'printing') {
       const elapsed = (now - printStartMs) / 1000;
-      // Lock rotation straight back to 0 immediately upon print so camera is 100% straight-on
       kioskGroup.rotation.y = 0;
       kioskGroup.rotation.x = 0;
 
@@ -1499,7 +1905,9 @@ export async function createKioskScene({
           lastStage = 'ignition';
           onStageChange?.('ignition');
         }
-        const t = easeOutCubic(elapsed / STAGE_IGNITION_END);
+        const rawT = clamp01(elapsed / STAGE_IGNITION_END);
+        const t = easeOutCubic(rawT);
+        currentStageT = rawT;
         pressButton.position.z = lerp(0.414, 0.388, t);
         ledMat.color.setHex(0x68e0b4);
         ledMat.emissive.setHex(0x68e0b4);
@@ -1511,7 +1919,10 @@ export async function createKioskScene({
         botRoller.rotation.x -= 0.16;
         rollerTex.offset.y += 0.024;
         applyAerialLights(0);
-        updatePaperMesh(0.09 + t * 0.08, 0, 0, 0);
+        applyStageVisualState(1, 1, 0, -1.12, 0);
+        applyFooterAlpha(1);
+        currentExtrudeAmt = 0.09 + t * 0.08;
+        updatePaperMesh(currentExtrudeAmt, 0, 0, 0);
         overlayOpacity = 1;
       }
       // Stage 2: Straight-On Slight Up+Forward + Live Gravity-Bend Extrusion (0.30 -> 1.55s)
@@ -1520,7 +1931,8 @@ export async function createKioskScene({
           lastStage = 'extrude';
           onStageChange?.('extrude');
         }
-        const t = (elapsed - STAGE_IGNITION_END) / (STAGE_EXTRUDE_END - STAGE_IGNITION_END);
+        const t = clamp01((elapsed - STAGE_IGNITION_END) / (STAGE_EXTRUDE_END - STAGE_IGNITION_END));
+        currentStageT = t;
         const camT = easeInOutCubic(Math.min(1, t * 1.18));
         camX = 0;
         camY = lerp(presets.idle.pos[1], presets.extrude.pos[1], camT);
@@ -1536,23 +1948,38 @@ export async function createKioskScene({
         botRoller.rotation.x -= 0.24;
         rollerTex.offset.y += 0.036;
         applyAerialLights(0);
+        applyStageVisualState(1, 1, 0, -1.12, 0);
+        applyFooterAlpha(1);
 
-        // Smooth feed from 0.17 -> 1.00 (gravity bend -> tangent flat table straightening!)
-        const extrudeAmt = lerp(0.17, 1.0, easeOutCubic(t));
-        updatePaperMesh(extrudeAmt, 0, 0, 0);
+        currentExtrudeAmt = lerp(0.17, 1.0, easeOutCubic(t));
+        updatePaperMesh(currentExtrudeAmt, 0, 0, 0);
         overlayOpacity = Math.max(0, 1 - t * 1.9);
       }
-      // Stage 3: Flatten-clear then forward slide + matched straight-down aerial pan (1.55 -> 2.45s)
+      // Stage 3: Flatten-clear -> slide -> dissolve ground -> unlit tone match -> masthead-only aerial lock (1.55 -> 2.45s)
       else if (elapsed < STAGE_AERIAL_END) {
         if (lastStage !== 'aerial') {
           lastStage = 'aerial';
           onStageChange?.('aerial');
         }
-        const t = (elapsed - STAGE_EXTRUDE_END) / (STAGE_AERIAL_END - STAGE_EXTRUDE_END);
+        const t = clamp01((elapsed - STAGE_EXTRUDE_END) / (STAGE_AERIAL_END - STAGE_EXTRUDE_END));
+        currentStageT = t;
         const camT = easeInOutCubic(t);
-        // Trailing masthead clears rollers & flattens first, then flat sheet glides forward to FLAT_SHIFT_Z
         const flattenAmt = easeOutCubic(Math.min(1, t / 0.34));
         const slideAmt = easeInOutCubic(Math.min(1, Math.max(0, (t - 0.12) / 0.78)));
+
+        // Footer bar fades smoothly over t ∈ [0, 0.4]
+        const footerAlpha = clamp01(1 - t / 0.4);
+        applyFooterAlpha(footerAlpha);
+
+        // Ground dissolve, table fade, fog fade, ruler glide over t ∈ [0.45, 0.92]
+        const tBg = easeInOutCubic(clamp01((t - 0.45) / (0.92 - 0.45)));
+        const clearAlpha = 1 - tBg;
+        const tableOpacity = 1 - tBg;
+        const rulerX = lerp(-1.12, -2.85, tBg);
+
+        // Unlit tone-matched overlay fade over t ∈ [0.55, 1.0]
+        const tUnlit = easeInOutCubic(clamp01((t - 0.55) / (1.0 - 0.55)));
+        applyStageVisualState(clearAlpha, tableOpacity, tUnlit, rulerX, tBg);
 
         camX = 0;
         camY = lerp(presets.extrude.pos[1], presets.aerial.pos[1], camT);
@@ -1570,13 +1997,16 @@ export async function createKioskScene({
           rollerTex.offset.y += 0.018 * (1 - flattenAmt);
         }
         applyAerialLights(camT);
+        currentExtrudeAmt = 1.0;
         updatePaperMesh(1.0, flattenAmt, slideAmt, 0);
         overlayOpacity = 0;
       }
-      // Stage 4: Render exact matched aerial frame FIRST, then notify crossfade hand-off
+      // Stage 4: Render exact matched masthead-only aerial frame FIRST, then pass lockPose to 1-frame DOM swap
       else {
         mode = 'done';
         lastStage = 'done';
+        currentStageT = 1;
+        currentExtrudeAmt = 1.0;
         camX = 0;
         camY = presets.aerial.pos[1];
         camZ = presets.aerial.pos[2];
@@ -1587,8 +2017,11 @@ export async function createKioskScene({
         kioskGroup.position.y = 0;
         pressButton.position.z = 0.414;
         applyAerialLights(1);
+        applyStageVisualState(0, 0, 1, -2.85, 1);
+        applyFooterAlpha(0);
         updatePaperMesh(1.0, 1.0, 1.0, 0);
         overlayOpacity = 0;
+        idleNeedsMoreFrames = false;
         fireComplete = !isFrozenSample;
       }
     }
@@ -1605,7 +2038,7 @@ export async function createKioskScene({
     renderer.render(scene, camera);
 
     if (fireComplete) {
-      onSequenceComplete?.();
+      onSequenceComplete?.({ ...latestLockPose });
     }
   }
 
@@ -1613,13 +2046,15 @@ export async function createKioskScene({
     rafId = null;
     if (paused || disposed || contextLost || document.hidden) return;
     renderAt(now);
-    if (!paused && !disposed && !contextLost && mode !== 'done') {
+    if (paused || disposed || contextLost || document.hidden) return;
+    if (mode === 'printing' || (mode === 'idle' && idleNeedsMoreFrames)) {
       rafId = requestAnimationFrame(loop);
     }
   }
 
   function startLoop() {
     if (rafId || paused || disposed || contextLost || document.hidden) return;
+    if (mode === 'done') return;
     rafId = requestAnimationFrame(loop);
   }
 
@@ -1645,6 +2080,19 @@ export async function createKioskScene({
     }
   }
 
+  function completeSequenceNow() {
+    if (mode === 'printing') {
+      mode = 'done';
+      lastStage = 'done';
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      renderAt(performance.now());
+      onSequenceComplete?.({ ...latestLockPose });
+    }
+  }
+
   const onPointerMove = (e) => {
     if (mode !== 'idle') return;
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -1653,8 +2101,12 @@ export async function createKioskScene({
     pointerNDCY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
     clickVec.set(pointerNDCX, pointerNDCY);
     raycaster.setFromCamera(clickVec, camera);
-    const hits = raycaster.intersectObject(pressButton, false);
+    const hits = raycaster.intersectObjects([pressButton, glassMesh], false);
     canvas.style.cursor = hits.length ? 'pointer' : 'default';
+    if (!paused) {
+      idleNeedsMoreFrames = true;
+      startLoop();
+    }
   };
 
   const onCanvasClick = (e) => {
@@ -1663,8 +2115,16 @@ export async function createKioskScene({
     clickVec.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     clickVec.y = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
     raycaster.setFromCamera(clickVec, camera);
-    const hits = raycaster.intersectObject(pressButton, false);
+    // Tapping either the red hardware button OR anywhere on the CRT screen surface triggers print
+    const hits = raycaster.intersectObjects([pressButton, glassMesh, bezelMesh], false);
     if (hits.length) onHardwarePrint?.();
+  };
+
+  const onOverlayClick = (e) => {
+    if (mode !== 'idle') return;
+    // Let buttons/links inside overlayEl execute their own actions (e.g. Skip to Desk Hub)
+    if (e.target?.closest?.('button, a')) return;
+    onHardwarePrint?.();
   };
 
   const onContextLost = (e) => {
@@ -1679,49 +2139,56 @@ export async function createKioskScene({
     if (document.hidden && rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
-    } else if (!document.hidden && !paused && mode !== 'done') {
+    } else if (!document.hidden && !paused && (mode === 'printing' || (mode === 'idle' && needsIdleAnimation()))) {
       startLoop();
     }
   };
 
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('click', onCanvasClick);
+  overlayEl?.addEventListener('click', onOverlayClick);
   canvas.addEventListener('webglcontextlost', onContextLost, false);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', onVisibility);
 
+  // Initial synchronous render; stays asleep at 0 FPS if idle is already settled
   resize();
-  startLoop();
 
   return {
     setHoverPrint(active) {
-      hoverPrint = Boolean(active);
+      const next = Boolean(active);
+      const changed = next !== hoverPrint;
+      hoverPrint = next;
+      if (mode === 'idle' && !paused && (changed || hoverPrint)) {
+        idleNeedsMoreFrames = true;
+        startLoop();
+      }
     },
     triggerPrint() {
       if (mode !== 'idle') return false;
       mode = 'printing';
       printStartMs = performance.now();
       lastStage = 'none';
+      currentStageT = 0;
       paused = false;
+      idleNeedsMoreFrames = false;
       startLoop();
       return true;
     },
-    skipSequence() {
-      if (mode === 'printing') {
-        mode = 'done';
-        lastStage = 'done';
-        renderAt(performance.now());
-        onSequenceComplete?.();
-      }
-    },
+    skipSequence: completeSequenceNow,
+    skipToEnd: completeSequenceNow,
     resetToIdle() {
       mode = 'idle';
       lastStage = 'idle';
+      currentStageT = 0;
+      currentExtrudeAmt = 0.09;
       pointerNDCX = 0;
       pointerNDCY = 0;
       smoothPX = 0;
       smoothPY = 0;
+      hoverPrint = false;
       smoothTwitch = 0;
+      idleNeedsMoreFrames = false;
       kioskGroup.position.y = 0;
       kioskGroup.rotation.set(0, 0, 0);
       pressButton.position.z = 0.414;
@@ -1734,10 +2201,15 @@ export async function createKioskScene({
       mouthLight.intensity = 0.32;
       ledMat.color.setHex(0xf4b956);
       ledMat.emissive.setHex(0xf4b956);
+      applyStageVisualState(1, 1, 0, -1.12, 0);
+      applyFooterAlpha(1);
       updatePaperMesh(0.09, 0, 0, 0);
       paused = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       renderAt(performance.now());
-      startLoop();
     },
     pause() {
       paused = true;
@@ -1749,20 +2221,37 @@ export async function createKioskScene({
     resume() {
       if (mode === 'done') return;
       paused = false;
-      startLoop();
+      if (mode === 'printing' || needsIdleAnimation()) {
+        startLoop();
+      } else {
+        renderAt(performance.now());
+      }
     },
+    refreshMastheadMetrics,
     samplePrintProgress,
     getDebugState() {
       return {
-        mode,
-        stage: lastStage,
-        paused,
         rafActive: Boolean(rafId),
-        cameraPos: camera.position.toArray().map((n) => +n.toFixed(3)),
-        targetPos: [+camera.rotation.x.toFixed(3), +camera.rotation.y.toFixed(3)],
+        minPaperZ: paperStats.minZ,
+        maxPaperZ: paperStats.maxZ,
+        stage: lastStage,
+        stageT: +currentStageT.toFixed(4),
+        extrudeAmt: +currentExtrudeAmt.toFixed(4),
+        clearAlpha: +currentClearAlpha.toFixed(4),
+        unlitOpacity: +currentUnlitOpacity.toFixed(4),
+        tableOpacity: +currentTableOpacity.toFixed(4),
+        lockPose: { ...latestLockPose },
+        smoothPX: +smoothPX.toFixed(5),
+        smoothPY: +smoothPY.toFixed(5),
+        smoothTwitch: +smoothTwitch.toFixed(5),
+        mode,
+        paused,
+        cameraPos: camera.position.toArray().map((n) => +n.toFixed(4)),
+        targetPos: [+camera.rotation.x.toFixed(4), +camera.rotation.y.toFixed(4)],
         paperStats: { ...paperStats },
         projectedPaperRect: { ...projectedPaperRect },
-        targetBroadsheetRect: resolveTargetBroadsheetRect(width, height),
+        targetBroadsheetRect: { width: latestLockPose.B_w, topY: latestLockPose.P_top },
+        zKioskFront: Z_KIOSK_FRONT,
         aerialEndSec: STAGE_AERIAL_END,
         stageTimes: {
           ignitionEnd: STAGE_IGNITION_END,
@@ -1774,21 +2263,41 @@ export async function createKioskScene({
     dispose() {
       disposed = true;
       kuroImage.onload = null;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('click', onCanvasClick);
+      overlayEl?.removeEventListener('click', onOverlayClick);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
+      const disposedGeos = new Set();
+      const disposedMats = new Set();
+      const disposedTexs = new Set();
       scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => {
-            if (m.map) m.map.dispose();
-            m.dispose();
-          });
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
         }
+        const mats = [];
+        if (obj.material) {
+          if (Array.isArray(obj.material)) mats.push(...obj.material);
+          else mats.push(obj.material);
+        }
+        if (obj.customDepthMaterial) mats.push(obj.customDepthMaterial);
+        mats.forEach((m) => {
+          if (disposedMats.has(m)) return;
+          disposedMats.add(m);
+          ['map', 'bumpMap', 'roughnessMap', 'alphaMap', 'normalMap'].forEach((k) => {
+            if (m[k] && !disposedTexs.has(m[k])) {
+              disposedTexs.add(m[k]);
+              m[k].dispose();
+            }
+          });
+          m.dispose();
+        });
       });
       renderer.dispose();
     },

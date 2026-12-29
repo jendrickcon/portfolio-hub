@@ -11,7 +11,8 @@ Read `DESIGN.md`, `SPEC.md`, and `README.md` before changing any UI, layout, or 
 All skills below are already installed globally in `C:\Users\Jendrick\.gemini\config\skills\` and installed plugins — load `SKILL.md` before work; do not reinstall:
 - **Structure, layout, redesigns, tokens:** `better-design` + `frontend-design-deslop`.
 - **Visual craft & anti-slop polish:** `make-interfaces-feel-better` + `unslop` (or `unslop-anything`).
-- **Motion, choreography, 3D / CRT scenes:** `motion-director` + `site-motion-excellence-director`, audited with `web-motion-auditor`.
+- **Motion & 2D choreography:** `motion-director` + `site-motion-excellence-director`, audited with `web-motion-auditor`.
+- **3D WebGL, spatial cameras, scroll worlds & physical paper/book craft:** `spatial-3d-paper-director` (core hybrid 3D-to-DOM & physical invariants), `build-readable-3d-books`, `3d-paper-material`, `build-threejs-scroll-worlds`, `scroll-3d-scene-tour`, `design-motion-for-shot-transitions`, plus `threejs-fundamentals`, `threejs-materials`, `threejs-lighting`, `threejs-labels`.
 - **Accessibility, LCP & pre-launch:** `a11y-debugging`, `debug-optimize-lcp`, `site-launch-checklist`. *(Load `react-best-practices` only if React is ever introduced.)*
 
 ## 3. Design & Anti-Slop Contract
@@ -32,5 +33,6 @@ All skills below are already installed globally in `C:\Users\Jendrick\.gemini\co
    - Desktop `1280×800` and `1440×900` (Dark Ink + Light Drafting Paper)
    - Mobile `390×844` and `320×667`
    - `prefers-reduced-motion: reduce`
+   - **Spatial / 3D / Book transition frame-sequences:** For any 3D-to-DOM handoff, book cover opening, page turn, or paper fold, capture and visually inspect unblurred transition frames (`t-1 / t / t+1` across swap boundaries and `0% / 40% / 100%` mid-motion) — never rely on static end-state screenshots alone.
 3. **Hard pass gates:** `0` console errors, `0` uncaught exceptions, `0px` horizontal overflow at every width, `.enh` horizontal runway verified at `1280×800` and `1440×900`, keyboard focus & hit targets (`≥ 44px` touch / `≥ 40px` desktop), and Explore CRT + scoped embeds (`?embed=project&project=...`) intact.
 4. **Report:** List exact files changed, command/screenshot evidence, and any open design trade-offs. Do not merge PRs or deploy production manually.

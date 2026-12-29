@@ -1,4 +1,5 @@
-// Paper Desk Prototype — Main Controller (Acts 1–5 + Pull-Ribbon + Overhead Desk Hub)
+// Paper Desk Prototype — Iteration 2 Main Controller
+// Acts 1–5 + Fixed-Height Scratch Foil + 3D Book Flip + Passport/Diary + Colliding Wads + Pannable Résumé Finale
 
 import {
   PROFILE,
@@ -9,9 +10,8 @@ import {
   EXPERIMENT_CLIPPINGS,
 } from './desk-data.js';
 import {
-  setupTearStrip,
-  setupElasticTether,
-  setupScrapToss,
+  setupScratchOff,
+  setupCrumpledWadsArena,
   setupDraggableClippings,
   setupPullRibbon,
 } from './paper-physics.js';
@@ -20,20 +20,27 @@ import { createKioskScene } from './kiosk-scene.js';
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const isReducedMotion = () => reducedMotionQuery.matches;
 
-// Shared interactive memory mirrored across Acts 2–5 and the Overhead Desk Hub
+function formatTodaySealDate() {
+  const now = new Date();
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  return `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+}
+
 const state = {
   activeAct: 'kiosk',
   hubOpen: false,
-  tornProjects: { kuro: false, 'udm-radar': false, studyquest: false },
-  stampedIds: new Set(),
+  scratchedProjects: { kuro: false, 'udm-radar': false, studyquest: false },
+  verifiedStamps: new Set(),
   selectedStampId: null,
+  toolkitFlipped: false,
   activeToolkitTab: 'ui',
-  draftIndex: 0,
-  draftUnfolded: false,
-  tossedCount: 0,
+  unfoldedWads: new Set(),
+  openWadId: null,
   envelopeOpen: false,
+  resumeExtracted: false,
   emailCopied: false,
   kioskFallback: false,
+  cam: { x: 0, y: 0 },
 };
 
 const el = {
@@ -41,6 +48,7 @@ const el = {
   live: document.getElementById('desk-live'),
   pullRibbon: document.getElementById('desk-pull-ribbon'),
   miniNav: document.getElementById('act-mini-nav'),
+  bookFlipStage: document.getElementById('book-flip-stage'),
   acts: {
     kiosk: document.getElementById('act-kiosk'),
     newspaper: document.getElementById('act-newspaper'),
@@ -66,67 +74,76 @@ const el = {
   // Act 2
   broadsheetArticles: document.getElementById('broadsheet-articles'),
   // Act 3
-  passportCard: document.getElementById('passport-card'),
-  passportPeekBtn: document.getElementById('passport-peek-btn'),
-  passportImpressions: document.getElementById('passport-impressions'),
-  stampButtons: document.getElementById('stamp-buttons'),
-  stampCounter: document.getElementById('stamp-counter'),
-  stampDetail: document.getElementById('stamp-detail'),
+  passportStampField: document.getElementById('passport-stamp-field'),
+  diaryList: document.getElementById('diary-entries-list'),
+  diaryVerifiedCount: document.getElementById('diary-verified-count'),
+  nbFlipLeaf: document.getElementById('nb-flip-leaf'),
+  nbFaceDiary: document.getElementById('nb-face-diary'),
+  nbFaceToolkit: document.getElementById('nb-face-toolkit'),
+  curlToToolkit: document.getElementById('curl-to-toolkit'),
+  curlToDiary: document.getElementById('curl-to-diary'),
   toolkitTabs: document.getElementById('toolkit-tabs'),
   toolkitPanel: document.getElementById('toolkit-panel'),
   // Act 4
-  crumpledSheet: document.getElementById('crumpled-sheet'),
-  unfoldBtn: document.getElementById('unfold-btn'),
-  draftCardInner: document.getElementById('draft-card-inner'),
-  draftIndexLabel: document.getElementById('draft-index-label'),
-  wireBasket: document.getElementById('wire-basket'),
-  basketBallsLayer: document.getElementById('basket-balls-layer'),
-  basketCaption: document.getElementById('basket-caption'),
-  tossCounterPill: document.getElementById('toss-counter-pill'),
+  wadsArena: document.getElementById('wads-arena'),
+  wadUnfoldOverlay: document.getElementById('wad-unfold-overlay'),
+  wadSheetContent: document.getElementById('wad-sheet-content'),
+  wadsCounterPill: document.getElementById('wads-counter-pill'),
+  resetWadsBtn: document.getElementById('reset-wads-btn'),
   clippingsBoard: document.getElementById('clippings-board'),
   tidyDeskBtn: document.getElementById('tidy-desk-btn'),
   // Act 5
+  act5Viewport: document.getElementById('act5-camera-viewport'),
+  act5World: document.getElementById('act5-world'),
   airmailEnvelope: document.getElementById('airmail-envelope'),
-  envelopeFlapBtn: document.getElementById('envelope-flap-btn'),
-  resumeSlideCard: document.getElementById('resume-slide-card'),
+  openEnvelopeBtn: document.getElementById('open-envelope-btn'),
+  envClosedFront: document.getElementById('envelope-closed-front'),
+  envOpenLetter: document.getElementById('envelope-open-letter'),
+  foldedResumePeek: document.getElementById('folded-resume-peek'),
+  unfoldedResumeSheet: document.getElementById('unfolded-resume-sheet'),
   copyEmailBtn: document.getElementById('copy-email-btn'),
   copyEmailLabel: document.getElementById('copy-email-label'),
   envPostmark: document.getElementById('env-postmark'),
-  // Hub badges
-  hubNewsTearVisual: document.getElementById('hub-news-tear-visual'),
+  camFocusLetter: document.getElementById('cam-focus-letter'),
+  camFocusResume: document.getElementById('cam-focus-resume'),
+  camResetView: document.getElementById('cam-reset-view'),
+  // Hub
+  hubNewsFoilVisual: document.getElementById('hub-news-foil-visual'),
   hubNewsMeta: document.getElementById('hub-news-meta'),
   hubStampBadge: document.getElementById('hub-stamp-badge'),
   hubNoteMeta: document.getElementById('hub-note-meta'),
-  hubBinBalls: document.getElementById('hub-bin-balls'),
+  hubWadsVisual: document.getElementById('hub-wads-visual'),
   hubScrapMeta: document.getElementById('hub-scrap-meta'),
   hubMailPostmark: document.getElementById('hub-mail-postmark'),
   hubMailMeta: document.getElementById('hub-mail-meta'),
 };
 
 let kioskController = null;
+let scratchControllers = [];
+let wadsController = null;
 let clippingsController = null;
-let passportTether = null;
-let scrapTossController = null;
 let lastFocusedBeforeHub = null;
 
 const announce = (msg) => {
   if (!el.live) return;
   el.live.textContent = '';
-  requestAnimationFrame(() => {
-    el.live.textContent = msg;
-  });
+  requestAnimationFrame(() => { el.live.textContent = msg; });
 };
 
-// Expose tiny read-only state hook for QA assertions without altering runtime behavior
 window.__PAPER_DESK_STATE__ = () => ({
   activeAct: state.activeAct,
   hubOpen: state.hubOpen,
-  tornProjects: { ...state.tornProjects },
-  stampedIds: Array.from(state.stampedIds),
-  tossedCount: state.tossedCount,
+  scratchedProjects: { ...state.scratchedProjects },
+  verifiedStamps: Array.from(state.verifiedStamps),
+  toolkitFlipped: state.toolkitFlipped,
+  unfoldedWads: Array.from(state.unfoldedWads),
+  openWadId: state.openWadId,
   envelopeOpen: state.envelopeOpen,
+  resumeExtracted: state.resumeExtracted,
   emailCopied: state.emailCopied,
   kioskFallback: state.kioskFallback,
+  cam: { ...state.cam },
+  wadPositions: wadsController?.getPositions?.() ?? null,
   kiosk: kioskController?.getDebugState?.() ?? null,
 });
 window.__PAPER_DESK_SAMPLE_KIOSK__ = (elapsedSec, freeze = false) => {
@@ -137,19 +154,22 @@ window.__PAPER_DESK_RESET_KIOSK__ = () => {
 };
 
 /* ============================================================
-   ACT NAVIGATION & HUB SYNC
+   HUB SYNC & NAVIGATION
    ============================================================ */
 function syncHubMemory() {
-  const tornCount = Object.values(state.tornProjects).filter(Boolean).length;
-  el.hubNewsMeta.textContent = `Projects & Intro · ${tornCount}/3 torn`;
-  el.hubNewsTearVisual.classList.toggle('is-torn', tornCount > 0);
+  const scratchCount = Object.values(state.scratchedProjects).filter(Boolean).length;
+  el.hubNewsMeta.textContent = `Projects & Intro · ${scratchCount}/3 scratched`;
+  el.hubNewsFoilVisual.classList.toggle('is-scratched', scratchCount > 0);
 
-  const stampCount = state.stampedIds.size;
+  const stampCount = state.verifiedStamps.size;
   el.hubStampBadge.textContent = `${stampCount}/5`;
-  el.hubNoteMeta.textContent = `Who I Am & Stamps · ${stampCount}/5`;
+  el.hubNoteMeta.textContent = `Passport & Diary · ${stampCount}/5 verified`;
 
-  el.hubScrapMeta.textContent = `Builds & Experiments · ${state.tossedCount} tossed`;
-  renderBasketBalls(el.hubBinBalls, state.tossedCount, { cx: 30, spread: 8, baseY: 46, r: 4.5 });
+  const wadCount = state.unfoldedWads.size;
+  el.hubScrapMeta.textContent = `4 Wads & Experiments · ${wadCount}/4 unfolded`;
+  el.hubWadsVisual.querySelectorAll('[data-mini-wad]').forEach((g) => {
+    g.classList.toggle('is-opened', state.unfoldedWads.has(g.dataset.miniWad));
+  });
 
   el.hubMailPostmark.hidden = !state.emailCopied;
   el.hubMailMeta.textContent = state.emailCopied
@@ -157,46 +177,62 @@ function syncHubMemory() {
     : 'Contact & Résumé';
 }
 
-function showAct(actId, { foldNotebook = false, scrollTop = true } = {}) {
+function showAct(actId, { playBookFlip = false, scrollTop = true } = {}) {
   if (!el.acts[actId]) return;
-  state.activeAct = actId;
-  document.body.dataset.activeAct = actId;
 
-  Object.entries(el.acts).forEach(([id, section]) => {
-    section.hidden = id !== actId;
-    section.classList.toggle('is-active', id === actId);
-  });
+  const commit = () => {
+    state.activeAct = actId;
+    document.body.dataset.activeAct = actId;
 
-  // Mini nav stays hidden on Act 1 to preserve pure kiosk silhouette
-  el.miniNav.hidden = actId === 'kiosk';
-  el.miniNav.querySelectorAll('[data-go-act]').forEach((btn) => {
-    if (btn.dataset.goAct === actId) btn.setAttribute('aria-current', 'step');
-    else btn.removeAttribute('aria-current');
-  });
+    Object.entries(el.acts).forEach(([id, section]) => {
+      section.hidden = id !== actId;
+      section.classList.toggle('is-active', id === actId);
+    });
 
-  if (actId === 'kiosk') {
-    setKioskScreenIdle();
-    if (kioskController) {
-      kioskController.resetToIdle();
+    el.miniNav.hidden = actId === 'kiosk';
+    el.miniNav.querySelectorAll('[data-go-act]').forEach((btn) => {
+      if (btn.dataset.goAct === actId) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
+
+    if (actId === 'kiosk') {
+      setKioskScreenIdle();
+      kioskController?.resetToIdle();
+    } else {
+      kioskController?.pause();
     }
-  } else if (kioskController) {
-    // Pause Three.js rAF completely while browsing Acts 2–5 (0 FPS overhead)
-    kioskController.pause();
+
+    if (actId === 'newspaper') {
+      requestAnimationFrame(() => scratchControllers.forEach((c) => c.repaintIfPristine()));
+    }
+    if (actId === 'scrapbook') {
+      requestAnimationFrame(() => {
+        wadsController?.relayout();
+        clippingsController?.relayout(false);
+      });
+    }
+    if (actId === 'contact') {
+      applyAct5Camera(state.cam.x, state.cam.y, false);
+    }
+
+    if (scrollTop) window.scrollTo({ top: 0, behavior: 'auto' });
+    announce(`Opened station: ${actId}`);
+  };
+
+  if (actId === 'notebook' && playBookFlip && !isReducedMotion()) {
+    el.bookFlipStage.hidden = false;
+    el.bookFlipStage.setAttribute('aria-hidden', 'false');
+    setTimeout(() => {
+      commit();
+      setTimeout(() => {
+        el.bookFlipStage.hidden = true;
+        el.bookFlipStage.setAttribute('aria-hidden', 'true');
+      }, 160);
+    }, 620);
+    return;
   }
 
-  if (actId === 'notebook' && foldNotebook && !isReducedMotion()) {
-    const spread = el.acts.notebook.querySelector('.notebook-spread');
-    spread.classList.remove('is-folding-open');
-    void spread.offsetWidth;
-    spread.classList.add('is-folding-open');
-  }
-
-  if (actId === 'scrapbook' && clippingsController) {
-    requestAnimationFrame(() => clippingsController.relayout(false));
-  }
-
-  if (scrollTop) window.scrollTo({ top: 0, behavior: 'auto' });
-  announce(`Opened station: ${actId}`);
+  commit();
 }
 
 function openHub(reason = 'manual') {
@@ -209,7 +245,7 @@ function openHub(reason = 'manual') {
     el.hub.hidden = false;
     el.pullRibbon.setAttribute('aria-expanded', 'true');
     el.pullRibbon.hidden = true;
-    if (kioskController) kioskController.pause();
+    kioskController?.pause();
     el.hubCloseBtn.focus();
     announce('Overhead Desk Hub opened');
   };
@@ -232,18 +268,16 @@ function closeHub(targetAct = null) {
   el.pullRibbon.setAttribute('aria-expanded', 'false');
 
   if (targetAct) {
-    showAct(targetAct, { foldNotebook: targetAct === 'notebook' });
-  } else if (state.activeAct === 'kiosk' && kioskController) {
-    kioskController.resume();
+    showAct(targetAct, { playBookFlip: false });
+  } else if (state.activeAct === 'kiosk') {
+    kioskController?.resume();
   }
 
-  if (!targetAct && lastFocusedBeforeHub?.focus) {
-    lastFocusedBeforeHub.focus();
-  }
+  if (!targetAct && lastFocusedBeforeHub?.focus) lastFocusedBeforeHub.focus();
 }
 
 /* ============================================================
-   ACT 1 — 3D PRINT-KIOSK + 2D FALLBACK
+   ACT 1 — STRAIGHT-ON 3D PRINT-KIOSK
    ============================================================ */
 function setKioskScreenIdle() {
   el.crtHeadline.textContent = PROFILE.shortName;
@@ -320,7 +354,7 @@ async function initKiosk() {
 }
 
 /* ============================================================
-   ACT 2 — THE DAILY ENUHRI BROADSHEET
+   ACT 2 — BROADSHEET WITH FIXED-HEIGHT SCRATCH-OFF FOIL
    ============================================================ */
 function buildBroadsheet() {
   const frag = document.createDocumentFragment();
@@ -355,90 +389,137 @@ function buildBroadsheet() {
           <figcaption>${p.title} · verified capture · ${p.limit}</figcaption>
         </figure>
       </div>
-      <div class="tear-strip" data-tear-id="${p.id}">
-        <button type="button" class="tear-trigger" data-tear-trigger aria-expanded="false">
-          <span class="tear-progress" data-tear-progress aria-hidden="true"></span>
-          <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
-            <line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/>
-          </svg>
-          <span>Drag or click to tear for How It Was Built</span>
-        </button>
-        <div class="tear-slip" data-tear-slip aria-hidden="true"></div>
-        <div class="tear-notes" data-tear-notes hidden>
-          ${p.tearNotes
-            .map(
-              (n) => `<div class="tear-note-col"><strong>${n.label}</strong><p>${n.text}</p></div>`
-            )
-            .join('')}
+      <div class="scratch-box" data-scratch-id="${p.id}">
+        <div class="scratch-underlay">
+          ${p.tearNotes.map((n) => `<div class="tear-note-col"><strong>${n.label}</strong><p>${n.text}</p></div>`).join('')}
+        </div>
+        <canvas class="scratch-foil-canvas" aria-label="Scratch off silver foil to reveal how ${p.title} was built"></canvas>
+        <div class="scratch-controls">
+          <span class="scratch-pct" data-scratch-pct>0%</span>
+          <button type="button" class="scratch-quick-btn" data-scratch-quick>Quick reveal</button>
         </div>
       </div>
     `;
-
     frag.appendChild(article);
 
-    setupTearStrip(article.querySelector('.tear-strip'), {
+    const ctrl = setupScratchOff(article.querySelector('.scratch-box'), {
       id: p.id,
-      onTear: (id) => {
-        state.tornProjects[id] = true;
+      onReveal: (id) => {
+        state.scratchedProjects[id] = true;
         syncHubMemory();
-        announce(`Tore open engineering breakdown for ${p.title}`);
+        announce(`Revealed engineering notes for ${p.title}`);
       },
     });
+    scratchControllers.push(ctrl);
   });
 
   el.broadsheetArticles.appendChild(frag);
 }
 
 /* ============================================================
-   ACT 3 — FIELD NOTEBOOK, PASSPORT & STAMPS
+   ACT 3 — FULL-PAGE PASSPORT, NAME-ONLY STAMPS, DIARY & 3D CURL
    ============================================================ */
-function buildPassportAndToolkit() {
-  // Elastic tether drag for Developer Passport
-  passportTether = setupElasticTether(el.passportCard, {
-    onPeekChange: (peeking) => {
-      el.passportPeekBtn.setAttribute('aria-pressed', String(peeking));
-    },
-  });
+function buildPassportStampSvg(st) {
+  const color =
+    st.ink === 'cobalt' ? '#1F4EA3' : st.ink === 'verified' ? '#1F6A4A' : '#B8322A';
+  if (st.shape === 'circle') {
+    return `
+      <svg viewBox="0 0 112 112" fill="none" aria-hidden="true">
+        <circle cx="56" cy="56" r="48" stroke="${color}" stroke-width="3.6" stroke-dasharray="14 3 40 3"/>
+        <circle cx="56" cy="56" r="40" stroke="${color}" stroke-width="1.6"/>
+        <path d="M18 56h76" stroke="${color}" stroke-width="1.2" opacity="0.45"/>
+        <text x="56" y="59" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="${color}">${st.short}</text>
+      </svg>`;
+  }
+  return `
+    <svg viewBox="0 0 132 66" fill="none" aria-hidden="true">
+      <rect x="4" y="4" width="124" height="58" rx="8" stroke="${color}" stroke-width="3.4"/>
+      <rect x="10" y="10" width="112" height="46" rx="5" stroke="${color}" stroke-width="1.4" stroke-dasharray="10 3"/>
+      <text x="66" y="38" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="${color}">${st.short}</text>
+    </svg>`;
+}
 
-  el.passportPeekBtn.addEventListener('click', () => {
-    const next = el.passportPeekBtn.getAttribute('aria-pressed') !== 'true';
-    passportTether.togglePeek(next);
-  });
+function buildPassportAndDiary() {
+  const todayLabel = formatTodaySealDate();
 
-  // 5 Clickable Rubber Ink Stamps
   PASSPORT_STAMPS.forEach((st) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `rubber-stamp-btn ink-${st.ink}`;
-    btn.dataset.stampId = st.id;
-    btn.innerHTML = `<span>${st.short}</span><small>${st.sub}</small>`;
-    btn.addEventListener('click', () => {
+    // Left Passport: pre-existing weathered rubber stamp — NAME ONLY!
+    const stampBtn = document.createElement('button');
+    stampBtn.type = 'button';
+    stampBtn.className = `visa-stamp-btn shape-${st.shape}`;
+    stampBtn.dataset.stampId = st.id;
+    stampBtn.style.transform = `rotate(${st.tilt}deg)`;
+    stampBtn.style.opacity = '0.84';
+    stampBtn.setAttribute('aria-label', `${st.short} stamp — click to verify in Journey Diary`);
+    stampBtn.innerHTML = buildPassportStampSvg(st);
+    el.passportStampField.appendChild(stampBtn);
+
+    // Right Diary: fixed-height entry + pre-allocated verification stamp slot
+    const li = document.createElement('li');
+    li.className = 'diary-entry';
+    li.dataset.diaryId = st.id;
+    li.innerHTML = `
+      <div>
+        <strong>${st.title}</strong>
+        <p>${st.detail}</p>
+      </div>
+      <div class="diary-stamp-slot" data-slot-id="${st.id}">
+        <span class="slot-placeholder">Click left seal</span>
+      </div>`;
+    el.diaryList.appendChild(li);
+
+    const verifyStamp = () => {
       state.selectedStampId = st.id;
-      const isNew = !state.stampedIds.has(st.id);
-      state.stampedIds.add(st.id);
-      btn.classList.add('is-stamped');
+      const isNew = !state.verifiedStamps.has(st.id);
+      state.verifiedStamps.add(st.id);
+
+      // Ensure right page faces Journey Diary when clicking a Left Passport stamp
+      if (state.toolkitFlipped) setToolkitFlip(false);
+
+      el.passportStampField.querySelectorAll('.visa-stamp-btn').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.stampId === st.id)
+      );
+      el.diaryList.querySelectorAll('.diary-entry').forEach((row) =>
+        row.classList.toggle('is-selected', row.dataset.diaryId === st.id)
+      );
+
       if (isNew) {
-        const seal = document.createElement('span');
-        seal.className = `ink-seal ink-${st.ink}`;
-        seal.textContent = `${st.short} · ${st.sub}`;
-        el.passportImpressions.appendChild(seal);
+        const slot = el.diaryList.querySelector(`[data-slot-id="${st.id}"]`);
+        const isPending = st.status === 'pending';
+        slot.innerHTML = isPending
+          ? `<div class="diary-seal is-pending">
+              <span class="diary-seal-status">PENDING</span>
+              <span class="diary-seal-sub">IN PROGRESS</span>
+              <span class="diary-seal-date">${todayLabel}</span>
+            </div>`
+          : `<div class="diary-seal">
+              <span class="diary-seal-status">PASSED</span>
+              <svg class="diary-seal-sig" viewBox="0 0 90 16" fill="none" aria-hidden="true">
+                <path d="M4 12 C12 2, 18 14, 24 8 C30 2, 34 14, 42 7 C52 1, 60 13, 86 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span class="diary-seal-date">${st.verifiedDate}</span>
+            </div>`;
       }
-      el.stampCounter.textContent = `${state.stampedIds.size} / ${PASSPORT_STAMPS.length} stamped`;
-      el.stampDetail.innerHTML = `<strong>${st.title} (${st.date})</strong><p>${st.detail}</p>`;
+
+      el.diaryVerifiedCount.textContent = `${state.verifiedStamps.size} / ${PASSPORT_STAMPS.length} verified`;
       syncHubMemory();
-      announce(`Stamped ${st.short} onto passport`);
-    });
-    el.stampButtons.appendChild(btn);
+      announce(
+        st.status === 'pending'
+          ? `Stamped PENDING ${todayLabel} on ${st.title}`
+          : `Stamped PASSED ${st.verifiedDate} on ${st.title}`
+      );
+    };
+
+    stampBtn.addEventListener('click', verifyStamp);
   });
 
-  // 4 Masking-Tape Toolkit Tabs
+  // 4 Masking-Tape Toolkit Tabs on Face B
   const renderToolkitPanel = (tabId) => {
     const tab = TOOLKIT_TABS.find((t) => t.id === tabId) || TOOLKIT_TABS[0];
     state.activeToolkitTab = tab.id;
-    el.toolkitTabs.querySelectorAll('.tape-tab-btn').forEach((b) => {
-      b.setAttribute('aria-selected', String(b.dataset.tabId === tab.id));
-    });
+    el.toolkitTabs.querySelectorAll('.tape-tab-btn').forEach((b) =>
+      b.setAttribute('aria-selected', String(b.dataset.tabId === tab.id))
+    );
     el.toolkitPanel.innerHTML = `
       <h3>${tab.heading}</h3>
       <p>${tab.summary}</p>
@@ -453,10 +534,8 @@ function buildPassportAndToolkit() {
           </div>`
           )
           .join('')}
-      </div>
-    `;
+      </div>`;
   };
-
   TOOLKIT_TABS.forEach((tab) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -468,111 +547,135 @@ function buildPassportAndToolkit() {
     el.toolkitTabs.appendChild(btn);
   });
   renderToolkitPanel('ui');
+
+  // 3D Page Flip Curl Controls (Click OR diagonal drag >= 36px)
+  const setToolkitFlip = (flip) => {
+    state.toolkitFlipped = flip;
+    el.nbFlipLeaf.classList.toggle('is-flipped', flip);
+    el.nbFaceDiary.setAttribute('aria-hidden', String(flip));
+    el.nbFaceToolkit.setAttribute('aria-hidden', String(!flip));
+    announce(flip ? 'Flipped page to Project-Linked Toolkit' : 'Flipped page back to Journey Diary');
+  };
+
+  const bindCurlGesture = (btn, targetFlip) => {
+    let down = false;
+    let sx = 0;
+    let sy = 0;
+    let dragged = false;
+    btn.addEventListener('pointerdown', (e) => {
+      down = true;
+      dragged = false;
+      sx = e.clientX;
+      sy = e.clientY;
+      btn.setPointerCapture?.(e.pointerId);
+    });
+    btn.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dist = Math.hypot(e.clientX - sx, e.clientY - sy);
+      if (dist >= 36) {
+        dragged = true;
+        down = false;
+        setToolkitFlip(targetFlip);
+      }
+    });
+    btn.addEventListener('pointerup', () => { down = false; });
+    btn.addEventListener('pointercancel', () => { down = false; });
+    btn.addEventListener('click', () => {
+      if (!dragged) setToolkitFlip(targetFlip);
+      dragged = false;
+    });
+  };
+
+  bindCurlGesture(el.curlToToolkit, true);
+  bindCurlGesture(el.curlToDiary, false);
 }
 
 /* ============================================================
-   ACT 4 — CRUMPLED SCRAPBOOK, WIRE BASKET & CLIPPINGS
+   ACT 4 — 4 COLLIDING CRUMPLED WADS (ZERO TRASH BIN!)
    ============================================================ */
-function renderBasketBalls(svgGroup, count, { cx, spread, baseY, r }) {
-  if (!svgGroup) return;
-  svgGroup.innerHTML = '';
-  const shown = Math.min(count, 10);
-    if (count === 1) {
-      const cxVal = cx;
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      g.setAttribute('cx', String(cxVal));
-      g.setAttribute('cy', String(baseY));
-      g.setAttribute('r', String(r));
-      g.setAttribute('fill', '#F2EAD8');
-      g.setAttribute('stroke', '#181A1F');
-      g.setAttribute('stroke-width', '1.2');
-      svgGroup.appendChild(g);
-      return;
-    }
-  for (let i = 0; i < shown; i++) {
-    const row = Math.floor(i / 3);
-    const col = i % 3;
-    const x = cx + (col - 1) * spread + (row % 2 === 0 ? -3 : 4);
-    const y = baseY - row * (r * 1.45) - ((i * 7) % 5);
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    g.setAttribute('cx', String(x));
-    g.setAttribute('cy', String(y));
-    g.setAttribute('r', String(r));
-    g.setAttribute('fill', i % 2 === 0 ? '#F2EAD8' : '#E4D0AE');
-    g.setAttribute('stroke', '#181A1F');
-    g.setAttribute('stroke-width', '1.2');
-    svgGroup.appendChild(g);
-  }
+function buildWadSvg(draft) {
+  return `
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <polygon points="18,38 46,12 88,18 106,48 98,88 66,108 26,96 10,64" fill="#F2EAD8" stroke="#181A1F" stroke-width="2.2"/>
+      <polygon points="46,12 62,56 18,38" fill="#FAF5E8"/>
+      <polygon points="62,56 88,18 106,48" fill="#DFD2B6"/>
+      <polygon points="62,56 106,48 98,88" fill="#C9BA9A"/>
+      <polygon points="26,96 62,56 66,108" fill="#E6DAC0"/>
+      <path d="M46 12 L62 56 L18 38 M62 56 L88 18 M62 56 L106 48 M62 56 L98 88 M62 56 L66 108 M62 56 L26 96 M62 56 L10 64" stroke="#7E725C" stroke-width="1.4"/>
+      <circle class="wad-dot" cx="62" cy="56" r="4" fill="#B8322A"/>
+      <rect x="24" y="66" width="72" height="17" rx="2" fill="rgba(244,238,225,0.88)" stroke="#7E725C" stroke-width="1"/>
+      <text x="60" y="78" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.6" font-weight="700" fill="#181A1F">${draft.wadLabel}</text>
+    </svg>`;
 }
 
 function buildScrapbook() {
-  const renderDraft = () => {
-    const draft = SCRAPBOOK_DRAFTS[state.draftIndex % SCRAPBOOK_DRAFTS.length];
-    el.draftIndexLabel.textContent = `${(state.draftIndex % SCRAPBOOK_DRAFTS.length) + 1} / ${SCRAPBOOK_DRAFTS.length}`;
+  SCRAPBOOK_DRAFTS.forEach((draft) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'paper-wad';
+    btn.dataset.wadId = draft.id;
+    btn.setAttribute('aria-label', `${draft.title} crumpled draft — drag to bump or click to unfold`);
+    btn.innerHTML = buildWadSvg(draft);
+    el.wadsArena.insertBefore(btn, el.wadUnfoldOverlay);
+  });
 
-    if (!state.draftUnfolded) {
-      el.crumpledSheet.classList.remove('is-unfolded');
-      el.unfoldBtn.hidden = false;
-      el.draftCardInner.hidden = true;
-      return;
-    }
+  const openWad = (id) => {
+    const draft = SCRAPBOOK_DRAFTS.find((d) => d.id === id);
+    if (!draft) return;
+    state.openWadId = id;
+    state.unfoldedWads.add(id);
+    el.wadsArena.querySelector(`[data-wad-id="${id}"]`)?.classList.add('is-unfolded-once');
+    el.wadsCounterPill.textContent = `Unfolded: ${state.unfoldedWads.size} / ${SCRAPBOOK_DRAFTS.length}`;
 
-    el.crumpledSheet.classList.add('is-unfolded');
-    el.unfoldBtn.hidden = true;
-    el.draftCardInner.hidden = false;
-    el.draftCardInner.innerHTML = `
-      <span class="draft-card-tag">${draft.tag}</span>
-      <h3>${draft.title}</h3>
-      ${
-        draft.image
-          ? `<img class="draft-card-img" src="${draft.image}" alt="${draft.imageAlt}" loading="lazy">`
-          : ''
-      }
+    el.wadSheetContent.innerHTML = `
+      <div class="wad-sheet-head">
+        <div>
+          <span class="draft-card-tag">${draft.tag}</span>
+          <h3 id="wad-sheet-title">${draft.title}</h3>
+        </div>
+        <button type="button" class="desk-btn-secondary" id="refold-wad-btn">Refold into Wad</button>
+      </div>
+      ${draft.image ? `<img class="draft-card-img" src="${draft.image}" alt="${draft.imageAlt}" loading="eager">` : ''}
       <p>${draft.summary}</p>
       <p class="draft-card-note">${draft.note}</p>
       <div class="draft-actions">
         ${
           draft.repoUrl
-            ? `<a class="desk-btn-secondary" href="${draft.repoUrl}" target="_blank" rel="noopener noreferrer">View repo</a>`
-            : `<button type="button" class="desk-btn-secondary" data-jump-contact>Ask via Airmail</button>`
+            ? `<a class="desk-btn-primary" href="${draft.repoUrl}" target="_blank" rel="noopener noreferrer">View repository</a>`
+            : `<button type="button" class="desk-btn-primary" data-jump-contact>Ask via Airmail</button>`
         }
-        <button type="button" class="desk-btn-primary" id="crumple-toss-btn">Crumple &amp; Toss</button>
-      </div>
-    `;
+      </div>`;
 
-    el.draftCardInner.querySelector('#crumple-toss-btn')?.addEventListener('click', () => {
-      scrapTossController?.launchToss();
-    });
-    el.draftCardInner.querySelector('[data-jump-contact]')?.addEventListener('click', () => {
+    el.wadUnfoldOverlay.hidden = false;
+    el.wadSheetContent.querySelector('#refold-wad-btn')?.addEventListener('click', closeWad);
+    el.wadSheetContent.querySelector('[data-jump-contact]')?.addEventListener('click', () => {
+      closeWad();
       showAct('contact');
     });
+    syncHubMemory();
+    announce(`Unfolded ${draft.title}`);
   };
 
-  scrapTossController = setupScrapToss({
-    sheetEl: el.crumpledSheet,
-    basketEl: el.wireBasket,
-    onTossComplete: () => {
-      state.tossedCount += 1;
-      state.draftIndex = (state.draftIndex + 1) % SCRAPBOOK_DRAFTS.length;
-      state.draftUnfolded = false;
-      el.basketCaption.textContent = `${state.tossedCount} tossed`;
-      el.tossCounterPill.textContent = `Tossed: ${state.tossedCount}`;
-      renderBasketBalls(el.basketBallsLayer, state.tossedCount, { cx: 66, spread: 22, baseY: 112, r: 10 });
-      renderDraft();
-      syncHubMemory();
-      announce(`Draft tossed into wire basket. Total tossed: ${state.tossedCount}.`);
-    },
+  const closeWad = () => {
+    state.openWadId = null;
+    el.wadUnfoldOverlay.hidden = true;
+    announce('Refolded draft back onto scrapbook mat');
+  };
+
+  el.wadUnfoldOverlay.addEventListener('click', (e) => {
+    if (e.target === el.wadUnfoldOverlay) closeWad();
   });
 
-  el.unfoldBtn.addEventListener('click', () => {
-    state.draftUnfolded = true;
-    renderDraft();
-    announce(`Unfolded draft: ${SCRAPBOOK_DRAFTS[state.draftIndex].title}`);
+  wadsController = setupCrumpledWadsArena(el.wadsArena, SCRAPBOOK_DRAFTS, {
+    onWadClick: openWad,
   });
 
-  renderDraft();
+  el.resetWadsBtn.addEventListener('click', () => {
+    closeWad();
+    wadsController?.reset();
+  });
 
-  // Build Draggable Experiment Clippings
+  // 5 Experiment Clippings
   EXPERIMENT_CLIPPINGS.forEach((item) => {
     const card = document.createElement('article');
     card.className = 'clipping-card';
@@ -580,15 +683,13 @@ function buildScrapbook() {
     const mediaHtml = item.isCrtBadge
       ? `<div class="clipping-crt-art"><span>CRT WORKSTATION</span><span>3D / 2D SHELL</span></div>`
       : `<img src="${item.image}" alt="${item.imageAlt}" width="320" height="180" loading="eager" decoding="async">`;
-
     card.innerHTML = `
       <span class="clipping-tape" aria-hidden="true"></span>
       <div class="clipping-img-wrap">${mediaHtml}</div>
       <span class="clipping-tag">${item.tag}</span>
       <h3>${item.title}</h3>
       <p>${item.summary}</p>
-      <a class="clipping-link" href="${item.href}">${item.cta}</a>
-    `;
+      <a class="clipping-link" href="${item.href}">${item.cta}</a>`;
     el.clippingsBoard.appendChild(card);
   });
 
@@ -600,27 +701,76 @@ function buildScrapbook() {
 }
 
 /* ============================================================
-   ACT 5 — AIRMAIL ENVELOPE, RÉSUMÉ & POSTMARK
+   ACT 5 — ENVELOPE -> PEEK -> EXTRACT/UNFOLD -> CAMERA FOLLOW & PAN
    ============================================================ */
+function applyAct5Camera(x, y, instant = false) {
+  const narrow = window.innerWidth <= 720;
+  const minX = narrow ? -260 : -760;
+  const maxX = narrow ? 260 : 420;
+  const minY = narrow ? -680 : -460;
+  const maxY = narrow ? 360 : 380;
+  const cx = Math.max(minX, Math.min(maxX, x));
+  const cy = Math.max(minY, Math.min(maxY, y));
+  state.cam.x = cx;
+  state.cam.y = cy;
+  if (instant || isReducedMotion()) {
+    el.act5World.style.transition = 'none';
+  } else {
+    el.act5World.style.transition = 'transform 560ms cubic-bezier(0.22, 0.72, 0.24, 1)';
+  }
+  el.act5World.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+}
+
 function buildAirmail() {
-  const toggleEnvelope = () => {
-    state.envelopeOpen = !state.envelopeOpen;
-    el.airmailEnvelope.classList.toggle('is-open', state.envelopeOpen);
-    el.envelopeFlapBtn.setAttribute('aria-expanded', String(state.envelopeOpen));
-    el.resumeSlideCard.setAttribute('aria-hidden', String(!state.envelopeOpen));
-    el.envelopeFlapBtn.querySelector('.flap-seal').textContent = state.envelopeOpen
-      ? 'TUCK RÉSUMÉ'
-      : 'OPEN RÉSUMÉ';
-    announce(state.envelopeOpen ? 'Airmail flap opened, résumé card visible' : 'Résumé card tucked');
+  el.openEnvelopeBtn.addEventListener('click', () => {
+    if (state.envelopeOpen) return;
+    state.envelopeOpen = true;
+    el.airmailEnvelope.classList.add('is-open');
+    el.envClosedFront.hidden = true;
+    el.envOpenLetter.hidden = false;
+    el.foldedResumePeek.hidden = false;
+    announce('Airmail envelope opened. Folded résumé peeking at top edge.');
+  });
+
+  const extractResume = () => {
+    if (state.resumeExtracted) return;
+    state.resumeExtracted = true;
+    el.foldedResumePeek.hidden = true;
+    el.unfoldedResumeSheet.hidden = false;
+
+    if (isReducedMotion()) {
+      el.unfoldedResumeSheet.classList.remove('is-extracting', 'is-folded');
+      const narrow = window.innerWidth <= 720;
+      applyAct5Camera(narrow ? 0 : -220, narrow ? -260 : 0, true);
+      announce('Résumé unfolded beside email letter.');
+      return;
+    }
+
+    // Step 1: start folded near envelope pocket
+    el.unfoldedResumeSheet.classList.add('is-extracting', 'is-folded');
+    void el.unfoldedResumeSheet.offsetWidth;
+
+    // Step 2: slide right beside the open Email Letter + follow camera smoothly
+    requestAnimationFrame(() => {
+      el.unfoldedResumeSheet.classList.remove('is-extracting');
+      const narrow = window.innerWidth <= 720;
+      applyAct5Camera(narrow ? 0 : -220, narrow ? -290 : 0, false);
+    });
+
+    // Step 3: slowly unfold horizontal tri-fold panels once cleared from pocket
+    setTimeout(() => {
+      el.unfoldedResumeSheet.classList.remove('is-folded');
+      announce('Résumé extracted and unfolded beside the email letter.');
+    }, 520);
   };
 
-  el.envelopeFlapBtn.addEventListener('click', toggleEnvelope);
+  el.foldedResumePeek.addEventListener('click', extractResume);
 
+  // Copy email -> slam MANILA COPIED postmark
   el.copyEmailBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
     } catch {
-      // Clipboard API fallback when headless or non-secure
       const tmp = document.createElement('textarea');
       tmp.value = PROFILE.email;
       tmp.setAttribute('readonly', '');
@@ -628,11 +778,7 @@ function buildAirmail() {
       tmp.style.opacity = '0';
       document.body.appendChild(tmp);
       tmp.select();
-      try {
-        document.execCommand('copy');
-      } catch {
-        // Swallow copy denial silently; visual feedback still confirms address shown
-      }
+      try { document.execCommand('copy'); } catch {}
       document.body.removeChild(tmp);
     }
     state.emailCopied = true;
@@ -642,13 +788,59 @@ function buildAirmail() {
     syncHubMemory();
     announce(`Copied ${PROFILE.email} to clipboard`);
   });
+
+  // Free-grab desk camera panning across Résumé and nearby Email Letter
+  let panning = false;
+  let px = 0;
+  let py = 0;
+  let origX = 0;
+  let origY = 0;
+
+  el.act5Viewport.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, a')) return;
+    panning = true;
+    px = e.clientX;
+    py = e.clientY;
+    origX = state.cam.x;
+    origY = state.cam.y;
+    el.act5Viewport.classList.add('is-panning');
+    el.act5Viewport.setPointerCapture?.(e.pointerId);
+  });
+
+  el.act5Viewport.addEventListener('pointermove', (e) => {
+    if (!panning) return;
+    applyAct5Camera(origX + (e.clientX - px), origY + (e.clientY - py), true);
+  });
+
+  const endPan = () => {
+    if (!panning) return;
+    panning = false;
+    el.act5Viewport.classList.remove('is-panning');
+  };
+  el.act5Viewport.addEventListener('pointerup', endPan);
+  el.act5Viewport.addEventListener('pointercancel', endPan);
+
+  // Quick camera focus buttons
+  el.camFocusLetter.addEventListener('click', () => applyAct5Camera(0, 0, false));
+  el.camFocusResume.addEventListener('click', () => {
+    if (!state.envelopeOpen) el.openEnvelopeBtn.click();
+    if (!state.resumeExtracted) {
+      extractResume();
+    } else {
+      const narrow = window.innerWidth <= 720;
+      applyAct5Camera(narrow ? 0 : -520, narrow ? -440 : 0, false);
+    }
+  });
+  el.camResetView.addEventListener('click', () => {
+    const narrow = window.innerWidth <= 720;
+    applyAct5Camera(state.resumeExtracted && !narrow ? -220 : 0, 0, false);
+  });
 }
 
 /* ============================================================
-   GLOBAL EVENTS, KEYBOARD & PULL-RIBBON
+   GLOBAL CONTROLS & PULL-RIBBON
    ============================================================ */
 function bindGlobalControls() {
-  // Act 1 screen buttons + fallback buttons
   el.kioskPrintBtn.addEventListener('click', triggerKioskPrint);
   el.kioskPrintBtn.addEventListener('pointerenter', () => kioskController?.setHoverPrint(true));
   el.kioskPrintBtn.addEventListener('pointerleave', () => kioskController?.setHoverPrint(false));
@@ -662,7 +854,6 @@ function bindGlobalControls() {
     btn.addEventListener('click', () => openHub('skip-btn'))
   );
 
-  // Subtle wheel scroll down on Act 1 feeds paper immediately
   el.acts.kiosk.addEventListener(
     'wheel',
     (e) => {
@@ -673,46 +864,48 @@ function bindGlobalControls() {
     { passive: true }
   );
 
-  // Mini nav jumps
-  el.miniNav.querySelectorAll('[data-go-act]').forEach((btn) => {
-    btn.addEventListener('click', () => showAct(btn.dataset.goAct));
-  });
-  document.querySelectorAll('[data-go-act]').forEach((btn) => {
-    if (!el.miniNav.contains(btn)) {
-      btn.addEventListener('click', () => showAct(btn.dataset.goAct));
-    }
-  });
+  document.querySelectorAll('[data-go-act]').forEach((btn) =>
+    btn.addEventListener('click', () => showAct(btn.dataset.goAct))
+  );
   document.querySelectorAll('[data-open-hub]').forEach((btn) =>
     btn.addEventListener('click', () => openHub('button'))
   );
-
-  // Peeking hand-off buttons (Acts 2 -> 3 -> 4 -> 5)
-  document.querySelectorAll('[data-handoff]').forEach((btn) => {
+  document.querySelectorAll('[data-handoff]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const target = btn.dataset.handoff;
-      showAct(target, { foldNotebook: target === 'notebook' });
-    });
-  });
+      showAct(target, { playBookFlip: target === 'notebook' });
+    })
+  );
 
-  // Hub controls
   el.hubCloseBtn.addEventListener('click', () => closeHub());
-  el.hub.querySelectorAll('[data-hub-go]').forEach((btn) => {
-    btn.addEventListener('click', () => closeHub(btn.dataset.hubGo));
-  });
+  el.hub.querySelectorAll('[data-hub-go]').forEach((btn) =>
+    btn.addEventListener('click', () => closeHub(btn.dataset.hubGo))
+  );
 
-  // Top Pull-Ribbon + empty cutting-mat horizontal shake
   setupPullRibbon({
     ribbonEl: el.pullRibbon,
     isHubOpen: () => state.hubOpen,
     onPullTrigger: (source) => openHub(source),
   });
 
-  // Keyboard shortcuts: Escape/M toggles Desk Hub; Enter/Space on idle kiosk triggers print
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    if (e.key === 'Escape' || e.key.toLowerCase() === 'm') {
+    if (e.key === 'Escape') {
+      if (state.activeAct === 'scrapbook' && state.openWadId) {
+        e.preventDefault();
+        state.openWadId = null;
+        el.wadUnfoldOverlay.hidden = true;
+        return;
+      }
+      e.preventDefault();
+      if (state.hubOpen) closeHub();
+      else openHub('keyboard');
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'm') {
       e.preventDefault();
       if (state.hubOpen) closeHub();
       else openHub('keyboard');
@@ -733,7 +926,7 @@ function bindGlobalControls() {
 
 // Boot
 buildBroadsheet();
-buildPassportAndToolkit();
+buildPassportAndDiary();
 buildScrapbook();
 buildAirmail();
 bindGlobalControls();

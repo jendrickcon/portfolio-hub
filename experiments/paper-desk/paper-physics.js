@@ -1,334 +1,446 @@
-// Shared tactile paper physics & gesture controllers for Paper Desk.
-// Uses explicit transforms/opacity, pointer capture, and clean reduced-motion paths.
+// Tactile paper physics & gesture controllers for Paper Desk (Iteration 2).
+// - Fixed-height metallic scratch-off foil coating (destination-out canvas erasing)
+// - 4 movable, elastic-colliding crumpled origami paper wads (0 FPS when velocities settle)
+// - Draggable & stackable experiment clippings with velocity tilt & Tidy Desk reset
+// - Top-edge kraft pull-ribbon & empty-mat shake escape to Overhead Desk Hub
 
 const isReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * 1. Perforated Tear Strip
- * Click or drag horizontally across the dashed seam to rip open a jagged SVG slip
- * and reveal the tucked engineering notes underneath.
+ * 1. Metallic Silver Scratch-Off Foil (Zero Layout Shift)
+ * Always rests over a fixed-height underlay container. Scratching >= 48% clears the foil.
  */
-export function setupTearStrip(stripEl, { id, onTear }) {
-  const seamBtn = stripEl.querySelector('[data-tear-trigger]');
-  const slip = stripEl.querySelector('[data-tear-slip]');
-  const progressBar = stripEl.querySelector('[data-tear-progress]');
-  const notes = stripEl.querySelector('[data-tear-notes]');
+export function setupScratchOff(boxEl, { id, onReveal }) {
+  const canvas = boxEl.querySelector('.scratch-foil-canvas');
+  const revealBtn = boxEl.querySelector('[data-scratch-quick]');
+  const statusEl = boxEl.querySelector('[data-scratch-pct]');
+  if (!canvas) return { revealInstant: () => {} };
 
-  if (!seamBtn || !notes) return;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let revealed = false;
+  let scratching = false;
+  let lastPt = null;
+  let strokeCount = 0;
 
-  let dragging = false;
-  let startX = 0;
-  let torn = false;
-  let movedEnough = false;
+  const paintFoil = () => {
+    const w = Math.max(240, Math.round(boxEl.clientWidth || 780));
+    const h = Math.max(120, Math.round(boxEl.clientHeight || 158));
+    canvas.width = w;
+    canvas.height = h;
+    ctx.globalCompositeOperation = 'source-over';
 
-  const finishTear = (animate = true) => {
-    if (torn) return;
-    torn = true;
-    stripEl.classList.add('is-torn');
-    seamBtn.setAttribute('aria-expanded', 'true');
-    seamBtn.hidden = true;
-    notes.hidden = false;
-    if (progressBar) progressBar.style.transform = 'scaleX(1)';
+    // Brushed metallic-silver foil gradient
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#B9C0C9');
+    g.addColorStop(0.28, '#DCE1E7');
+    g.addColorStop(0.54, '#A8B0BC');
+    g.addColorStop(0.80, '#D4DAE2');
+    g.addColorStop(1, '#9BA4B1');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
 
-    if (slip && animate && !isReducedMotion()) {
-      slip.style.opacity = '1';
-      slip.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
-      const anim = slip.animate(
-        [
-          { transform: 'translate3d(0, 0, 0) rotate(0deg)', opacity: 1 },
-          { transform: 'translate3d(14px, 16px, 0) rotate(4deg)', opacity: 0.96, offset: 0.3 },
-          { transform: 'translate3d(42px, 118px, 0) rotate(19deg)', opacity: 0 },
-        ],
-        { duration: 640, easing: 'cubic-bezier(.32, .05, .74, .22)', fill: 'forwards' }
-      );
-      anim.onfinish = () => {
-        slip.hidden = true;
-      };
-    } else if (slip) {
-      slip.hidden = true;
+    // Subtle diagonal halftone print lines
+    ctx.strokeStyle = 'rgba(42, 48, 58, 0.12)';
+    ctx.lineWidth = 2;
+    for (let x = -h; x < w + h; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h * 0.72, h);
+      ctx.stroke();
     }
 
-    onTear?.(id);
+    // Metallic speckles
+    for (let i = 0; i < 420; i++) {
+      const px = (i * 173) % w;
+      const py = (i * 97) % h;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(28,34,42,0.12)';
+      ctx.fillRect(px, py, (i % 3) + 1, 2);
+    }
+
+    // Crisp hairline border + centered invitation copy
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+
+    ctx.fillStyle = '#1E232B';
+    ctx.font = '600 14px "IBM Plex Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w / 2, h / 2 - 8);
+    ctx.font = '400 12px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.fillStyle = '#3B424E';
+    ctx.fillText('Drag across foil or use Quick reveal', w / 2, h / 2 + 16);
   };
 
-  seamBtn.addEventListener('pointerdown', (e) => {
-    if (torn || e.button !== 0) return;
-    dragging = true;
-    movedEnough = false;
-    startX = e.clientX;
-    seamBtn.setPointerCapture?.(e.pointerId);
-    stripEl.classList.add('is-tearing');
-  });
+  paintFoil();
 
-  seamBtn.addEventListener('pointermove', (e) => {
-    if (!dragging || torn) return;
-    const dx = Math.abs(e.clientX - startX);
-    if (dx > 6) movedEnough = true;
-    const ratio = Math.min(1, dx / 92);
-    if (progressBar) progressBar.style.transform = `scaleX(${ratio.toFixed(3)})`;
-    if (slip && !isReducedMotion()) {
-      slip.style.transform = `translate3d(${(ratio * 10).toFixed(1)}px, ${(ratio * 6).toFixed(1)}px, 0) rotate(${(ratio * 2.2).toFixed(2)}deg)`;
-    }
-    if (ratio >= 1) {
-      dragging = false;
-      stripEl.classList.remove('is-tearing');
-      finishTear(true);
-    }
-  });
-
-  const endDrag = () => {
-    if (!dragging) return;
-    dragging = false;
-    stripEl.classList.remove('is-tearing');
-    if (!torn && movedEnough) {
-      finishTear(true);
-    }
+  const finishReveal = () => {
+    if (revealed) return;
+    revealed = true;
+    boxEl.classList.add('is-revealed');
+    if (statusEl) statusEl.textContent = '100%';
+    if (revealBtn) revealBtn.hidden = true;
+    onReveal?.(id);
   };
 
-  seamBtn.addEventListener('pointerup', endDrag);
-  seamBtn.addEventListener('pointercancel', endDrag);
-  seamBtn.addEventListener('click', (e) => {
-    if (!torn && (e.detail === 0 || !movedEnough)) {
-      finishTear(true);
-    }
-    movedEnough = false;
-  });
-
-  return {
-    setTornInstant: () => finishTear(false),
-    isTorn: () => torn,
-  };
-}
-
-/**
- * 2. Elastic Tether (Developer Passport)
- * Grab and pull the passport to peek at the taped sticky note behind it.
- * Springs back smoothly around the brass paperclip pivot on release.
- */
-export function setupElasticTether(el, { onPeekChange } = {}) {
-  let dragging = false;
-  let startX = 0;
-  let startY = 0;
-  let curX = 0;
-  let curY = 0;
-  let peeking = false;
-
-  const applyTransform = (x, y, rot, draggingNow) => {
-    el.style.transition = draggingNow
-      ? 'none'
-      : 'transform 420ms cubic-bezier(.22, 1.28, .36, 1)';
-    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg)`;
-  };
-
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button, a')) return;
-    dragging = true;
-    startX = e.clientX - curX;
-    startY = e.clientY - curY;
-    el.classList.add('is-dragging');
-    el.setPointerCapture?.(e.pointerId);
-  });
-
-  el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const rawX = e.clientX - startX;
-    const rawY = e.clientY - startY;
-    // Elastic rubber resistance clamp
-    curX = Math.tanh(rawX / 150) * 124;
-    curY = Math.tanh(rawY / 130) * 74;
-    const rot = (curX / 124) * 10 - 1.5;
-    applyTransform(curX, curY, rot, true);
-    const nowPeeking = Math.hypot(curX, curY) > 36;
-    if (nowPeeking !== peeking) {
-      peeking = nowPeeking;
-      onPeekChange?.(peeking);
-    }
-  });
-
-  const release = () => {
-    if (!dragging) return;
-    dragging = false;
-    el.classList.remove('is-dragging');
-    curX = 0;
-    curY = 0;
-    applyTransform(0, 0, -1.5, false);
-    if (peeking) {
-      peeking = false;
-      onPeekChange?.(false);
-    }
-  };
-
-  el.addEventListener('pointerup', release);
-  el.addEventListener('pointercancel', release);
-
-  return {
-    togglePeek: (open) => {
-      if (open) {
-        el.style.transition = 'transform 380ms cubic-bezier(.22, 1.2, .36, 1)';
-        el.style.transform = 'translate3d(-12px, 12px, 0) rotate(-3deg) scale(0.66)';
-        peeking = true;
-      } else {
-        applyTransform(0, 0, -1.5, false);
-        peeking = false;
+  const measureCleared = () => {
+    const w = canvas.width;
+    const h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h).data;
+    let cleared = 0;
+    let sampled = 0;
+    // Fast strided sample (every 10th pixel horizontally & 6th vertically)
+    for (let y = 4; y < h - 4; y += 6) {
+      for (let x = 4; x < w - 4; x += 10) {
+        const a = img[(y * w + x) * 4 + 3];
+        sampled += 1;
+        if (a < 100) cleared += 1;
       }
-      onPeekChange?.(peeking);
-    },
-    getOffset: () => ({ x: curX, y: curY }),
-  };
-}
-
-/**
- * 3. Crumpled Paper Unfold / Parabolic Toss toward Wire Trash Basket
- */
-export function setupScrapToss({
-  sheetEl,
-  basketEl,
-  onTossComplete,
-}) {
-  let tossing = false;
-  let dragging = false;
-  let startX = 0;
-  let startY = 0;
-  let dx = 0;
-  let dy = 0;
-
-  const launchToss = () => {
-    if (tossing || !sheetEl || !basketEl) return;
-    tossing = true;
-
-    if (isReducedMotion()) {
-      sheetEl.style.transition = 'opacity 140ms ease-out';
-      sheetEl.style.opacity = '0';
-      setTimeout(() => {
-        sheetEl.style.transform = '';
-        sheetEl.style.opacity = '';
-        tossing = false;
-        onTossComplete?.();
-      }, 150);
-      return;
     }
+    const ratio = sampled ? cleared / sampled : 0;
+    if (statusEl) statusEl.textContent = `${Math.round(ratio * 100)}%`;
+    if (ratio >= 0.48) finishReveal();
+    return ratio;
+  };
 
-    const sRect = sheetEl.getBoundingClientRect();
-    const bRect = basketEl.getBoundingClientRect();
-    const targetX = bRect.left + bRect.width * 0.5 - (sRect.left + sRect.width * 0.5);
-    const targetY = bRect.top + bRect.height * 0.32 - (sRect.top + sRect.height * 0.5);
-    const midX = targetX * 0.5 + dx * 0.3;
-    const midY = Math.min(dy, targetY) - 108;
-
-    sheetEl.classList.add('is-crumpling');
-    const anim = sheetEl.animate(
-      [
-        {
-          transform: `translate3d(${dx}px, ${dy}px, 0) scale(1) rotate(0deg)`,
-          borderRadius: '4px',
-          opacity: 1,
-        },
-        {
-          transform: `translate3d(${(dx + targetX * 0.14).toFixed(1)}px, ${(dy - 24).toFixed(1)}px, 0) scale(0.46) rotate(-28deg)`,
-          borderRadius: '38% 58% 42% 52%',
-          opacity: 1,
-          offset: 0.24,
-        },
-        {
-          transform: `translate3d(${midX.toFixed(1)}px, ${midY.toFixed(1)}px, 0) scale(0.32) rotate(135deg)`,
-          borderRadius: '46% 36% 58% 40%',
-          opacity: 1,
-          offset: 0.58,
-        },
-        {
-          transform: `translate3d(${targetX.toFixed(1)}px, ${(targetY + 12).toFixed(1)}px, 0) scale(0.24) rotate(260deg)`,
-          borderRadius: '48% 52% 44% 56%',
-          opacity: 0.9,
-          offset: 0.88,
-        },
-        {
-          transform: `translate3d(${targetX.toFixed(1)}px, ${(targetY + 32).toFixed(1)}px, 0) scale(0.20) rotate(280deg)`,
-          borderRadius: '50%',
-          opacity: 0,
-        },
-      ],
-      { duration: 760, easing: 'cubic-bezier(.22, .61, .36, 1)', fill: 'forwards' }
-    );
-
-    anim.onfinish = () => {
-      anim.cancel();
-      dx = 0;
-      dy = 0;
-      sheetEl.style.transform = '';
-      sheetEl.classList.remove('is-crumpling');
-      basketEl.classList.remove('is-bounce');
-      void basketEl.offsetWidth;
-      basketEl.classList.add('is-bounce');
-      tossing = false;
-      onTossComplete?.();
+  const getLocalPt = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / Math.max(1, r.width)) * canvas.width,
+      y: ((e.clientY - r.top) / Math.max(1, r.height)) * canvas.height,
     };
   };
 
-  sheetEl.addEventListener('pointerdown', (e) => {
-    if (tossing || e.button !== 0 || !sheetEl.classList.contains('is-unfolded')) return;
-    if (e.target.closest('button, a')) return;
-    dragging = true;
-    startX = e.clientX;
-    startY = e.clientY;
-    dx = 0;
-    dy = 0;
-    sheetEl.classList.add('is-dragging');
-    sheetEl.setPointerCapture?.(e.pointerId);
-  });
-
-  sheetEl.addEventListener('pointermove', (e) => {
-    if (!dragging || tossing) return;
-    dx = e.clientX - startX;
-    dy = e.clientY - startY;
-    const rot = Math.max(-14, Math.min(14, dx * 0.08));
-    sheetEl.style.transition = 'none';
-    sheetEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
-    const bRect = basketEl.getBoundingClientRect();
-    const nearBasket =
-      e.clientX > bRect.left - 36 &&
-      e.clientX < bRect.right + 36 &&
-      e.clientY > bRect.top - 42 &&
-      e.clientY < bRect.bottom + 36;
-    basketEl.classList.toggle('is-drop-ready', nearBasket);
-  });
-
-  const endDrag = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    sheetEl.classList.remove('is-dragging');
-    const bRect = basketEl.getBoundingClientRect();
-    const droppedIn =
-      e.clientX > bRect.left - 36 &&
-      e.clientX < bRect.right + 36 &&
-      e.clientY > bRect.top - 42 &&
-      e.clientY < bRect.bottom + 36;
-    const flungRight = dx > 110;
-    basketEl.classList.remove('is-drop-ready');
-
-    if (droppedIn || flungRight) {
-      launchToss();
-    } else {
-      dx = 0;
-      dy = 0;
-      sheetEl.style.transition = 'transform 320ms cubic-bezier(.22, 1.2, .36, 1)';
-      sheetEl.style.transform = '';
+  const scratchTo = (pt) => {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 42;
+    ctx.beginPath();
+    if (lastPt) {
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+    lastPt = pt;
+    strokeCount += 1;
+    if (strokeCount % 5 === 0) measureCleared();
   };
 
-  sheetEl.addEventListener('pointerup', endDrag);
-  sheetEl.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerdown', (e) => {
+    if (revealed || e.button !== 0) return;
+    scratching = true;
+    lastPt = null;
+    try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+    scratchTo(getLocalPt(e));
+  });
 
-  return { launchToss };
+  canvas.addEventListener('pointermove', (e) => {
+    if (!scratching || revealed) return;
+    scratchTo(getLocalPt(e));
+  });
+
+  const endScratch = () => {
+    if (!scratching) return;
+    scratching = false;
+    lastPt = null;
+    if (!revealed) measureCleared();
+  };
+
+  canvas.addEventListener('pointerup', endScratch);
+  canvas.addEventListener('pointercancel', endScratch);
+
+  if (revealBtn) {
+    revealBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishReveal();
+    });
+  }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (revealed) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!revealed && strokeCount === 0 && boxEl.clientWidth > 120) paintFoil();
+    }, 150);
+  });
+
+  return {
+    revealInstant: finishReveal,
+    repaintIfPristine: () => {
+      if (!revealed && strokeCount === 0 && boxEl.clientWidth > 120) paintFoil();
+    },
+    isRevealed: () => revealed,
+  };
 }
 
 /**
- * 4. Grabbable & Stackable Clippings with velocity tilt and Tidy Desk spring reset
- * Strictly clamped inside container bounds to guarantee 0px page overflow.
+ * 2. Elastic Colliding Crumpled Paper Wads Arena (No Trash Bin!)
+ * Grab, push, flick, or collide 4 faceted origami wads across the cutting mat.
+ * Circle-to-circle elastic momentum transfer + friction damping + 0 FPS sleep!
+ */
+export function setupCrumpledWadsArena(arenaEl, draftsMeta, { onWadClick }) {
+  const wadEls = Array.from(arenaEl.querySelectorAll('[data-wad-id]'));
+  if (!wadEls.length) return { reset: () => {}, getPositions: () => ({}) };
+
+  const RADIUS = 52;
+  const bodies = wadEls.map((el, i) => {
+    const meta = draftsMeta.find((m) => m.id === el.dataset.wadId) || draftsMeta[i];
+    return {
+      el,
+      id: meta.id,
+      x: 110 + i * 90,
+      y: 110 + (i % 2) * 140,
+      vx: 0,
+      vy: 0,
+      rot: meta.rot || 0,
+      vrot: 0,
+      r: RADIUS,
+      dragging: false,
+      homeX: meta.homeX ?? 0.3,
+      homeY: meta.homeY ?? 0.3,
+    };
+  });
+
+  let rafId = null;
+  let lastT = performance.now();
+
+  const applyDom = (b) => {
+    b.el.style.transform = `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0) rotate(${b.rot.toFixed(1)}deg)`;
+  };
+
+  const placeHomes = () => {
+    const aw = Math.max(280, arenaEl.clientWidth || 480);
+    const ah = Math.max(300, arenaEl.clientHeight || 486);
+    bodies.forEach((b) => {
+      const r = aw < 360 ? 44 : RADIUS;
+      b.r = r;
+      b.x = Math.max(r + 8, Math.min(aw - r - 8, b.homeX * aw));
+      b.y = Math.max(r + 8, Math.min(ah - r - 8, b.homeY * ah));
+      b.vx = 0;
+      b.vy = 0;
+      b.vrot = 0;
+      applyDom(b);
+    });
+  };
+
+  const resolveCollisions = (aw, ah) => {
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        const a = bodies[i];
+        const b = bodies[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.r + b.r + 4;
+        if (dist > 0.001 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          // Separate cleanly (respect dragged wad as heavier)
+          if (a.dragging && !b.dragging) {
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+          } else if (b.dragging && !a.dragging) {
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+          } else {
+            a.x -= nx * overlap * 0.5;
+            a.y -= ny * overlap * 0.5;
+            b.x += nx * overlap * 0.5;
+            b.y += ny * overlap * 0.5;
+          }
+
+          // Elastic impulse transfer
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const relNormal = rvx * nx + rvy * ny;
+          if (relNormal < 0) {
+            const restitution = 0.72;
+            const jImp = (-(1 + restitution) * relNormal) * 0.5;
+            if (!a.dragging) {
+              a.vx -= jImp * nx;
+              a.vy -= jImp * ny;
+              a.vrot += (jImp * 0.14);
+            }
+            if (!b.dragging) {
+              b.vx += jImp * nx;
+              b.vy += jImp * ny;
+              b.vrot -= (jImp * 0.14);
+            }
+          }
+        }
+      }
+    }
+
+    // Soft wall bounce keeping all wads strictly inside arena (0px overflow)
+    bodies.forEach((b) => {
+      if (b.x < b.r + 6) { b.x = b.r + 6; b.vx = Math.abs(b.vx) * 0.62; }
+      if (b.x > aw - b.r - 6) { b.x = aw - b.r - 6; b.vx = -Math.abs(b.vx) * 0.62; }
+      if (b.y < b.r + 6) { b.y = b.r + 6; b.vy = Math.abs(b.vy) * 0.62; }
+      if (b.y > ah - b.r - 6) { b.y = ah - b.r - 6; b.vy = -Math.abs(b.vy) * 0.62; }
+    });
+  };
+
+  const stepPhysics = (now) => {
+    rafId = null;
+    const dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
+    lastT = now;
+    const aw = Math.max(280, arenaEl.clientWidth || 480);
+    const ah = Math.max(300, arenaEl.clientHeight || 486);
+    const friction = Math.pow(0.06, dt); // tactile tabletop paper drag
+
+    let moving = false;
+    bodies.forEach((b) => {
+      if (b.dragging) {
+        moving = true;
+        return;
+      }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.rot += b.vrot * dt;
+      b.vx *= friction;
+      b.vy *= friction;
+      b.vrot *= friction;
+      if (Math.hypot(b.vx, b.vy) < 4 && Math.abs(b.vrot) < 1) {
+        b.vx = 0;
+        b.vy = 0;
+        b.vrot = 0;
+      } else {
+        moving = true;
+      }
+    });
+
+    resolveCollisions(aw, ah);
+    bodies.forEach(applyDom);
+
+    if (moving) {
+      rafId = requestAnimationFrame(stepPhysics);
+    }
+  };
+
+  const kickLoop = () => {
+    if (!rafId) {
+      lastT = performance.now();
+      rafId = requestAnimationFrame(stepPhysics);
+    }
+  };
+
+  bodies.forEach((b) => {
+    let startClientX = 0;
+    let startClientY = 0;
+    let offsetX = 0;
+    let offsetY = 0;
+    let prevX = 0;
+    let prevY = 0;
+    let prevT = 0;
+    let dragDist = 0;
+
+    b.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const aRect = arenaEl.getBoundingClientRect();
+      b.dragging = true;
+      dragDist = 0;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      offsetX = e.clientX - aRect.left - b.x;
+      offsetY = e.clientY - aRect.top - b.y;
+      prevX = b.x;
+      prevY = b.y;
+      prevT = performance.now();
+      b.vx = 0;
+      b.vy = 0;
+      b.el.classList.add('is-dragging');
+      b.el.style.zIndex = '20';
+      try { b.el.setPointerCapture?.(e.pointerId); } catch {}
+      kickLoop();
+    });
+
+    b.el.addEventListener('pointermove', (e) => {
+      if (!b.dragging) return;
+      const aRect = arenaEl.getBoundingClientRect();
+      const nx = e.clientX - aRect.left - offsetX;
+      const ny = e.clientY - aRect.top - offsetY;
+      dragDist = Math.max(dragDist, Math.hypot(e.clientX - startClientX, e.clientY - startClientY));
+
+      const now = performance.now();
+      const dt = Math.max(0.01, (now - prevT) / 1000);
+      b.vx = (nx - prevX) / dt;
+      b.vy = (ny - prevY) / dt;
+      b.x = Math.max(b.r + 6, Math.min(aRect.width - b.r - 6, nx));
+      b.y = Math.max(b.r + 6, Math.min(aRect.height - b.r - 6, ny));
+      b.vrot = Math.max(-220, Math.min(220, b.vx * 0.25));
+      prevX = b.x;
+      prevY = b.y;
+      prevT = now;
+
+      resolveCollisions(aRect.width, aRect.height);
+      bodies.forEach(applyDom);
+      kickLoop();
+    });
+
+    const release = (e) => {
+      if (!b.dragging) return;
+      b.dragging = false;
+      b.el.classList.remove('is-dragging');
+      b.el.style.zIndex = '';
+      if (dragDist < 7) {
+        b.vx = 0;
+        b.vy = 0;
+        b.vrot = 0;
+        onWadClick?.(b.id);
+      } else {
+        // Carry flick velocity clamped sensibly
+        b.vx = Math.max(-920, Math.min(920, b.vx * 0.85));
+        b.vy = Math.max(-920, Math.min(920, b.vy * 0.85));
+        kickLoop();
+      }
+    };
+
+    b.el.addEventListener('pointerup', release);
+    b.el.addEventListener('pointercancel', release);
+    // Keyboard activation opens wad cleanly
+    b.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onWadClick?.(b.id);
+      }
+    });
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(placeHomes, 140);
+  });
+
+  placeHomes();
+
+  return {
+    relayout: placeHomes,
+    reset: () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      placeHomes();
+    },
+    getPositions: () =>
+      Object.fromEntries(bodies.map((b) => [b.id, { x: +b.x.toFixed(1), y: +b.y.toFixed(1) }])),
+    isSettled: () => !rafId,
+  };
+}
+
+/**
+ * 3. Grabbable & Stackable Experiment Clippings with velocity tilt & Tidy Desk reset
  */
 export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
   const cards = Array.from(boardEl.querySelectorAll('[data-clipping-id]'));
-  if (!cards.length) return { tidy: () => {} };
+  if (!cards.length) return { relayout: () => {}, tidy: () => {} };
 
   let topZ = 10;
   const states = new Map();
@@ -337,7 +449,6 @@ export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
     const bw = boardEl.clientWidth;
     const mobile = bw < 440;
     if (!mobile) {
-      // Switch all cards out of flow before measuring board height so cards never inflate bh
       cards.forEach((c) => {
         c.style.position = 'absolute';
         c.style.left = '0px';
@@ -429,7 +540,6 @@ export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
       dragging = false;
       card.classList.remove('is-dragging');
       const st = states.get(card) || { x: origX, y: origY, rot: 0 };
-      // Brief inertial glide clamped strictly inside board bounds
       const bw = boardEl.clientWidth;
       const bh = boardEl.clientHeight;
       const maxX = Math.max(4, bw - card.offsetWidth - 4);
@@ -442,9 +552,7 @@ export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
         : 'transform 340ms cubic-bezier(.22, 1, .36, 1), box-shadow 200ms ease-out';
       card.style.transform = `translate3d(${glideX.toFixed(1)}px, ${glideY.toFixed(1)}px, 0) rotate(${st.rot.toFixed(1)}deg)`;
       if (moved) card.dataset.justDragged = '1';
-      setTimeout(() => {
-        delete card.dataset.justDragged;
-      }, 120);
+      setTimeout(() => delete card.dataset.justDragged, 120);
     };
 
     card.addEventListener('pointerup', release);
@@ -473,7 +581,7 @@ export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
 }
 
 /**
- * 5. Physical Top-Edge Pull-Ribbon & Bonus Empty Cutting-Mat Shake Detector
+ * 4. Physical Top-Edge Pull-Ribbon & Bonus Empty Cutting-Mat Shake Detector
  */
 export function setupPullRibbon({ ribbonEl, onPullTrigger, isHubOpen }) {
   const THRESHOLD = 52;
@@ -505,7 +613,6 @@ export function setupPullRibbon({ ribbonEl, onPullTrigger, isHubOpen }) {
   ribbonEl.addEventListener('pointermove', (e) => {
     if (!dragging || triggered) return;
     const raw = Math.max(0, e.clientY - startY);
-    // Slight elastic resistance above threshold
     pull = raw <= THRESHOLD ? raw : THRESHOLD + (raw - THRESHOLD) * 0.35;
     if (raw > 8) suppressClick = true;
     updateCord(pull, false);
@@ -536,7 +643,6 @@ export function setupPullRibbon({ ribbonEl, onPullTrigger, isHubOpen }) {
     onPullTrigger?.('ribbon-click');
   });
 
-  // Bonus cutting-mat horizontal shake gesture (fine pointer on bare dark mat)
   let matActive = false;
   let lastMatX = 0;
   let lastDir = 0;

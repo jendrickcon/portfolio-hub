@@ -1,4 +1,4 @@
-// Verified portfolio data and asset paths for the Paper Desk prototype.
+// Verified portfolio data and asset paths for the Paper Desk prototype (Iteration 2).
 // Every claim, link, and media path matches the canonical Portfolio Hub repo.
 
 export const PROFILE = {
@@ -90,51 +90,63 @@ export const FLAGSHIPS = [
   },
 ];
 
+// Strictly NAME-ONLY labels appear inside the Left Passport immigration stamps.
+// Status/dates appear ONLY when slammed onto the matching Right-Page Journey Diary slot!
 export const PASSPORT_STAMPS = [
   {
     id: 'udm-bsit',
     short: 'UDM BSIT',
-    sub: '2023–NOW',
+    shape: 'circle',
     ink: 'cobalt',
-    title: 'Universidad de Manila · BS Information Technology',
-    date: '2023 – Present',
-    detail: 'Senior BSIT student completing the 486-hour OJT placement. Academic distinctions earned in SHS (2022–2023) and college (from 2023).',
+    tilt: -6,
+    status: 'pending',
+    verifiedDate: null, // Uses dynamic today's date from new Date()
+    title: 'Universidad de Manila · BSIT',
+    detail: 'Senior BSIT student completing the 486-hour OJT placement. Academic distinctions earned in SHS and college.',
   },
   {
     id: 'tesda-nc2',
     short: 'TESDA NC II',
-    sub: 'JUN 2023',
+    shape: 'rect',
     ink: 'verified',
+    tilt: 5,
+    status: 'passed',
+    verifiedDate: 'JUN 2023',
     title: 'Computer Systems Servicing NC II',
-    date: 'June 2023',
-    detail: 'TESDA national certification covering hardware assembly, OS installation, networking setup, and systematic troubleshooting.',
+    detail: 'TESDA national certification in hardware assembly, OS setup, networking, and troubleshooting.',
   },
   {
     id: 'aws-prompt',
     short: 'AWS PROMPT',
-    sub: 'OCT 2026',
+    shape: 'circle',
     ink: 'crimson',
-    title: 'AWS Foundations of Prompt Engineering',
-    date: 'October 2026',
-    detail: 'Completed course covering structured prompt design, schema constraints, and reliable output evaluation.',
+    tilt: -4,
+    status: 'passed',
+    verifiedDate: 'OCT 2026',
+    title: 'AWS Prompt Engineering',
+    detail: 'Completed course on structured prompt design, schema constraints, and reliable output checks.',
   },
   {
     id: 'umak-itso',
-    short: "UMAK ITSO '26",
-    sub: 'NOV 2026',
+    short: 'UMAK ITSO',
+    shape: 'rect',
     ink: 'cobalt',
-    title: 'University of Makati IT Skills Olympics 2026',
-    date: 'November 2026',
-    detail: 'Python Category Participant representing Universidad de Manila under timed problem-solving conditions.',
+    tilt: 6,
+    status: 'passed',
+    verifiedDate: 'NOV 2026',
+    title: 'UMak IT Skills Olympics 2026',
+    detail: 'Python Category Participant representing Universidad de Manila under timed contest conditions.',
   },
   {
     id: 'slay-hacks',
-    short: "SLAY HACKS '26",
-    sub: 'DEC 2026',
+    short: 'SLAY HACKS',
+    shape: 'circle',
     ink: 'crimson',
+    tilt: -7,
+    status: 'passed',
+    verifiedDate: 'DEC 2026',
     title: 'SLAY HACKS 2026 — Kuro',
-    date: 'December 2026',
-    detail: 'Co-created Kuro with John Rae Osorio (zap1104): an animated 9:16 AI podcast studio with offline PWA playback and 3-tier failover.',
+    detail: 'Co-created Kuro with John Rae Osorio (zap1104): 9:16 AI podcast studio, PWA playback, 3-tier failover.',
   },
 ];
 
@@ -143,7 +155,7 @@ export const TOOLKIT_TABS = [
     id: 'ui',
     label: 'UI Systems',
     heading: 'Interface structure, layout & tokens',
-    summary: 'Designing clear information hierarchy, concentric spacing, accessible contrast, and dual Light/Dark themes reviewed against real browser renders.',
+    summary: 'Designing clear hierarchy, concentric spacing, accessible contrast, and dual Light/Dark themes reviewed against real browser renders.',
     items: [
       { name: 'UI structure & hierarchy', note: 'Mobile-first flows, labels, and navigation verified on screen.', refs: 'Kuro · UDM-RADAR · StudyQuest · Portfolio Hub' },
       { name: 'HTML & CSS architecture', note: 'Semantic landmarks, custom properties, and responsive layouts with zero build step.', refs: 'Portfolio Hub · Paper Desk · StudyQuest' },
@@ -154,7 +166,7 @@ export const TOOLKIT_TABS = [
     id: 'frontend',
     label: 'Front-End',
     heading: 'Interactive interfaces & 3D web scenes',
-    summary: 'Building responsive vanilla JS, React/Next.js, and dynamically loaded Three.js scenes with reduced-motion 2D fallbacks and clean loop sleep.',
+    summary: 'Building responsive vanilla JS, React/Next.js, and dynamically loaded Three.js scenes with reduced-motion fallbacks and 0 FPS sleep.',
     items: [
       { name: 'JavaScript & ES modules', note: 'State handling, pointer physics, accessible dialogs, and DOM teleportation.', refs: 'Portfolio Hub · StudyQuest · Paper Desk' },
       { name: 'Next.js · React · TypeScript', note: 'App Router interfaces, Kuro Studio controls, and Mini PCS batch workflows.', refs: 'Kuro · Mini PCS' },
@@ -165,7 +177,7 @@ export const TOOLKIT_TABS = [
     id: 'qa',
     label: 'QA & Testing',
     heading: 'Workflow verification & defect rigor',
-    summary: 'Testing positive, negative, boundary, and security paths in headless Chromium and reproducing issues with concrete steps and screenshots.',
+    summary: 'Testing positive, negative, boundary, and security paths in headless Chromium and reproducing issues with concrete steps and evidence.',
     items: [
       { name: 'Manual & Chromium QA', note: 'Cross-viewport checks, keyboard focus traps, overflow assertions, and console cleanliness.', refs: 'Kuro (14/14 checks) · QA Assessment · UDM-RADAR' },
       { name: 'Test design & API validation', note: 'Negative auth checks, required fields, malformed JSON, and prompt-injection tests.', refs: 'Kuro (30/30 suites · 8/8 injection) · QA Assessment' },
@@ -188,6 +200,7 @@ export const TOOLKIT_TABS = [
 export const SCRAPBOOK_DRAFTS = [
   {
     id: 'audiary',
+    wadLabel: '01 AUDIARY',
     tag: 'Android demo',
     title: 'Audiary',
     summary: 'Music discovery and song-linked memories featuring an offline demo collection.',
@@ -195,33 +208,48 @@ export const SCRAPBOOK_DRAFTS = [
     imageAlt: 'Audiary Android Explore screen displaying its offline demo music collection.',
     repoUrl: 'https://github.com/jendrickcon/Audiary',
     note: 'Includes real device capture.',
+    homeX: 0.24,
+    homeY: 0.26,
+    rot: -14,
   },
   {
     id: 'mini-pcs',
+    wadLabel: '02 MINI PCS',
     tag: 'Practical assessment',
     title: 'Mini PCS',
     summary: 'Mobile-first production-control batch workflow built with Next.js, TypeScript, and Airtable.',
     image: null,
     repoUrl: null,
     note: 'Assessment records remain private. Reach out via Airmail to ask about it.',
+    homeX: 0.68,
+    homeY: 0.28,
+    rot: 18,
   },
   {
     id: 'laya',
+    wadLabel: '03 LAYA',
     tag: 'Android prerelease',
     title: 'LAYA',
     summary: 'AR garden and balance-puzzle prototype exploring spatial placement and calm play.',
     image: null,
     repoUrl: 'https://github.com/jendrickcon/LAYA',
     note: 'Device verification pending · no capture yet.',
+    homeX: 0.28,
+    homeY: 0.68,
+    rot: 9,
   },
   {
     id: 'waffles',
+    wadLabel: "04 WAFFLE'S",
     tag: 'Android MVP',
     title: "Waffle's Nine Lives",
     summary: 'Top-down action roguelike prototype with rooms, enemies, and a nine-lives run loop.',
     image: null,
     repoUrl: 'https://github.com/jendrickcon/waffles-nine-lives-demo',
     note: 'MVP build · no capture yet.',
+    homeX: 0.72,
+    homeY: 0.66,
+    rot: -22,
   },
 ];
 
@@ -296,8 +324,8 @@ export const EXPERIMENT_CLIPPINGS = [
 
 export const HUB_STATIONS = [
   { id: 'kiosk', num: '01', label: 'PRINT KIOSK', sub: 'Replay Print Sequence' },
-  { id: 'newspaper', num: '02', label: 'THE DAILY ENUHRI', sub: 'Projects & Intro' },
-  { id: 'notebook', num: '03', label: 'FIELD NOTEBOOK', sub: 'Who I Am & Stamps' },
-  { id: 'scrapbook', num: '04', label: 'SCRAPBOOK & BIN', sub: 'Builds & Experiments' },
+  { id: 'newspaper', num: '02', label: 'THE DAILY ENUHRI', sub: 'Projects & Scratch Foil' },
+  { id: 'notebook', num: '03', label: 'FIELD NOTEBOOK', sub: 'Passport & Diary' },
+  { id: 'scrapbook', num: '04', label: 'CRUMPLED SCRAPBOOK', sub: '4 Wads & Experiments' },
   { id: 'contact', num: '05', label: 'AIRMAIL & RÉSUMÉ', sub: 'Contact & Résumé' },
 ];

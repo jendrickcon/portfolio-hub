@@ -1,4 +1,4 @@
-// Tactile paper physics & gesture controllers for Paper Desk (Iteration 2).
+// Tactile paper physics & gesture controllers for Paper Desk (Iteration 3).
 // - Fixed-height metallic scratch-off foil coating (destination-out canvas erasing)
 // - 4 movable, elastic-colliding crumpled origami paper wads (0 FPS when velocities settle)
 // - Draggable & stackable experiment clippings with velocity tilt & Tidy Desk reset
@@ -341,12 +341,14 @@ export function setupCrumpledWadsArena(arenaEl, draftsMeta, { onWadClick }) {
     let prevY = 0;
     let prevT = 0;
     let dragDist = 0;
+    let suppressClick = false;
 
     b.el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       const aRect = arenaEl.getBoundingClientRect();
       b.dragging = true;
       dragDist = 0;
+      suppressClick = false;
       startClientX = e.clientX;
       startClientY = e.clientY;
       offsetX = e.clientX - aRect.left - b.x;
@@ -390,6 +392,8 @@ export function setupCrumpledWadsArena(arenaEl, draftsMeta, { onWadClick }) {
       b.dragging = false;
       b.el.classList.remove('is-dragging');
       b.el.style.zIndex = '';
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 140);
       if (dragDist < 7) {
         b.vx = 0;
         b.vy = 0;
@@ -405,6 +409,14 @@ export function setupCrumpledWadsArena(arenaEl, draftsMeta, { onWadClick }) {
 
     b.el.addEventListener('pointerup', release);
     b.el.addEventListener('pointercancel', release);
+    // Programmatic click / assistive tech fallback (ignored briefly after pointerup/drag)
+    b.el.addEventListener('click', () => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      onWadClick?.(b.id);
+    });
     // Keyboard activation opens wad cleanly
     b.el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -510,7 +522,7 @@ export function setupDraggableClippings(boardEl, itemsMeta, tidyBtn) {
       velX = 0;
       card.classList.add('is-dragging');
       card.style.transition = 'none';
-      card.setPointerCapture?.(e.pointerId);
+      try { card.setPointerCapture?.(e.pointerId); } catch {}
     });
 
     card.addEventListener('pointermove', (e) => {
@@ -606,7 +618,7 @@ export function setupPullRibbon({ ribbonEl, onPullTrigger, isHubOpen }) {
     suppressClick = false;
     startY = e.clientY;
     pull = 0;
-    ribbonEl.setPointerCapture?.(e.pointerId);
+    try { ribbonEl.setPointerCapture?.(e.pointerId); } catch {}
     ribbonEl.classList.add('is-pulling');
   });
 

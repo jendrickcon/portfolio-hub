@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#151A20">
   <link rel="icon" href="data:,">
   <title>Paper Desk Prototype | Jendrick Coniconde</title>
-  <meta name="description" content="Interactive Paper Desk prototype: straight-on 3D print-kiosk, scratch-off broadsheet, 3D hardcover book flip, passport diary, colliding crumpled paper wads, and pannable airmail résumé finale.">
+  <meta name="description" content="Interactive Paper Desk prototype: straight-on 3D print-kiosk, scratch-off broadsheet, large 3D hardcover book flip, aged passport & 3-spread field notebook, colliding crumpled paper wads, and pannable airmail quarter-fold résumé finale.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-active-act="kiosk">
@@ -57,18 +57,30 @@
   <!-- Full-Screen 3D Book Cover-Flip Overlay (Act 2 -> Act 3 transition) -->
   <div id="book-flip-stage" class="book-flip-stage" hidden aria-hidden="true">
     <div class="flip-book-3d">
-      <div class="flip-book-pages"></div>
+      <div class="flip-book-pages">
+        <div class="flip-endpaper-left" aria-hidden="true"></div>
+        <div class="flip-spread-right" aria-hidden="true"></div>
+      </div>
       <div class="flip-book-cover">
         <div class="flip-cover-front">
+          <span class="book-spine-ridge" aria-hidden="true">
+            <span class="spine-rib"></span>
+            <span class="spine-rib"></span>
+            <span class="spine-rib"></span>
+            <span class="spine-rib"></span>
+          </span>
           <span class="book-corner bc-tl"></span>
           <span class="book-corner bc-tr"></span>
           <span class="book-corner bc-bl"></span>
           <span class="book-corner bc-br"></span>
+          <span class="book-deboss-frame" aria-hidden="true"></span>
           <span class="book-emboss-kicker">ENUHRI PRESS</span>
           <strong class="book-emboss-title">FIELD NOTEBOOK</strong>
-          <span class="book-emboss-sub">Jendrick Coniconde · Passport &amp; Diary</span>
+          <span class="book-emboss-sub">Passport · Diary · Toolkit</span>
         </div>
-        <div class="flip-cover-back"></div>
+        <div class="flip-cover-back">
+          <span class="flip-endpaper-shade" aria-hidden="true"></span>
+        </div>
       </div>
     </div>
   </div>
@@ -199,13 +211,20 @@
           </svg>
         </article>
 
-        <!-- Bold Angled 3D Hardcover Book Peeking at Bottom-Right -->
+        <!-- Large Real-Book-Scale Angled 3D Hardcover Book Juttng Across Bottom-Right Mat -->
         <div class="book-peek-dock">
-          <button type="button" id="angled-book-trigger" class="angled-book-btn" data-handoff="notebook" aria-label="Open Field Notebook, Passport, and Journey Diary">
+          <button type="button" id="angled-book-trigger" class="angled-book-btn" aria-label="Open Field Notebook, Passport, Journey Diary, and Toolkits">
+            <span class="book-peek-cta">Open Book →</span>
             <span class="angled-book-3d" aria-hidden="true">
               <span class="book-page-block"></span>
-              <span class="book-spine-ridge"></span>
               <span class="book-top-cover">
+                <span class="book-spine-ridge">
+                  <span class="spine-rib"></span>
+                  <span class="spine-rib"></span>
+                  <span class="spine-rib"></span>
+                  <span class="spine-rib"></span>
+                </span>
+                <span class="book-deboss-frame"></span>
                 <span class="book-corner bc-tl"></span>
                 <span class="book-corner bc-tr"></span>
                 <span class="book-corner bc-bl"></span>
@@ -213,109 +232,154 @@
                 <span class="book-emboss-kicker">ENUHRI PRESS</span>
                 <strong class="book-emboss-title">FIELD NOTEBOOK</strong>
                 <span class="book-emboss-sub">Passport · Diary · Toolkit</span>
+                <span class="book-cover-emblem">ISSUE 04 · MANILA</span>
               </span>
             </span>
-            <span class="book-peek-cta">Open Book →</span>
           </button>
         </div>
       </div>
     </section>
 
     <!-- ============================================================
-         ACT 3: FULL-PAGE PASSPORT + DIARY / 3D CURLED TOOLKIT FLIP
+         ACT 3: AGED PASSPORT + 3 REAL DOUBLE-PAGE SPREADS
          ============================================================ -->
-    <section id="act-notebook" class="act act-mat-bg act-notebook" aria-label="Act 3: Field Notebook, Developer Passport, and Journey Diary" hidden>
+    <section id="act-notebook" class="act act-mat-bg act-notebook" aria-label="Act 3: Field Notebook, Aged Developer Passport, Diary, and Toolkits" hidden>
       <div class="notebook-wrap">
-        <div id="notebook-spread" class="notebook-spread">
+        <!-- 3 Protruding Physical Ribbon/Paper-Tab Bookmarks along top edge -->
+        <div id="notebook-bookmarks" class="notebook-bookmarks" role="navigation" aria-label="Field Notebook spreads"></div>
+
+        <div id="notebook-spread" class="notebook-spread" data-spread="1">
+          <div class="nb-edge-stack nb-edge-left" aria-hidden="true"></div>
+          <div class="nb-edge-stack nb-edge-right" aria-hidden="true"></div>
           <div class="notebook-spine" aria-hidden="true"></div>
+          <div id="nb-turn-shadow" class="nb-turn-shadow" aria-hidden="true"></div>
 
-          <!-- LEFT PAGE: ONE Full-Page-Tall Developer Passport with 5 Name-Only Pre-Existing Stamps -->
-          <div class="nb-page nb-page-left">
-            <div class="passport-fullpage" role="region" aria-label="Developer Passport and Immigration Stamps">
-              <div class="passport-stitch-frame">
-                <header class="passport-fp-head">
-                  <span class="passport-emblem" aria-hidden="true">PHL</span>
-                  <div class="passport-fp-titles">
-                    <span class="passport-fp-country">REPUBLIC OF THE WEB · MANILA</span>
-                    <h2>Developer Passport</h2>
-                  </div>
-                  <span class="passport-fp-serial">ENU-04</span>
-                </header>
+          <div class="nb-book-pages">
+            <!-- STATIC LEFT BASE — PAGE 1: Aged & Creased Developer Passport -->
+            <div class="nb-page nb-base-left page-1" id="nb-page-1" data-page-num="1">
+              <div class="passport-fullpage" role="region" aria-label="Aged Developer Passport and Immigration Stamps">
+                <div class="passport-stitch-frame">
+                  <!-- Subtle SVG Guilloché Security Watermark Pattern -->
+                  <svg class="passport-guilloche" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <defs>
+                      <pattern id="guilloche-pat" width="80" height="80" patternUnits="userSpaceOnUse">
+                        <path d="M0 40 Q20 10 40 40 T80 40" fill="none" stroke="#5E4B2B" stroke-width="0.9"/>
+                        <path d="M0 40 Q20 70 40 40 T80 40" fill="none" stroke="#5E4B2B" stroke-width="0.9"/>
+                        <path d="M40 0 Q10 20 40 40 T40 80" fill="none" stroke="#5E4B2B" stroke-width="0.6"/>
+                        <path d="M40 0 Q70 20 40 40 T40 80" fill="none" stroke="#5E4B2B" stroke-width="0.6"/>
+                        <circle cx="40" cy="40" r="14" fill="none" stroke="#5E4B2B" stroke-width="0.6" stroke-dasharray="3 3"/>
+                      </pattern>
+                    </defs>
+                    <rect width="400" height="520" fill="url(#guilloche-pat)"/>
+                  </svg>
+                  <div class="passport-creases" aria-hidden="true"></div>
+                  <div class="passport-inner-stitch" aria-hidden="true"></div>
 
-                <div class="passport-fp-identity">
-                  <div class="passport-fp-photo">
-                    <img src="/assets/profile/jendrick-profile-4x5.webp" alt="Portrait of Jendrick A. Coniconde" width="160" height="200" loading="eager">
-                  </div>
-                  <div class="passport-fp-details">
-                    <h3>Jendrick A. Coniconde</h3>
-                    <dl>
-                      <div><dt>Role</dt><dd>UI · Front-end · QA · Systems</dd></div>
-                      <div><dt>School</dt><dd>Universidad de Manila · BSIT</dd></div>
-                      <div><dt>Status</dt><dd>Completing 486-hr OJT</dd></div>
-                      <div><dt>Location</dt><dd>Metro Manila, Philippines</dd></div>
-                      <div><dt>Languages</dt><dd>English · Filipino</dd></div>
-                    </dl>
+                  <div class="passport-content-layer">
+                    <header class="passport-fp-head">
+                      <span class="passport-emblem" aria-hidden="true">PHL</span>
+                      <div class="passport-fp-titles">
+                        <span class="passport-fp-country">REPUBLIC OF THE WEB · MANILA</span>
+                        <h2>Developer Passport</h2>
+                      </div>
+                      <span class="passport-fp-serial">ENU-04</span>
+                    </header>
+
+                    <div class="passport-fp-identity">
+                      <div class="passport-fp-photo">
+                        <span class="photo-mount pm-tl" aria-hidden="true"></span>
+                        <span class="photo-mount pm-tr" aria-hidden="true"></span>
+                        <span class="photo-mount pm-bl" aria-hidden="true"></span>
+                        <span class="photo-mount pm-br" aria-hidden="true"></span>
+                        <img src="/assets/profile/jendrick-profile-4x5.webp" alt="Portrait of Jendrick A. Coniconde" width="160" height="200" loading="eager" draggable="false">
+                      </div>
+                      <div class="passport-fp-details">
+                        <h3>Jendrick A. Coniconde</h3>
+                        <dl>
+                          <div><dt>Role</dt><dd>UI · Front-end · QA · Systems</dd></div>
+                          <div><dt>School</dt><dd>Universidad de Manila · BSIT</dd></div>
+                          <div><dt>Status</dt><dd>Completing 486-hr OJT</dd></div>
+                          <div><dt>Location</dt><dd>Metro Manila, Philippines</dd></div>
+                          <div><dt>Languages</dt><dd>English · Filipino</dd></div>
+                        </dl>
+                      </div>
+                    </div>
+
+                    <!-- Lower Half: Pre-existing weathered rubber ink stamps (NAME ONLY inside each stamp) -->
+                    <div class="passport-visa-zone">
+                      <div class="visa-zone-head">
+                        <span>Entry &amp; Milestone Stamps</span>
+                        <span class="visa-zone-hint">Click any seal to verify in Diary</span>
+                      </div>
+                      <div id="passport-stamp-field" class="passport-stamp-field" role="group" aria-label="Immigration stamps"></div>
+                    </div>
+
+                    <div class="passport-fp-mrz">P&lt;PHLCONICONDE&lt;&lt;JENDRICK&lt;&lt;ENUHRI&lt;&lt;&lt;&lt;BSIT&lt;UI&lt;FE&lt;QA&lt;2026</div>
                   </div>
                 </div>
-
-                <!-- Lower Half: Pre-existing weathered rubber ink stamps (NAME ONLY inside each stamp!) -->
-                <div class="passport-visa-zone">
-                  <div class="visa-zone-head">
-                    <span>Entry &amp; Milestone Stamps</span>
-                    <span class="visa-zone-hint">Click any seal to verify in Diary</span>
-                  </div>
-                  <div id="passport-stamp-field" class="passport-stamp-field" role="group" aria-label="Immigration stamps"></div>
-                </div>
-
-                <div class="passport-fp-mrz">P&lt;PHLCONICONDE&lt;&lt;JENDRICK&lt;&lt;ENUHRI&lt;&lt;&lt;&lt;BSIT&lt;UI&lt;FE&lt;QA&lt;2026</div>
               </div>
             </div>
-          </div>
 
-          <!-- RIGHT PAGE: 3D Flipping Leaf (Face A: Journey Diary | Face B: Project-Linked Toolkit) -->
-          <div class="nb-right-3d-wrap">
-            <div id="nb-flip-leaf" class="nb-flip-leaf">
+            <!-- STATIC RIGHT BASE — PAGE 6: 04 · Systems Integration & AI Workflows -->
+            <div class="nb-page nb-base-right page-6" id="nb-page-6" data-page-num="6" aria-hidden="true">
+              <div id="nb-page-6-content" class="nb-toolkit-fill"></div>
+              <button type="button" id="curl-spread3-prev-mobile" class="nb-mobile-nav-btn nb-mob-prev" data-spread-go="2" aria-label="Previous spread: UI and Front-End">← UI &amp; Front-End</button>
+              <span class="nb-page-folio folio-right" aria-hidden="true">06</span>
+            </div>
 
-              <!-- FACE A: Journey Diary with Pre-Allocated Fixed-Height Stamp Slots -->
-              <div class="nb-page nb-page-right nb-face nb-face-front" id="nb-face-diary">
+            <!-- TURNING LEAF 1: Front = Page 2 Diary | Back = Page 3 UI Systems -->
+            <div id="nb-leaf-1" class="nb-leaf nb-leaf-1">
+              <div class="nb-page nb-face nb-face-front page-2" id="nb-page-2" data-page-num="2">
                 <header class="nb-page-head">
                   <h2>Journey Diary</h2>
                   <span class="nb-serial" id="diary-verified-count">0 / 5 verified</span>
                 </header>
-
                 <ol id="diary-entries-list" class="diary-entries-list"></ol>
-
-                <!-- Bent 3D Bottom-Right Dog-Ear Page Curl -> Flip to Toolkit -->
-                <button type="button" id="curl-to-toolkit" class="page-curl-btn curl-br" aria-label="Pull bent corner to flip right page to Project-Linked Toolkit">
+                <span class="nb-page-folio folio-left" aria-hidden="true">02</span>
+                <button type="button" id="curl-s1-next" class="page-curl-btn curl-br" data-curl-target="2" aria-label="Turn page to Spread 2: UI Systems and Front-End Engineering">
                   <span class="page-curl-shadow" aria-hidden="true"></span>
                   <span class="page-curl-flap" aria-hidden="true"></span>
-                  <span class="page-curl-label">Pull for Toolkit</span>
+                  <span class="page-curl-label">Toolkits 01–02</span>
                 </button>
               </div>
 
-              <!-- FACE B: Project-Linked Toolkit -->
-              <div class="nb-page nb-page-right nb-face nb-face-back" id="nb-face-toolkit" aria-hidden="true">
-                <header class="nb-page-head">
-                  <h2>Project-Linked Toolkit</h2>
-                  <span class="nb-serial">SEC. 03-B</span>
-                </header>
-
-                <div id="toolkit-tabs" class="tape-tabs" role="tablist" aria-label="Toolkit categories"></div>
-                <div id="toolkit-panel" class="toolkit-panel" role="tabpanel"></div>
-
-                <!-- Bent 3D Bottom-Left Dog-Ear Page Curl -> Flip Back to Diary -->
-                <button type="button" id="curl-to-diary" class="page-curl-btn curl-bl" aria-label="Pull bent corner to flip back to Journey Diary">
+              <div class="nb-page nb-face nb-face-back page-3" id="nb-page-3" data-page-num="3" aria-hidden="true">
+                <div id="nb-page-3-content" class="nb-toolkit-fill"></div>
+                <span class="nb-page-folio folio-right" aria-hidden="true">03</span>
+                <button type="button" id="curl-s2-prev" class="page-curl-btn curl-bl" data-curl-target="1" aria-label="Turn page back to Spread 1: Passport and Journey Diary">
                   <span class="page-curl-shadow" aria-hidden="true"></span>
                   <span class="page-curl-flap" aria-hidden="true"></span>
-                  <span class="page-curl-label">Pull for Diary</span>
+                  <span class="page-curl-label">Passport &amp; Diary</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- TURNING LEAF 2: Front = Page 4 Front-End & 3D | Back = Page 5 QA & A11y -->
+            <div id="nb-leaf-2" class="nb-leaf nb-leaf-2">
+              <div class="nb-page nb-face nb-face-front page-4" id="nb-page-4" data-page-num="4" aria-hidden="true">
+                <div id="nb-page-4-content" class="nb-toolkit-fill"></div>
+                <span class="nb-page-folio folio-left" aria-hidden="true">04</span>
+                <button type="button" id="curl-s2-next" class="page-curl-btn curl-br" data-curl-target="3" aria-label="Turn page to Spread 3: QA Verification and Systems Integration">
+                  <span class="page-curl-shadow" aria-hidden="true"></span>
+                  <span class="page-curl-flap" aria-hidden="true"></span>
+                  <span class="page-curl-label">Toolkits 03–04</span>
                 </button>
               </div>
 
+              <div class="nb-page nb-face nb-face-back page-5" id="nb-page-5" data-page-num="5" aria-hidden="true">
+                <div id="nb-page-5-content" class="nb-toolkit-fill"></div>
+                <span class="nb-page-folio folio-right" aria-hidden="true">05</span>
+                <button type="button" id="curl-s3-prev" class="page-curl-btn curl-bl" data-curl-target="2" aria-label="Turn page back to Spread 2: UI Systems and Front-End Engineering">
+                  <span class="page-curl-shadow" aria-hidden="true"></span>
+                  <span class="page-curl-flap" aria-hidden="true"></span>
+                  <span class="page-curl-label">UI &amp; Front-End</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Hand-off cleanly anchored below book (zero overlap with bottom-right curl) -->
+        <!-- Hand-off cleanly anchored below book (zero overlap with bottom curls) -->
         <div class="act3-handoff-row">
           <button type="button" class="peek-handoff peek-scrapbook" data-handoff="scrapbook" aria-label="Glide to Act 4: Crumpled Scrapbook and Experiments">
             <span class="peek-crumple-fold" aria-hidden="true">
@@ -383,113 +447,145 @@
     </section>
 
     <!-- ============================================================
-         ACT 5: PANNABLE ENVELOPE -> PEEKING FOLDED RÉSUMÉ -> CAMERA FOLLOW
+         ACT 5: SEAMLESS OPEN ENVELOPE + BIG QUARTER-FOLD RÉSUMÉ (760×984)
          ============================================================ -->
-    <section id="act-contact" class="act act-contact" aria-label="Act 5: Airmail Envelope and Pannable Résumé Finale" hidden>
+    <section id="act-contact" class="act act-contact" aria-label="Act 5: Airmail Envelope and Pannable Quarter-Fold Résumé Finale" hidden>
       <div id="act5-camera-viewport" class="act5-camera-viewport" role="region" aria-label="Pannable desk stage for Airmail Letter and Résumé">
         <div id="act5-world" class="act5-world">
 
-          <!-- Open / Closed Airmail Envelope + Contact Letter (World origin x=0, y=0) -->
+          <!-- Seamless Open / Closed Airmail Envelope + Contact Letter -->
           <div id="airmail-assembly" class="airmail-assembly">
-            <!-- Peeking Tri-Folded Résumé emerging from inside open envelope mouth -->
-            <button
-              type="button"
-              id="folded-resume-peek"
-              class="folded-resume-peek"
-              hidden
-              aria-label="Pull out and unfold the résumé sheet beside the email letter"
-            >
-              <span class="peek-fold-header">RÉSUMÉ · JENDRICK CONICONDE</span>
-              <span class="peek-fold-cue">Click to pull out Résumé ↑</span>
-            </button>
-
             <div id="airmail-envelope" class="airmail-envelope">
-              <!-- Hinged top triangular flap -->
-              <div class="airmail-flap-3d" aria-hidden="true">
+              <!-- Cream Interior Pocket Backing (seamless behind flap & peeking résumé) -->
+              <div class="env-interior-lining" aria-hidden="true"></div>
+
+              <!-- Hinged Top Triangular Flap joined flush at top: 0 (0px vertical gap!) -->
+              <div class="airmail-flap-3d" id="airmail-flap-3d" aria-hidden="true">
                 <div class="airmail-flap-front">
                   <span class="flap-front-tag">PAR AVION</span>
                 </div>
                 <div class="airmail-flap-back"></div>
               </div>
 
-              <div class="airmail-inner-sheet">
-                <div class="envelope-closed-front" id="envelope-closed-front">
-                  <span class="env-par-avion">PAR AVION · VIA AIRMAIL</span>
-                  <h2>Jendrick A. Coniconde</h2>
-                  <p>BSIT (OJT in progress) · Metro Manila, Philippines</p>
-                  <button type="button" id="open-envelope-btn" class="desk-btn-primary">Open Airmail Envelope</button>
-                </div>
+              <!-- Peeking Quarter-Fold Résumé emerging inside the envelope mouth seam -->
+              <button
+                type="button"
+                id="folded-resume-peek"
+                class="folded-resume-peek"
+                hidden
+                aria-label="Pull out and unfold the big quarter-fold résumé beside the email letter"
+              >
+                <span class="peek-fold-header">RÉSUMÉ · JENDRICK CONICONDE</span>
+                <span class="peek-fold-cue">Click to extract &amp; unfold ↑</span>
+              </button>
 
-                <div class="envelope-open-letter" id="envelope-open-letter" hidden>
-                  <div class="envelope-to">
-                    <span class="env-par-avion">OPEN LETTER · CONTACT</span>
+              <!-- Front Pocket Body with seamless airmail border & diagonal back-folds -->
+              <div class="airmail-pocket-body">
+                <div class="env-pocket-folds" aria-hidden="true"></div>
+                <div class="airmail-inner-sheet">
+                  <div class="envelope-closed-front" id="envelope-closed-front">
+                    <span class="env-par-avion">PAR AVION · VIA AIRMAIL</span>
                     <h2>Jendrick A. Coniconde</h2>
-                    <p class="env-role">UI · Front-end · QA · Systems · Manila</p>
-                    <div class="env-email-row">
-                      <a class="env-email-link" href="mailto:conicondejendrick@gmail.com">conicondejendrick@gmail.com</a>
-                      <button type="button" id="copy-email-btn" class="desk-btn-primary">
-                        <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                        </svg>
-                        <span id="copy-email-label">Copy email</span>
-                      </button>
-                    </div>
+                    <p>BSIT (OJT in progress) · Metro Manila, Philippines</p>
+                    <button type="button" id="open-envelope-btn" class="desk-btn-primary">Open Airmail Envelope</button>
                   </div>
 
-                  <div id="env-postmark" class="env-postmark" hidden aria-hidden="true">
-                    <div class="postmark-ring">
-                      <span>MANILA</span>
-                      <strong>COPIED ✓</strong>
-                      <span>2026</span>
+                  <div class="envelope-open-letter" id="envelope-open-letter" hidden>
+                    <div class="envelope-to">
+                      <span class="env-par-avion">OPEN LETTER · CONTACT</span>
+                      <h2>Jendrick A. Coniconde</h2>
+                      <p class="env-role">UI · Front-end · QA · Systems · Manila</p>
+                      <div class="env-email-row">
+                        <a class="env-email-link" href="mailto:conicondejendrick@gmail.com">conicondejendrick@gmail.com</a>
+                        <button type="button" id="copy-email-btn" class="desk-btn-primary">
+                          <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                          </svg>
+                          <span id="copy-email-label">Copy email</span>
+                        </button>
+                      </div>
                     </div>
-                    <div class="postmark-waves">
-                      <span></span><span></span><span></span>
-                    </div>
-                  </div>
 
-                  <div class="stamps-row" aria-label="External links">
-                    <a class="postage-stamp" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
-                      <span class="stamp-val">GH</span>
-                      <span class="stamp-name">GitHub</span>
-                    </a>
-                    <a class="postage-stamp stamp-cobalt" href="https://www.linkedin.com/in/jendrickcon/" target="_blank" rel="noopener noreferrer">
-                      <span class="stamp-val">IN</span>
-                      <span class="stamp-name">LinkedIn</span>
-                    </a>
-                    <a class="postage-stamp stamp-muted" href="/">
-                      <span class="stamp-val">01</span>
-                      <span class="stamp-name">Classic /</span>
-                    </a>
-                    <a class="postage-stamp stamp-verified" href="/explore/">
-                      <span class="stamp-val">CRT</span>
-                      <span class="stamp-name">Explore</span>
-                    </a>
+                    <div id="env-postmark" class="env-postmark" hidden aria-hidden="true">
+                      <div class="postmark-ring">
+                        <span>MANILA</span>
+                        <strong>COPIED ✓</strong>
+                        <span>2026</span>
+                      </div>
+                      <div class="postmark-waves">
+                        <span></span><span></span><span></span>
+                      </div>
+                    </div>
+
+                    <div class="stamps-row" aria-label="External links">
+                      <a class="postage-stamp" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
+                        <span class="stamp-val">GH</span>
+                        <span class="stamp-name">GitHub</span>
+                      </a>
+                      <a class="postage-stamp stamp-cobalt" href="https://www.linkedin.com/in/jendrickcon/" target="_blank" rel="noopener noreferrer">
+                        <span class="stamp-val">IN</span>
+                        <span class="stamp-name">LinkedIn</span>
+                      </a>
+                      <a class="postage-stamp stamp-muted" href="/">
+                        <span class="stamp-val">01</span>
+                        <span class="stamp-name">Classic /</span>
+                      </a>
+                      <a class="postage-stamp stamp-verified" href="/explore/">
+                        <span class="stamp-val">CRT</span>
+                        <span class="stamp-name">Explore</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Extracted Tri-Folded Résumé Sheet gliding right beside the open Email Letter -->
+          <!-- Big Readable Quarter-Fold Résumé (760×984 exact 1800×2330 aspect) -->
           <article id="unfolded-resume-sheet" class="unfolded-resume-sheet" aria-label="Unfolded one-page résumé" hidden>
-            <div class="resume-fold-panel panel-top">
-              <div class="panel-face-art">
-                <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="Top third of Jendrick A. Coniconde's one-page engineering résumé" width="520" height="673" loading="eager">
-              </div>
-            </div>
-            <div class="resume-fold-panel panel-mid">
-              <div class="panel-face-art">
-                <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="" aria-hidden="true" width="520" height="673" loading="eager">
-              </div>
-            </div>
-            <div class="resume-fold-panel panel-bot">
-              <div class="panel-face-art">
-                <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="" aria-hidden="true" width="520" height="673" loading="eager">
-              </div>
-            </div>
-            <div class="resume-sheet-bar">
+            <div class="resume-sheet-bar bar-top">
               <span>One-page résumé · Phone-free public copy</span>
-              <div>
+              <div class="resume-bar-actions">
+                <a class="desk-btn-primary" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
+                <a class="desk-btn-secondary" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" download="Jendrick_Coniconde_Resume.pdf">Download</a>
+              </div>
+            </div>
+
+            <div class="resume-quarter-stage">
+              <!-- Top Half (anchors TL; TR unfolds horizontally left <-> right) -->
+              <div class="rq-half-top">
+                <div class="rq-quad q-tl">
+                  <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="Jendrick A. Coniconde one-page engineering résumé" width="1800" height="2330" loading="eager" draggable="false">
+                </div>
+                <div class="rq-fold-leaf rq-leaf-right">
+                  <div class="rq-face rq-face-front rq-quad q-tr">
+                    <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="" aria-hidden="true" width="1800" height="2330" loading="eager" draggable="false">
+                  </div>
+                  <div class="rq-face rq-face-back" aria-hidden="true"></div>
+                </div>
+              </div>
+
+              <!-- Bottom Half (unfolds vertically top <-> bottom after horizontal unfold) -->
+              <div class="rq-half-bot">
+                <div class="rq-bot-front">
+                  <div class="rq-quad q-bl">
+                    <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="" aria-hidden="true" width="1800" height="2330" loading="eager" draggable="false">
+                  </div>
+                  <div class="rq-quad q-br">
+                    <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="" aria-hidden="true" width="1800" height="2330" loading="eager" draggable="false">
+                  </div>
+                </div>
+                <div class="rq-bot-back" aria-hidden="true"></div>
+              </div>
+
+              <!-- Realistic subtle center fold creases -->
+              <span class="resume-crease-v" aria-hidden="true"></span>
+              <span class="resume-crease-h" aria-hidden="true"></span>
+            </div>
+
+            <div class="resume-sheet-bar bar-bot">
+              <span>Drag anywhere on desk or résumé to pan</span>
+              <div class="resume-bar-actions">
                 <a class="desk-btn-primary" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
                 <a class="desk-btn-secondary" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" download="Jendrick_Coniconde_Resume.pdf">Download</a>
               </div>
@@ -504,7 +600,7 @@
           <button type="button" id="cam-focus-resume" class="act5-ctrl-btn">Focus Résumé</button>
           <a class="act5-ctrl-btn is-accent" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
           <button type="button" id="cam-reset-view" class="act5-ctrl-btn">Reset View</button>
-          <span class="act5-pan-hint">Drag table to pan</span>
+          <span class="act5-pan-hint">Drag anywhere to pan</span>
         </div>
       </div>
     </section>

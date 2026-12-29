@@ -1,4 +1,4 @@
-// Verified portfolio data and asset paths for the Paper Desk prototype (Iteration 2).
+// Verified portfolio data and asset paths for the Paper Desk prototype (Iteration 3).
 // Every claim, link, and media path matches the canonical Portfolio Hub repo.
 
 export const PROFILE = {
@@ -150,52 +150,118 @@ export const PASSPORT_STAMPS = [
   },
 ];
 
-export const TOOLKIT_TABS = [
-  {
-    id: 'ui',
-    label: 'UI Systems',
-    heading: 'Interface structure, layout & tokens',
-    summary: 'Designing clear hierarchy, concentric spacing, accessible contrast, and dual Light/Dark themes reviewed against real browser renders.',
-    items: [
-      { name: 'UI structure & hierarchy', note: 'Mobile-first flows, labels, and navigation verified on screen.', refs: 'Kuro · UDM-RADAR · StudyQuest · Portfolio Hub' },
-      { name: 'HTML & CSS architecture', note: 'Semantic landmarks, custom properties, and responsive layouts with zero build step.', refs: 'Portfolio Hub · Paper Desk · StudyQuest' },
-      { name: 'Editorial & hardware craft', note: 'Self-hosted typography, restrained motion, and tactile interaction states.', refs: 'Portfolio Hub · Explore CRT · Kuro' },
-    ],
-  },
-  {
-    id: 'frontend',
-    label: 'Front-End',
-    heading: 'Interactive interfaces & 3D web scenes',
-    summary: 'Building responsive vanilla JS, React/Next.js, and dynamically loaded Three.js scenes with reduced-motion fallbacks and 0 FPS sleep.',
-    items: [
-      { name: 'JavaScript & ES modules', note: 'State handling, pointer physics, accessible dialogs, and DOM teleportation.', refs: 'Portfolio Hub · StudyQuest · Paper Desk' },
-      { name: 'Next.js · React · TypeScript', note: 'App Router interfaces, Kuro Studio controls, and Mini PCS batch workflows.', refs: 'Kuro · Mini PCS' },
-      { name: 'Three.js / WebGL', note: 'Lazy-loaded procedural 3D hardware and plush guides with 0 FPS idle sleep.', refs: 'Kuro · Explore CRT · Paper Desk Kiosk' },
-    ],
-  },
-  {
-    id: 'qa',
-    label: 'QA & Testing',
-    heading: 'Workflow verification & defect rigor',
-    summary: 'Testing positive, negative, boundary, and security paths in headless Chromium and reproducing issues with concrete steps and evidence.',
-    items: [
-      { name: 'Manual & Chromium QA', note: 'Cross-viewport checks, keyboard focus traps, overflow assertions, and console cleanliness.', refs: 'Kuro (14/14 checks) · QA Assessment · UDM-RADAR' },
-      { name: 'Test design & API validation', note: 'Negative auth checks, required fields, malformed JSON, and prompt-injection tests.', refs: 'Kuro (30/30 suites · 8/8 injection) · QA Assessment' },
-      { name: 'Prompt structuring & review', note: 'Nonce fencing, strict output schemas, and verifying every generated line before shipping.', refs: 'Kuro · StudyQuest · Mini PCS' },
-    ],
-  },
-  {
-    id: 'integration',
-    label: 'Integration',
-    heading: 'APIs, data pipelines & deployment',
-    summary: 'Connecting front-end tools to structured AI pipelines, relational databases, and static/serverless hosting with zero leaked credentials.',
-    items: [
-      { name: 'AI APIs & Zod validation', note: 'Gemini, Deepgram Aura-2 TTS, and Groq failover with strict schema repair.', refs: 'Kuro · StudyQuest' },
-      { name: 'PHP · MySQL · Python · Airtable', note: 'Capstone portals, decision-tree estimates, Django apps, and Airtable batch flows.', refs: 'UDM-RADAR · StudyQuest · Mini PCS' },
-      { name: 'Git, GitHub & Vercel', note: 'Isolated worktrees, clean PR reviews, root rewrites, and 308 redirects.', refs: 'Portfolio Hub · Kuro · UDM-RADAR' },
-    ],
-  },
+export const NOTEBOOK_BOOKMARKS = [
+  { spread: 1, label: 'Passport & Diary', tone: 'crimson' },
+  { spread: 2, label: 'UI & Front-End', tone: 'cobalt' },
+  { spread: 3, label: 'QA & Systems', tone: 'verified' },
 ];
+
+export const NOTEBOOK_PAGES = {
+  ui: {
+    pageNo: '03',
+    heading: '01 · UI Systems & Layout Craft',
+    summary: 'Structured visual hierarchy, concentric spacing, accessible contrast, and dual themes checked in real browsers.',
+    items: [
+      {
+        name: 'Kuro',
+        note: 'Broadcast studio UI controls, multi-host framing, 6 art styles, and 9:16 mobile stage layout.',
+        refs: 'Next.js 16 · Tailwind · Studio UX',
+      },
+      {
+        name: 'Portfolio Hub',
+        note: 'Zero-build dual-theme design tokens (Dark Ink & Light Drafting Paper) with 4px spacing grid.',
+        refs: 'DESIGN.md · Semantic HTML · CSS',
+      },
+      {
+        name: 'UDM-RADAR',
+        note: 'Role-specific portal flows separating recorded Prelim/Midterm grades from advisory projections.',
+        refs: 'Advisory UX · Faculty & Student Views',
+      },
+      {
+        name: 'StudyQuest',
+        note: 'Clear chapter milestones, progress states, XP counters, and recovery views across learning paths.',
+        refs: 'Course Forge · UI Direction',
+      },
+    ],
+  },
+  frontend: {
+    pageNo: '04',
+    heading: '02 · Front-End & 3D Web Engineering',
+    summary: 'Responsive vanilla ES modules, React/Next.js apps, and lazy-loaded Three.js scenes with 0 FPS idle sleep.',
+    items: [
+      {
+        name: 'Portfolio Hub',
+        note: 'Zero-bundler static ES modules, root rewrites, smooth scroll-driven polish, and reduced-motion parity.',
+        refs: 'Vanilla JS · CSS · Vercel Routes',
+      },
+      {
+        name: 'Kuro',
+        note: 'Client-side studio controls, strict Zod form validation, real-time stage state, and 3D plush guide.',
+        refs: 'React · TypeScript · Three.js',
+      },
+      {
+        name: 'Explore CRT',
+        note: 'Retro 3D/2D CRT workstation shell with scoped iframe embeds and floppy-bay Sandbox easter egg.',
+        refs: 'Three.js · Lazy WebGL · 0 FPS Sleep',
+      },
+      {
+        name: 'Paper Desk',
+        note: 'Homography-locked 3D print kiosk, canvas scratch foil, colliding wads physics, and quarter-fold sheet.',
+        refs: 'Three.js r170 · Canvas · Pointer Physics',
+      },
+    ],
+  },
+  qa: {
+    pageNo: '05',
+    heading: '03 · QA, Accessibility & Browser Verification',
+    summary: 'Positive, negative, boundary, and injection testing in headless Chromium with reproducible evidence.',
+    items: [
+      {
+        name: 'Kuro',
+        note: '30/30 suites (500+ assertions), 14/14 Chromium QA checks (0 errors, 0px overflow at 320px), and 8/8 prompt-injection defenses.',
+        refs: '30/30 Suites · 14/14 QA · 8/8 Injection',
+      },
+      {
+        name: 'Portfolio Hub',
+        note: 'Verified across 320px–1920px viewports, 400% zoom legibility, keyboard focus rings, and prefers-reduced-motion.',
+        refs: '320px–1920px · 400% Zoom · Reduced Motion',
+      },
+      {
+        name: 'DevPath',
+        note: 'Decision-graph schema validation and engine logic tests ensuring zero broken trade-off links.',
+        refs: '283/283 Validation · 24/24 Engine',
+      },
+    ],
+    footnote: 'Every verification figure above links directly to committed test scripts or source repository checks.',
+  },
+  systems: {
+    pageNo: '06',
+    heading: '04 · Systems Integration & AI Workflows',
+    summary: 'Connecting front-end interfaces to failover AI pipelines, audio/video encoders, databases, and hosting.',
+    items: [
+      {
+        name: 'Kuro',
+        note: '3-tier AI failover (Gemini 3.8 → 3.5 Lite → Groq), Deepgram Aura-2 24 kHz WAV, WebCodecs MP4 export, and IndexedDB PWA.',
+        refs: '3-Tier Failover · Aura-2 · WebCodecs · PWA',
+      },
+      {
+        name: 'UDM-RADAR',
+        note: 'Relational academic records paired with a Python decision-tree estimate component behind PHP endpoints.',
+        refs: 'PHP · MySQL · Python',
+      },
+      {
+        name: 'StudyQuest',
+        note: 'Server-rendered chapter generation workflow managing uploaded materials, reviews, and progression records.',
+        refs: 'Django · Python · JavaScript',
+      },
+      {
+        name: 'Mini PCS',
+        note: 'Mobile-first production-control batch workflow bridging typed UI forms with live Airtable tables.',
+        refs: 'Next.js · TypeScript · Airtable',
+      },
+    ],
+  },
+};
 
 export const SCRAPBOOK_DRAFTS = [
   {

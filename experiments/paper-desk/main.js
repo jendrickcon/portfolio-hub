@@ -1,11 +1,12 @@
-// Paper Desk Prototype — Iteration 2 Main Controller
-// Acts 1–5 + Fixed-Height Scratch Foil + 3D Book Flip + Passport/Diary + Colliding Wads + Pannable Résumé Finale
+// Paper Desk Prototype — Iteration 3 Main Controller
+// Seamless Act 1->2 Crossfade + Large 3D Book Flip + Aged Passport & 3 Real Spreads + Colliding Wads + Big Quarter-Fold Résumé
 
 import {
   PROFILE,
   FLAGSHIPS,
   PASSPORT_STAMPS,
-  TOOLKIT_TABS,
+  NOTEBOOK_BOOKMARKS,
+  NOTEBOOK_PAGES,
   SCRAPBOOK_DRAFTS,
   EXPERIMENT_CLIPPINGS,
 } from './desk-data.js';
@@ -32,8 +33,7 @@ const state = {
   scratchedProjects: { kuro: false, 'udm-radar': false, studyquest: false },
   verifiedStamps: new Set(),
   selectedStampId: null,
-  toolkitFlipped: false,
-  activeToolkitTab: 'ui',
+  notebookSpread: 1,
   unfoldedWads: new Set(),
   openWadId: null,
   envelopeOpen: false,
@@ -73,17 +73,25 @@ const el = {
   kioskHint: document.getElementById('kiosk-hint-text'),
   // Act 2
   broadsheetArticles: document.getElementById('broadsheet-articles'),
+  angledBookTrigger: document.getElementById('angled-book-trigger'),
   // Act 3
+  notebookBookmarks: document.getElementById('notebook-bookmarks'),
+  notebookSpread: document.getElementById('notebook-spread'),
+  nbPages: [
+    document.getElementById('nb-page-1'),
+    document.getElementById('nb-page-2'),
+    document.getElementById('nb-page-3'),
+    document.getElementById('nb-page-4'),
+    document.getElementById('nb-page-5'),
+    document.getElementById('nb-page-6'),
+  ],
+  nbPage3Content: document.getElementById('nb-page-3-content'),
+  nbPage4Content: document.getElementById('nb-page-4-content'),
+  nbPage5Content: document.getElementById('nb-page-5-content'),
+  nbPage6Content: document.getElementById('nb-page-6-content'),
   passportStampField: document.getElementById('passport-stamp-field'),
   diaryList: document.getElementById('diary-entries-list'),
   diaryVerifiedCount: document.getElementById('diary-verified-count'),
-  nbFlipLeaf: document.getElementById('nb-flip-leaf'),
-  nbFaceDiary: document.getElementById('nb-face-diary'),
-  nbFaceToolkit: document.getElementById('nb-face-toolkit'),
-  curlToToolkit: document.getElementById('curl-to-toolkit'),
-  curlToDiary: document.getElementById('curl-to-diary'),
-  toolkitTabs: document.getElementById('toolkit-tabs'),
-  toolkitPanel: document.getElementById('toolkit-panel'),
   // Act 4
   wadsArena: document.getElementById('wads-arena'),
   wadUnfoldOverlay: document.getElementById('wad-unfold-overlay'),
@@ -123,6 +131,10 @@ let scratchControllers = [];
 let wadsController = null;
 let clippingsController = null;
 let lastFocusedBeforeHub = null;
+let kioskCrossfadeTimer = null;
+let bookFlipTimer = null;
+let bookHideTimer = null;
+let nbTurnTimer = null;
 
 const announce = (msg) => {
   if (!el.live) return;
@@ -135,7 +147,7 @@ window.__PAPER_DESK_STATE__ = () => ({
   hubOpen: state.hubOpen,
   scratchedProjects: { ...state.scratchedProjects },
   verifiedStamps: Array.from(state.verifiedStamps),
-  toolkitFlipped: state.toolkitFlipped,
+  notebookSpread: state.notebookSpread,
   unfoldedWads: Array.from(state.unfoldedWads),
   openWadId: state.openWadId,
   envelopeOpen: state.envelopeOpen,
@@ -177,8 +189,17 @@ function syncHubMemory() {
     : 'Contact & Résumé';
 }
 
+function clearTransitionTimers() {
+  if (kioskCrossfadeTimer) { clearTimeout(kioskCrossfadeTimer); kioskCrossfadeTimer = null; }
+  if (bookFlipTimer) { clearTimeout(bookFlipTimer); bookFlipTimer = null; }
+  if (bookHideTimer) { clearTimeout(bookHideTimer); bookHideTimer = null; }
+  el.acts.kiosk.classList.remove('is-crossfading-under');
+  el.acts.newspaper.classList.remove('is-crossfading-in', 'is-crossfade-visible');
+}
+
 function showAct(actId, { playBookFlip = false, scrollTop = true } = {}) {
   if (!el.acts[actId]) return;
+  clearTransitionTimers();
 
   const commit = () => {
     state.activeAct = actId;
@@ -222,17 +243,65 @@ function showAct(actId, { playBookFlip = false, scrollTop = true } = {}) {
   if (actId === 'notebook' && playBookFlip && !isReducedMotion()) {
     el.bookFlipStage.hidden = false;
     el.bookFlipStage.setAttribute('aria-hidden', 'false');
-    setTimeout(() => {
+    bookFlipTimer = setTimeout(() => {
+      bookFlipTimer = null;
       commit();
-      setTimeout(() => {
+      bookHideTimer = setTimeout(() => {
+        bookHideTimer = null;
         el.bookFlipStage.hidden = true;
         el.bookFlipStage.setAttribute('aria-hidden', 'true');
-      }, 160);
-    }, 620);
+      }, 190);
+    }, 640);
     return;
   }
 
   commit();
+}
+
+function crossfadeKioskToNewspaper() {
+  clearTransitionTimers();
+  if (isReducedMotion()) {
+    showAct('newspaper');
+    return;
+  }
+
+  state.activeAct = 'newspaper';
+  document.body.dataset.activeAct = 'newspaper';
+  window.scrollTo({ top: 0, behavior: 'auto' });
+
+  el.acts.kiosk.hidden = false;
+  el.acts.kiosk.classList.add('is-crossfading-under');
+
+  el.acts.newspaper.hidden = false;
+  el.acts.newspaper.classList.add('is-active', 'is-crossfading-in');
+
+  Object.entries(el.acts).forEach(([id, section]) => {
+    if (id !== 'kiosk' && id !== 'newspaper') {
+      section.hidden = true;
+      section.classList.remove('is-active');
+    }
+  });
+
+  el.miniNav.hidden = false;
+  el.miniNav.querySelectorAll('[data-go-act]').forEach((btn) => {
+    if (btn.dataset.goAct === 'newspaper') btn.setAttribute('aria-current', 'step');
+    else btn.removeAttribute('aria-current');
+  });
+
+  requestAnimationFrame(() => scratchControllers.forEach((c) => c.repaintIfPristine()));
+  void el.acts.newspaper.offsetWidth;
+  requestAnimationFrame(() => {
+    el.acts.newspaper.classList.add('is-crossfade-visible');
+  });
+
+  kioskCrossfadeTimer = setTimeout(() => {
+    kioskCrossfadeTimer = null;
+    el.acts.kiosk.hidden = true;
+    el.acts.kiosk.classList.remove('is-active', 'is-crossfading-under');
+    el.acts.newspaper.classList.remove('is-crossfading-in', 'is-crossfade-visible');
+    kioskController?.pause();
+    announce('Opened station: newspaper');
+  }, 200);
 }
 
 function openHub(reason = 'manual') {
@@ -339,11 +408,15 @@ async function initKiosk() {
     kioskController = await createKioskScene({
       canvas: el.kioskCanvas,
       overlayEl: el.kioskOverlay,
+      getTargetBroadsheetRect: () => {
+        const w = Math.min(980, Math.max(280, window.innerWidth - 32));
+        return { width: w, topY: 68 };
+      },
       onHardwarePrint: () => triggerKioskPrint(),
       onStageChange: (stage) => setKioskScreenPrinting(stage),
       onSequenceComplete: () => {
         el.kioskSkipAnimBtn.hidden = true;
-        showAct('newspaper');
+        crossfadeKioskToNewspaper();
       },
       onFallbackRequired: (reason) => activateKioskFallback(reason),
     });
@@ -385,7 +458,7 @@ function buildBroadsheet() {
           </div>
         </div>
         <figure class="taped-photo">
-          <img src="${p.image}" alt="${p.imageAlt}" width="640" height="400" loading="eager" decoding="async">
+          <img src="${p.image}" alt="${p.imageAlt}" width="640" height="400" loading="eager" decoding="async" draggable="false">
           <figcaption>${p.title} · verified capture · ${p.limit}</figcaption>
         </figure>
       </div>
@@ -439,11 +512,89 @@ function buildPassportStampSvg(st) {
     </svg>`;
 }
 
+function renderNotebookPage(container, pageData, toneClass = '') {
+  if (!container || !pageData) return;
+  container.innerHTML = `
+    <header class="nb-page-head">
+      <h2>${pageData.heading}</h2>
+      <span class="nb-serial">PAGE ${pageData.pageNo}</span>
+    </header>
+    <p class="nb-page-summary">${pageData.summary}</p>
+    <div class="toolkit-list">
+      ${pageData.items
+        .map(
+          (it) => `
+        <div class="toolkit-row ${toneClass}">
+          <strong>${it.name}</strong>
+          <p>${it.note}</p>
+          <span>${it.refs}</span>
+        </div>`
+        )
+        .join('')}
+    </div>
+    ${pageData.footnote ? `<p class="nb-qa-footnote">${pageData.footnote}</p>` : ''}
+  `;
+}
+
+function setNotebookSpread(target) {
+  const spread = Math.max(1, Math.min(3, Number(target) || 1));
+  if (spread === state.notebookSpread && el.notebookSpread.dataset.spread === String(spread)) return;
+  state.notebookSpread = spread;
+  el.notebookSpread.dataset.spread = String(spread);
+
+  if (!isReducedMotion()) {
+    el.notebookSpread.classList.add('is-turning');
+    if (nbTurnTimer) clearTimeout(nbTurnTimer);
+    nbTurnTimer = setTimeout(() => {
+      el.notebookSpread.classList.remove('is-turning');
+      nbTurnTimer = null;
+    }, 680);
+  }
+
+  el.notebookBookmarks.querySelectorAll('.nb-bookmark-tab').forEach((tab) => {
+    if (Number(tab.dataset.bookmark) === spread) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  });
+
+  const visiblePages =
+    spread === 1 ? new Set([1, 2]) : spread === 2 ? new Set([3, 4]) : new Set([5, 6]);
+  el.nbPages.forEach((pg, idx) => {
+    if (!pg) return;
+    pg.setAttribute('aria-hidden', String(!visiblePages.has(idx + 1)));
+  });
+
+  const names = {
+    1: 'Spread 1: Aged Developer Passport and Journey Diary',
+    2: 'Spread 2: UI Systems and Front-End Engineering',
+    3: 'Spread 3: QA Verification and Systems Integration',
+  };
+  announce(`Turned notebook to ${names[spread]}`);
+}
+
 function buildPassportAndDiary() {
   const todayLabel = formatTodaySealDate();
 
+  // Render 3 protruding top-edge ribbon/paper-tab bookmarks
+  NOTEBOOK_BOOKMARKS.forEach((bm) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nb-bookmark-tab';
+    btn.dataset.bookmark = String(bm.spread);
+    btn.dataset.tone = bm.tone;
+    btn.textContent = bm.label;
+    if (bm.spread === 1) btn.setAttribute('aria-current', 'page');
+    btn.addEventListener('click', () => setNotebookSpread(bm.spread));
+    el.notebookBookmarks.appendChild(btn);
+  });
+
+  // Populate rich graph-paper Toolkit Pages 3, 4, 5, 6 (Zero toolkit tab buttons)
+  renderNotebookPage(el.nbPage3Content, NOTEBOOK_PAGES.ui);
+  renderNotebookPage(el.nbPage4Content, NOTEBOOK_PAGES.frontend);
+  renderNotebookPage(el.nbPage5Content, NOTEBOOK_PAGES.qa, 'tone-qa');
+  renderNotebookPage(el.nbPage6Content, NOTEBOOK_PAGES.systems, 'tone-sys');
+
   PASSPORT_STAMPS.forEach((st) => {
-    // Left Passport: pre-existing weathered rubber stamp — NAME ONLY!
+    // Left Passport: pre-existing weathered rubber stamp — NAME ONLY
     const stampBtn = document.createElement('button');
     stampBtn.type = 'button';
     stampBtn.className = `visa-stamp-btn shape-${st.shape}`;
@@ -473,8 +624,7 @@ function buildPassportAndDiary() {
       const isNew = !state.verifiedStamps.has(st.id);
       state.verifiedStamps.add(st.id);
 
-      // Ensure right page faces Journey Diary when clicking a Left Passport stamp
-      if (state.toolkitFlipped) setToolkitFlip(false);
+      if (state.notebookSpread !== 1) setNotebookSpread(1);
 
       el.passportStampField.querySelectorAll('.visa-stamp-btn').forEach((b) =>
         b.classList.toggle('is-active', b.dataset.stampId === st.id)
@@ -513,51 +663,9 @@ function buildPassportAndDiary() {
     stampBtn.addEventListener('click', verifyStamp);
   });
 
-  // 4 Masking-Tape Toolkit Tabs on Face B
-  const renderToolkitPanel = (tabId) => {
-    const tab = TOOLKIT_TABS.find((t) => t.id === tabId) || TOOLKIT_TABS[0];
-    state.activeToolkitTab = tab.id;
-    el.toolkitTabs.querySelectorAll('.tape-tab-btn').forEach((b) =>
-      b.setAttribute('aria-selected', String(b.dataset.tabId === tab.id))
-    );
-    el.toolkitPanel.innerHTML = `
-      <h3>${tab.heading}</h3>
-      <p>${tab.summary}</p>
-      <div class="toolkit-list">
-        ${tab.items
-          .map(
-            (it) => `
-          <div class="toolkit-row">
-            <strong>${it.name}</strong>
-            <p>${it.note}</p>
-            <span>${it.refs}</span>
-          </div>`
-          )
-          .join('')}
-      </div>`;
-  };
-  TOOLKIT_TABS.forEach((tab) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tape-tab-btn';
-    btn.role = 'tab';
-    btn.dataset.tabId = tab.id;
-    btn.textContent = tab.label;
-    btn.addEventListener('click', () => renderToolkitPanel(tab.id));
-    el.toolkitTabs.appendChild(btn);
-  });
-  renderToolkitPanel('ui');
-
-  // 3D Page Flip Curl Controls (Click OR diagonal drag >= 36px)
-  const setToolkitFlip = (flip) => {
-    state.toolkitFlipped = flip;
-    el.nbFlipLeaf.classList.toggle('is-flipped', flip);
-    el.nbFaceDiary.setAttribute('aria-hidden', String(flip));
-    el.nbFaceToolkit.setAttribute('aria-hidden', String(!flip));
-    announce(flip ? 'Flipped page to Project-Linked Toolkit' : 'Flipped page back to Journey Diary');
-  };
-
-  const bindCurlGesture = (btn, targetFlip) => {
+  // Bind all 4 bent 3D dog-ear page curls (drag >= 36px OR single click)
+  const bindCurlGesture = (btn) => {
+    const targetSpread = Number(btn.dataset.curlTarget);
     let down = false;
     let sx = 0;
     let sy = 0;
@@ -567,27 +675,28 @@ function buildPassportAndDiary() {
       dragged = false;
       sx = e.clientX;
       sy = e.clientY;
-      btn.setPointerCapture?.(e.pointerId);
+      try { btn.setPointerCapture?.(e.pointerId); } catch {}
     });
     btn.addEventListener('pointermove', (e) => {
       if (!down) return;
-      const dist = Math.hypot(e.clientX - sx, e.clientY - sy);
-      if (dist >= 36) {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) >= 36) {
         dragged = true;
         down = false;
-        setToolkitFlip(targetFlip);
+        setNotebookSpread(targetSpread);
       }
     });
     btn.addEventListener('pointerup', () => { down = false; });
     btn.addEventListener('pointercancel', () => { down = false; });
     btn.addEventListener('click', () => {
-      if (!dragged) setToolkitFlip(targetFlip);
+      if (!dragged) setNotebookSpread(targetSpread);
       dragged = false;
     });
   };
 
-  bindCurlGesture(el.curlToToolkit, true);
-  bindCurlGesture(el.curlToDiary, false);
+  document.querySelectorAll('[data-curl-target]').forEach(bindCurlGesture);
+  document.querySelectorAll('[data-spread-go]').forEach((btn) =>
+    btn.addEventListener('click', () => setNotebookSpread(Number(btn.dataset.spreadGo)))
+  );
 }
 
 /* ============================================================
@@ -635,7 +744,7 @@ function buildScrapbook() {
         </div>
         <button type="button" class="desk-btn-secondary" id="refold-wad-btn">Refold into Wad</button>
       </div>
-      ${draft.image ? `<img class="draft-card-img" src="${draft.image}" alt="${draft.imageAlt}" loading="eager">` : ''}
+      ${draft.image ? `<img class="draft-card-img" src="${draft.image}" alt="${draft.imageAlt}" loading="eager" draggable="false">` : ''}
       <p>${draft.summary}</p>
       <p class="draft-card-note">${draft.note}</p>
       <div class="draft-actions">
@@ -682,7 +791,7 @@ function buildScrapbook() {
     card.dataset.clippingId = item.id;
     const mediaHtml = item.isCrtBadge
       ? `<div class="clipping-crt-art"><span>CRT WORKSTATION</span><span>3D / 2D SHELL</span></div>`
-      : `<img src="${item.image}" alt="${item.imageAlt}" width="320" height="180" loading="eager" decoding="async">`;
+      : `<img src="${item.image}" alt="${item.imageAlt}" width="320" height="180" loading="eager" decoding="async" draggable="false">`;
     card.innerHTML = `
       <span class="clipping-tape" aria-hidden="true"></span>
       <div class="clipping-img-wrap">${mediaHtml}</div>
@@ -701,16 +810,65 @@ function buildScrapbook() {
 }
 
 /* ============================================================
-   ACT 5 — ENVELOPE -> PEEK -> EXTRACT/UNFOLD -> CAMERA FOLLOW & PAN
+   ACT 5 — SEAMLESS ENVELOPE -> QUARTER-FOLD RÉSUMÉ (760×984) -> PAN
    ============================================================ */
+function getAct5FocusTarget(kind = 'both') {
+  const vw = window.innerWidth;
+  if (vw <= 960) {
+    if (kind === 'resume') return { x: 0, y: -320 };
+    return { x: 0, y: 0 };
+  }
+  if (kind === 'letter') return { x: 0, y: 0 };
+  if (kind === 'resume') return { x: vw >= 1380 ? -400 : -520, y: -70 };
+  return { x: vw >= 1380 ? -400 : -520, y: -70 };
+}
+
+function getAct5PanBounds() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const margin = 96;
+  const bottomBar = 92;
+
+  if (!state.resumeExtracted) {
+    return { minX: -280, maxX: 280, minY: -220, maxY: 220 };
+  }
+
+  if (vw <= 960) {
+    const rw = Math.min(620, vw - 24);
+    const rh = rw * 1.2947 + 116;
+    const minY = -(230 + rh - vh / 2 + bottomBar);
+    const maxY = 190 + vh / 2 - margin;
+    const halfSpan = Math.max(200, Math.round(rw * 0.55));
+    return {
+      minX: -halfSpan,
+      maxX: halfSpan,
+      minY: Math.min(-360, Math.round(minY)),
+      maxY: Math.max(220, Math.round(maxY)),
+    };
+  }
+
+  // World bounds: Letter x=-270..270, y=-260..190 | Résumé x=318..1078, y=-270..836
+  const worldLeft = -270;
+  const worldRight = 1078;
+  const worldTop = -270;
+  const worldBottom = 836;
+  const minX = Math.round(vw / 2 - worldRight - margin);
+  const maxX = Math.round(-vw / 2 - worldLeft + margin);
+  const minY = Math.round(vh / 2 - worldBottom - bottomBar);
+  const maxY = Math.round(-vh / 2 - worldTop + margin);
+
+  return {
+    minX: Math.min(minX, -760),
+    maxX: Math.max(maxX, 460),
+    minY: Math.min(minY, -620),
+    maxY: Math.max(maxY, 320),
+  };
+}
+
 function applyAct5Camera(x, y, instant = false) {
-  const narrow = window.innerWidth <= 720;
-  const minX = narrow ? -260 : -760;
-  const maxX = narrow ? 260 : 420;
-  const minY = narrow ? -680 : -460;
-  const maxY = narrow ? 360 : 380;
-  const cx = Math.max(minX, Math.min(maxX, x));
-  const cy = Math.max(minY, Math.min(maxY, y));
+  const b = getAct5PanBounds();
+  const cx = Math.max(b.minX, Math.min(b.maxX, x));
+  const cy = Math.max(b.minY, Math.min(b.maxY, y));
   state.cam.x = cx;
   state.cam.y = cy;
   if (instant || isReducedMotion()) {
@@ -729,7 +887,7 @@ function buildAirmail() {
     el.envClosedFront.hidden = true;
     el.envOpenLetter.hidden = false;
     el.foldedResumePeek.hidden = false;
-    announce('Airmail envelope opened. Folded résumé peeking at top edge.');
+    announce('Airmail envelope opened. Quarter-fold résumé peeking from envelope pocket.');
   });
 
   const extractResume = () => {
@@ -738,30 +896,35 @@ function buildAirmail() {
     el.foldedResumePeek.hidden = true;
     el.unfoldedResumeSheet.hidden = false;
 
+    const focus = getAct5FocusTarget('resume');
+
     if (isReducedMotion()) {
-      el.unfoldedResumeSheet.classList.remove('is-extracting', 'is-folded');
-      const narrow = window.innerWidth <= 720;
-      applyAct5Camera(narrow ? 0 : -220, narrow ? -260 : 0, true);
-      announce('Résumé unfolded beside email letter.');
+      el.unfoldedResumeSheet.classList.remove('is-extracting', 'is-folded-x', 'is-folded-y');
+      applyAct5Camera(focus.x, focus.y, true);
+      announce('Quarter-fold résumé unfolded beside email letter.');
       return;
     }
 
-    // Step 1: start folded near envelope pocket
-    el.unfoldedResumeSheet.classList.add('is-extracting', 'is-folded');
+    // Start compact near envelope mouth, folded both horizontally and vertically
+    el.unfoldedResumeSheet.classList.add('is-extracting', 'is-folded-x', 'is-folded-y');
     void el.unfoldedResumeSheet.offsetWidth;
 
-    // Step 2: slide right beside the open Email Letter + follow camera smoothly
+    // Slide out right beside open Email Letter + simultaneous smooth camera follow
     requestAnimationFrame(() => {
       el.unfoldedResumeSheet.classList.remove('is-extracting');
-      const narrow = window.innerWidth <= 720;
-      applyAct5Camera(narrow ? 0 : -220, narrow ? -290 : 0, false);
+      applyAct5Camera(focus.x, focus.y, false);
     });
 
-    // Step 3: slowly unfold horizontal tri-fold panels once cleared from pocket
+    // Stage A — Horizontal unfold (~420ms)
     setTimeout(() => {
-      el.unfoldedResumeSheet.classList.remove('is-folded');
-      announce('Résumé extracted and unfolded beside the email letter.');
-    }, 520);
+      el.unfoldedResumeSheet.classList.remove('is-folded-x');
+    }, 180);
+
+    // Stage B — Vertical unfold (~480ms)
+    setTimeout(() => {
+      el.unfoldedResumeSheet.classList.remove('is-folded-y');
+      announce('Big quarter-fold résumé unfolded. Drag anywhere to pan across the sheet and letter.');
+    }, 620);
   };
 
   el.foldedResumePeek.addEventListener('click', extractResume);
@@ -789,51 +952,87 @@ function buildAirmail() {
     announce(`Copied ${PROFILE.email} to clipboard`);
   });
 
-  // Free-grab desk camera panning across Résumé and nearby Email Letter
-  let panning = false;
+  // Block native browser PNG ghost-drag everywhere inside Act 5
+  el.act5Viewport.addEventListener('dragstart', (e) => e.preventDefault());
+
+  // Pan anywhere (including directly over the big Résumé image!), while clicks (< 6px) pass cleanly to buttons & links
+  const DRAG_THRESHOLD = 6;
+  let pointerDown = false;
+  let isPanning = false;
+  let activePointerId = null;
+  let suppressClickAfterPan = false;
   let px = 0;
   let py = 0;
   let origX = 0;
   let origY = 0;
 
   el.act5Viewport.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button, a')) return;
-    panning = true;
+    if (e.button !== 0 || e.target.closest('.act5-controls-bar')) return;
+    pointerDown = true;
+    isPanning = false;
+    suppressClickAfterPan = false;
+    activePointerId = e.pointerId;
     px = e.clientX;
     py = e.clientY;
     origX = state.cam.x;
     origY = state.cam.y;
-    el.act5Viewport.classList.add('is-panning');
-    el.act5Viewport.setPointerCapture?.(e.pointerId);
   });
 
   el.act5Viewport.addEventListener('pointermove', (e) => {
-    if (!panning) return;
-    applyAct5Camera(origX + (e.clientX - px), origY + (e.clientY - py), true);
+    if (!pointerDown || e.pointerId !== activePointerId) return;
+    const dx = e.clientX - px;
+    const dy = e.clientY - py;
+    if (!isPanning) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      isPanning = true;
+      suppressClickAfterPan = true;
+      el.act5Viewport.classList.add('is-panning');
+      try { el.act5Viewport.setPointerCapture?.(e.pointerId); } catch {}
+    }
+    applyAct5Camera(origX + dx, origY + dy, true);
   });
 
   const endPan = () => {
-    if (!panning) return;
-    panning = false;
+    if (!pointerDown && !isPanning) return;
+    pointerDown = false;
+    isPanning = false;
+    activePointerId = null;
     el.act5Viewport.classList.remove('is-panning');
+    if (suppressClickAfterPan) {
+      setTimeout(() => { suppressClickAfterPan = false; }, 40);
+    }
   };
   el.act5Viewport.addEventListener('pointerup', endPan);
   el.act5Viewport.addEventListener('pointercancel', endPan);
+  el.act5Viewport.addEventListener(
+    'click',
+    (e) => {
+      if (suppressClickAfterPan) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClickAfterPan = false;
+      }
+    },
+    true
+  );
 
   // Quick camera focus buttons
-  el.camFocusLetter.addEventListener('click', () => applyAct5Camera(0, 0, false));
+  el.camFocusLetter.addEventListener('click', () => {
+    const t = getAct5FocusTarget('letter');
+    applyAct5Camera(t.x, t.y, false);
+  });
   el.camFocusResume.addEventListener('click', () => {
     if (!state.envelopeOpen) el.openEnvelopeBtn.click();
     if (!state.resumeExtracted) {
       extractResume();
     } else {
-      const narrow = window.innerWidth <= 720;
-      applyAct5Camera(narrow ? 0 : -520, narrow ? -440 : 0, false);
+      const t = getAct5FocusTarget('resume');
+      applyAct5Camera(t.x, t.y, false);
     }
   });
   el.camResetView.addEventListener('click', () => {
-    const narrow = window.innerWidth <= 720;
-    applyAct5Camera(state.resumeExtracted && !narrow ? -220 : 0, 0, false);
+    const t = state.resumeExtracted ? getAct5FocusTarget('both') : { x: 0, y: 0 };
+    applyAct5Camera(t.x, t.y, false);
   });
 }
 
@@ -870,6 +1069,34 @@ function bindGlobalControls() {
   document.querySelectorAll('[data-open-hub]').forEach((btn) =>
     btn.addEventListener('click', () => openHub('button'))
   );
+  // Large Act 2 angled 3D book: click OR drag cover left to open Act 3
+  if (el.angledBookTrigger) {
+    let bookDown = false;
+    let bookStartX = 0;
+    let bookDragged = false;
+    el.angledBookTrigger.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      bookDown = true;
+      bookDragged = false;
+      bookStartX = e.clientX;
+      try { el.angledBookTrigger.setPointerCapture?.(e.pointerId); } catch {}
+    });
+    el.angledBookTrigger.addEventListener('pointermove', (e) => {
+      if (!bookDown) return;
+      if (bookStartX - e.clientX >= 42) {
+        bookDragged = true;
+        bookDown = false;
+        showAct('notebook', { playBookFlip: true });
+      }
+    });
+    el.angledBookTrigger.addEventListener('pointerup', () => { bookDown = false; });
+    el.angledBookTrigger.addEventListener('pointercancel', () => { bookDown = false; });
+    el.angledBookTrigger.addEventListener('click', () => {
+      if (!bookDragged) showAct('notebook', { playBookFlip: true });
+      bookDragged = false;
+    });
+  }
+
   document.querySelectorAll('[data-handoff]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const target = btn.dataset.handoff;

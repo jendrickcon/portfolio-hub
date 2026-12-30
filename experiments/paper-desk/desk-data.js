@@ -211,8 +211,8 @@ export const NOTEBOOK_PAGES = {
       },
       {
         name: 'Paper Desk',
-        note: 'Homography-locked 3D print kiosk, canvas scratch foil, colliding wads physics, and quarter-fold sheet.',
-        refs: 'Three.js r170 · Canvas · Pointer Physics',
+        note: 'Persistent Three.js walnut studio desk, 3D print kiosk, curved leaf-turn hardcover book, and GPU-projected surfaces.',
+        refs: 'Three.js r170 · Canvas · GPU Projection',
       },
     ],
   },

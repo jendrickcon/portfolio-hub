@@ -133,6 +133,35 @@ Position the **real 3D Striped Airmail Envelope** directly below Act 4 on the wa
 
 ---
 
+## 5B. CONTINUOUS SCROLL-DETENT RAIL (ACT 2 → PAUSE → BOOK COVER → BOOK PAGES → PAUSE → ACT 4 → PAUSE → ACT 5)
+
+In addition to clicking physical props (`Open Book →`, page curls, shaking wads, envelope, Overhead Desk Hub, or `01–05` step pills), visitors can experience the **entire desk as one continuous scroll-driven narrative with tactile boundary pauses (detents)** so scrolling feels effortless yet never accidentally skips past a station:
+
+1. **Detent Resistance Model (`main.js` + `world-scene.js`):**
+   - Maintain a clean accumulated wheel/touch detent buffer (`detentCharge` in `[-1, 1]`, decaying smoothly back to `0` after `~260ms` of scroll inactivity so stray nudges never trigger accidental jumps).
+   - **Transition Cooldown (`~480ms` or until active camera/leaf animation settles):** Ignore residual trackpad inertia right after crossing a boundary so one brisk scroll never skips two spreads or two acts at once!
+   - **Visual Cue on the Quiet Right Scroll Rail:** Upgrade the subtle right-edge brass/cream scroll indicator into a clean **detent progress rail** showing the active station and filling a quiet hairline tension gauge (`0 → 100%`) as the visitor pushes past a boundary pause.
+2. **Exact Forward & Backward Scroll Choreography:**
+   - **Act 2 Bottom (`scrollProgress >= 0.995`) → Detent Pause #1 (`~280px` downward push):**
+     - Slight tactile pause at the bottom of StudyQuest while the giant `+22.5°` 3D book sits in the bottom-right corner; continuing to scroll down past Pause #1 smoothly **opens the stationary 3D book cover (`0° → -180°`) and rotates/glides ONLY the 3D camera onto Spread 1 (Passport & Diary)**!
+   - **Act 3 Inside the 3D Book (Page-by-Page Scroll):**
+     - Downward push (`~240px` per step, 1 leaf per deliberate push) turns **Spread 1 → Spread 2** via the real 40-segment 3D curved `turnLeaf` curl, then **Spread 2 → Spread 3**!
+     - Upward push turns **Spread 3 → Spread 2 → Spread 1**, and one more upward push at Spread 1 smoothly **closes the book cover (`-180° → 0°`) and returns the camera to Act 2 bottom**!
+   - **Act 3 Spread 3 → Detent Pause #2 (`~300px` downward push):**
+     - Slight tactile pause at Spread 3 (triggering one playful quiver burst on the 4 peeking 3D crumpled wads outside the book's bottom-right corner); pushing past Pause #2 glides **ONLY the 3D camera over to Act 4 (3D Crumpled Wads & 3D Wooden Clipboard)** while leaving the book open & stationary behind!
+     - Upward push past a boundary detent in Act 4 (when not dragging a wad or reading an unfolded sheet) glides the camera cleanly back to Act 3 Spread 3.
+   - **Act 4 → Detent Pause #3 (`~300px` downward push):**
+     - Ignored while dragging a 3D wad or inspecting an unfolded creased paper sheet (`!isDraggingWad && !unfoldedWadOpen`), and never hijacks inner scrolling if a sheet scrolls.
+     - Otherwise, downward scroll hits Pause #3 (subtly nudging the peeking 3D striped Airmail Envelope below); pushing past Pause #3 glides **ONLY the 3D camera down to Act 5 (3D Airmail Envelope)**!
+   - **Act 5 Smart Wheel Handoff (Zero Conflict With Big Résumé Panning):**
+     - At closed Act 5 Envelope: upward detent returns to Act 4; downward detent opens the 3D hinged envelope flap & peeks the 3D folded Résumé (a second downward push unfolds the big 3D Résumé beside the envelope!).
+     - Once the **big 3D Résumé is unfolded**, wheel/trackpad scrolling **seamlessly pans the 3D camera vertically down/up across the tall crisp 3D Résumé** (and only an intentional upward push past the very top edge of Act 5 returns to Act 4!).
+3. **Reduced-Motion & Touch Safety:**
+   - Under `prefers-reduced-motion: reduce`, crossing each detent snaps immediately to the target station/spread without intermediate swing animation.
+   - Never hijack horizontal scratch-off foil gestures in Act 2 or wad dragging in Act 4 (`e.target.closest('.scratch-box')` / active pointer drag stays immune).
+
+---
+
 ## 6. MANDATORY PASS 2 VERIFICATION GATE (HEADLESS CHROMIUM)
 
 Run `node --check` on every `.js` file in `experiments/paper-desk/`, run `devpath` validation (`283/283`) + engine tests (`24/24`), and execute a headless Chromium QA suite verifying:
@@ -153,9 +182,14 @@ Run `node --check` on every `.js` file in `experiments/paper-desk/`, run `devpat
    - Click 3D Envelope → assert 3D hinged flap opens (`~-176°`) and 3D folded Résumé peeks out (`> 200ms` delay).
    - Click peeking Résumé → assert compact packet measures half-width before horizontal unfold (`X` then `Y`), unfolds to **`>= 700px` projected screen width** at `1440×900` beside the open 3D Envelope, and camera smoothly follows right!
    - Drag directly on top of the big 3D Résumé AND dispatch a mouse `wheel` event → assert **real 3D camera `(camX, camZ)` pans smoothly** (`0` native PNG `dragstart`, `0px` page overflow), and `Copy email` slams `MANILA · COPIED ✓` onto the letter & 3D envelope!
-5. **Responsive, Reduced-Motion & Zero-Regression Matrix:**
+5. **Continuous Scroll-Detent Rail Proof (Pause → Break-Through → Reverse):**
+   - At Act 2 bottom (`scrollProgress >= 0.995`): dispatch a small downward wheel nudge (`80px`) → assert it **pauses on Act 2** (does NOT accidentally open the book!). Then dispatch sustained downward wheel (`>= 320px`) → assert it **breaks through Pause #1 and opens the stationary 3D book to Spread 1**!
+   - In Act 3: dispatch sustained downward wheel steps → assert **Spread 1 → Spread 2 → Spread 3** (1 spread per deliberate push, no multi-skip!), then a small nudge at Spread 3 stays on Spread 3, then sustained downward push **breaks through Pause #2 → Act 4**!
+   - In Act 4 (idle, no wad unfolded): small nudge stays on Act 4, sustained downward push **breaks through Pause #3 → Act 5**!
+   - Reverse check: upward push at Act 5 closed envelope returns to Act 4, and upward push at Spread 1 closes the book back to Act 2 bottom!
+6. **Responsive, Reduced-Motion & Zero-Regression Matrix:**
    - Verify `1920×954`, `1440×900`, `1280×800`, `390×844`, `320×667`, `prefers-reduced-motion: reduce`, plus `/?entry=0` and `/explore/`: **`0` console errors**, **`0` uncaught exceptions**, **`0` HTTP >= 400**, **`0px` horizontal overflow**, `>= 44px` mobile touch targets.
-6. **Visual Screenshot Inspection Required (Inspect EVERY PNG):**
+7. **Visual Screenshot Inspection Required (Inspect EVERY PNG):**
    - `01-act2-bottom-giant-book-1440.png` (Newspaper bottom + giant `+22.5°` 3D book)
    - `02-act3-opened-stationary-book-1440.png` (Spread 1 horizontal on screen via camera-up alignment, newspaper edge peeking under left cover, 4 shaking wads bottom-right!)
    - `03-act4-3d-wads-collision-and-clipboard-1440.png` (4 real 3D wads left + real 3D wooden clipboard with uncovered steel clip right + peeking Airmail below!)

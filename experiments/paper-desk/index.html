@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1F1611">
+  <link rel="icon" href="data:,">
+  <title>Paper Desk 3D World | Jendrick Coniconde</title>
+  <meta name="description" content="Persistent 3D warm dark walnut desk world: retro print-kiosk, scrollable Daily Enuhri broadsheet with scratch-off foil, real 3D curved-leaf hardcover Field Notebook, shaking crumpled drafts, wooden clipboard, and airmail résumé station.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-active-station="kiosk">
+  <a class="skip-link" href="#world-dom-layer">Skip to active station</a>
+  <span id="desk-live" class="sr-only" aria-live="polite" aria-atomic="true"></span>
+
+  <!-- ONE Persistent Full-Viewport WebGL Canvas (Warm Dark Walnut Studio Table) -->
+  <canvas id="paper-desk-canvas" class="paper-desk-canvas" aria-label="Interactive 3D warm dark walnut studio desk"></canvas>
+
+  <!-- Persistent Ceiling-Anchored Kraft Pull-Ribbon (>= 52px hit area & pull threshold) -->
+  <button
+    type="button"
+    id="desk-pull-ribbon"
+    class="pull-ribbon"
+    aria-label="Pull down or press to toggle Overhead 3D Desk Hub (Escape)"
+    aria-expanded="false"
+  >
+    <span class="pull-cord" aria-hidden="true"></span>
+    <span class="pull-tab">
+      <svg class="pull-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+        <circle cx="3" cy="2.5" r="1.2"/><circle cx="9" cy="2.5" r="1.2"/>
+        <circle cx="3" cy="6" r="1.2"/><circle cx="9" cy="6" r="1.2"/>
+        <circle cx="3" cy="9.5" r="1.2"/><circle cx="9" cy="9.5" r="1.2"/>
+      </svg>
+      <span id="pull-ribbon-label" class="pull-label">Pull for Desk Hub</span>
+    </span>
+  </button>
+
+  <!-- Quiet Top-Right Mini Step Dots (01-05) & Portfolio Hub Links -->
+  <nav id="act-mini-nav" class="act-mini-nav" aria-label="Desk stations and portfolio links">
+    <div class="mini-steps" role="group" aria-label="Jump to station">
+      <button type="button" data-go-station="kiosk" aria-label="Station 01: Print Kiosk" aria-current="step">01</button>
+      <button type="button" data-go-station="newspaper" aria-label="Station 02: The Daily Enuhri">02</button>
+      <button type="button" data-go-station="notebook" aria-label="Station 03: Field Notebook">03</button>
+      <button type="button" data-go-station="scrapbook" aria-label="Station 04: Drafts and Clipboard">04</button>
+      <button type="button" data-go-station="contact" aria-label="Station 05: Airmail and Résumé">05</button>
+    </div>
+    <span class="mini-sep" aria-hidden="true"></span>
+    <div class="mini-links">
+      <a href="/" class="mini-ext-link" aria-label="Classic Portfolio">Classic</a>
+      <a href="/explore/" class="mini-ext-link" aria-label="Explore CRT Hub">CRT Hub</a>
+    </div>
+  </nav>
+
+  <!-- Overhead 3D Desk Hub HUD Topbar (shown only when camera is overhead in Hub) -->
+  <header id="hub-hud-bar" class="hub-hud-bar" hidden>
+    <div class="hub-hud-title">
+      <h2>Overhead Desk Hub</h2>
+      <span>5 physical stations · live walnut table</span>
+    </div>
+    <div class="hub-hud-actions">
+      <a href="/" class="hud-link-btn">Classic Portfolio</a>
+      <a href="/explore/" class="hud-link-btn">CRT Hub</a>
+      <button type="button" id="hub-resume-btn" class="hud-primary-btn">Resume Station</button>
+    </div>
+  </header>
+
+  <!-- Act 1 Quiet Bottom Footer Bar -->
+  <div id="kiosk-footer-bar" class="kiosk-footer-bar">
+    <span id="kiosk-hint-text" class="kiosk-hint">Click screen, press the red button, or scroll down to print</span>
+    <button type="button" id="kiosk-footer-hub-btn" class="kiosk-footer-btn" data-open-hub>Desk Hub</button>
+    <button type="button" id="kiosk-skip-anim-btn" class="kiosk-footer-btn is-accent" hidden>Skip animation</button>
+    <a href="/" class="kiosk-classic-link">Classic Portfolio</a>
+  </div>
+
+  <!-- Act 2 Slim Interactive Right-Edge Scroll Rail -->
+  <div
+    id="act2-scroll-rail"
+    class="act2-scroll-rail"
+    role="slider"
+    tabindex="0"
+    aria-label="Scroll The Daily Enuhri newspaper"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="0"
+    hidden
+  >
+    <span class="rail-cap">TOP</span>
+    <div id="act2-rail-track" class="act2-rail-track">
+      <div id="act2-rail-thumb" class="act2-rail-thumb"></div>
+    </div>
+    <span class="rail-cap">BOOK</span>
+  </div>
+
+  <!-- Act 3 Mobile Single-Page Switcher (<= 768px only) -->
+  <div id="mobile-book-switcher" class="mobile-book-switcher" hidden role="toolbar" aria-label="Notebook page and spread controls">
+    <div class="mob-side-group" role="group" aria-label="Active page side">
+      <button type="button" id="mob-side-left" class="mob-book-btn" data-mob-side="left" aria-pressed="true">Passport</button>
+      <button type="button" id="mob-side-right" class="mob-book-btn" data-mob-side="right" aria-pressed="false">Diary</button>
+    </div>
+    <div class="mob-spread-group" role="group" aria-label="Spread select">
+      <button type="button" class="mob-spread-btn" data-tab-spread="1" aria-current="page">S1</button>
+      <button type="button" class="mob-spread-btn" data-tab-spread="2">S2</button>
+      <button type="button" class="mob-spread-btn" data-tab-spread="3">S3</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       GPU-PROJECTED LIVE DOM LAYER (Locked to Focused 3D Station)
+       ============================================================ -->
+  <main id="world-dom-layer" class="world-dom-layer" tabindex="-1">
+
+    <!-- 1. ACT 1: CRT Screen Overlay (locked inside 3D Kiosk bezel) -->
+    <section
+      id="kiosk-screen-overlay"
+      class="projected-plane kiosk-screen-overlay is-active"
+      aria-label="Act 1: Enuhri Press Print Kiosk Display"
+    >
+      <div class="crt-topbar">
+        <span class="crt-meta">ENUHRI PRESS · ISSUE 04</span>
+        <span class="crt-led-pill">
+          <i class="crt-led" id="crt-status-dot" aria-hidden="true"></i>
+          <span id="crt-status-text">READY</span>
+        </span>
+      </div>
+      <div class="crt-body">
+        <h1 id="crt-headline" class="crt-headline">JENDRICK CONICONDE</h1>
+        <p id="crt-subline" class="crt-subline">UI · Front-end · QA · Systems · Manila</p>
+        <div class="crt-actions" id="crt-actions">
+          <button type="button" id="kiosk-print-btn" class="crt-btn-primary">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="7"/>
+            </svg>
+            <span>TAP TO PRINT</span>
+          </button>
+          <button type="button" id="kiosk-skip-hub-btn" class="crt-btn-quiet">
+            <span>Skip to Desk Hub</span>
+            <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M9 7h8v8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ACT 2: Live Projected Newspaper Broadsheet ("The Daily Enuhri") -->
+    <section
+      id="projected-newspaper-plane"
+      class="projected-plane projected-newspaper-plane"
+      aria-label="Act 2: The Daily Enuhri Newspaper"
+    >
+      <article id="broadsheet-card" class="broadsheet">
+        <svg class="deckle-edge deckle-top" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 18 L0 9 L12 8 L23 11 L31 10 L44 6 L56 7 L68 5 L79 8 L92 12 L106 10 L118 7 L131 8 L142 5 L155 6 L168 11 L183 9 L197 6 L211 7 L224 10 L238 12 L252 8 L266 5 L279 6 L293 9 L308 11 L321 10 L334 6 L347 4 L362 7 L376 9 L389 12 L403 10 L417 7 L432 8 L446 5 L459 6 L474 10 L488 12 L502 9 L516 7 L529 5 L544 6 L557 10 L571 11 L585 8 L599 6 L613 5 L627 9 L641 11 L655 8 L669 6 L683 7 L697 11 L712 10 L726 7 L739 5 L754 6 L768 10 L782 12 L796 9 L810 6 L824 8 L838 5 L853 7 L867 11 L881 10 L895 7 L909 5 L923 8 L937 11 L951 9 L965 6 L979 8 L992 10 L1000 9 L1000 18 Z" fill="#F6F1E5"/>
+        </svg>
+
+        <div class="broadsheet-inner">
+          <header class="masthead">
+            <div class="masthead-rule-top"></div>
+            <div class="masthead-meta">
+              <span>MANILA · VOL. 04</span>
+              <span>INTERACTIVE EDITION</span>
+              <span>ENUHRI PRESS</span>
+            </div>
+            <h2 class="masthead-title">The Daily Enuhri</h2>
+            <div class="masthead-rule-mid"></div>
+            <p class="masthead-lead">
+              <strong>Jendrick A. Coniconde</strong> — BSIT developer in Manila completing his 486-hour OJT placement. Building clear UI architecture, resilient front-end systems, QA workflows, and full-stack integrations.
+            </p>
+            <div class="masthead-rule-bot"></div>
+          </header>
+
+          <div class="broadsheet-articles" id="broadsheet-articles"></div>
+        </div>
+
+        <svg class="deckle-edge deckle-bot" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0 L0 10 L14 8 L28 12 L41 11 L55 7 L69 6 L83 9 L97 13 L112 11 L126 8 L140 9 L154 6 L168 7 L183 12 L197 10 L212 7 L226 8 L241 11 L255 13 L269 9 L284 6 L298 7 L313 10 L327 12 L341 11 L356 7 L370 5 L385 8 L399 10 L414 13 L428 11 L442 8 L457 9 L471 6 L486 7 L500 11 L515 13 L529 10 L544 8 L558 6 L572 7 L587 11 L601 12 L616 9 L630 7 L645 6 L659 10 L674 12 L688 9 L702 7 L717 8 L731 12 L746 11 L760 8 L774 6 L789 7 L803 11 L818 13 L832 10 L847 7 L861 9 L875 6 L890 8 L904 12 L919 11 L933 8 L948 6 L962 9 L977 12 L991 10 L1000 9 L1000 0 Z" fill="#EFE6D5"/>
+        </svg>
+      </article>
+    </section>
+
+    <!-- 2b. 3D-Projected Hovering CTA near Angled Book (bottom of Act 2) -->
+    <button
+      type="button"
+      id="book-peek-badge"
+      class="world-peek-badge"
+      aria-label="Open 3D Field Notebook"
+    >Open Book →</button>
+
+    <!-- 3. ACT 3: Live Projected 2-Page Spread Locked onto Opened 3D Book (1020x674) -->
+    <section
+      id="projected-book-plane"
+      class="projected-plane projected-book-plane is-book-closed"
+      data-spread="1"
+      aria-label="Act 3: Field Notebook, Aged Developer Passport, Diary, and Toolkits"
+    >
+      <!-- Leaf-Bound Top Index Tabs (S1: T1 left, T2+T3 right; S2: T1+T2 left, T3 right; S3: T1+T2+T3 left) -->
+      <nav class="book-tab-strip" aria-label="Notebook spreads">
+        <button
+          type="button"
+          class="nb-leaf-tab nb-tab-1"
+          data-tab-spread="1"
+          data-tone="crimson"
+          aria-current="page"
+          aria-label="Spread 1: Passport and Diary"
+        >Passport &amp; Diary</button>
+        <button
+          type="button"
+          class="nb-leaf-tab nb-tab-2"
+          data-tab-spread="2"
+          data-tone="cobalt"
+          aria-label="Spread 2: UI and Front-End"
+        >UI &amp; Front-End</button>
+        <button
+          type="button"
+          class="nb-leaf-tab nb-tab-3"
+          data-tab-spread="3"
+          data-tone="verified"
+          aria-label="Spread 3: QA and Systems"
+        >QA &amp; Systems</button>
+      </nav>
+
+      <!-- SPREAD 1: Left Aged Passport (01) + Right Graph-Paper Journey Diary (02) -->
+      <div class="book-spread-view is-spread-active" data-spread-view="1">
+        <div class="nb-page nb-page-left page-1" id="nb-page-1" data-page-num="1">
+          <div class="passport-fullpage" role="region" aria-label="Aged Developer Passport and Milestone Stamps">
+            <div class="passport-stitch-frame">
+              <svg class="passport-guilloche" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <pattern id="guilloche-pat" width="80" height="80" patternUnits="userSpaceOnUse">
+                    <path d="M0 40 Q20 10 40 40 T80 40" fill="none" stroke="#5E4B2B" stroke-width="0.9"/>
+                    <path d="M0 40 Q20 70 40 40 T80 40" fill="none" stroke="#5E4B2B" stroke-width="0.9"/>
+                    <path d="M40 0 Q10 20 40 40 T40 80" fill="none" stroke="#5E4B2B" stroke-width="0.6"/>
+                    <path d="M40 0 Q70 20 40 40 T40 80" fill="none" stroke="#5E4B2B" stroke-width="0.6"/>
+                    <circle cx="40" cy="40" r="14" fill="none" stroke="#5E4B2B" stroke-width="0.6" stroke-dasharray="3 3"/>
+                  </pattern>
+                </defs>
+                <rect width="400" height="520" fill="url(#guilloche-pat)"/>
+              </svg>
+              <div class="passport-creases" aria-hidden="true"></div>
+              <div class="passport-inner-stitch" aria-hidden="true"></div>
+
+              <div class="passport-content-layer">
+                <header class="passport-fp-head">
+                  <span class="passport-emblem" aria-hidden="true">PHL</span>
+                  <div class="passport-fp-titles">
+                    <span class="passport-fp-country">REPUBLIC OF THE WEB · MANILA</span>
+                    <h2>Developer Passport</h2>
+                  </div>
+                  <span class="passport-fp-serial">ENU-04</span>
+                </header>
+
+                <div class="passport-fp-identity">
+                  <div class="passport-fp-photo">
+                    <span class="photo-mount pm-tl" aria-hidden="true"></span>
+                    <span class="photo-mount pm-tr" aria-hidden="true"></span>
+                    <span class="photo-mount pm-bl" aria-hidden="true"></span>
+                    <span class="photo-mount pm-br" aria-hidden="true"></span>
+                    <img src="/assets/profile/jendrick-profile-4x5.webp" alt="Portrait of Jendrick A. Coniconde" width="160" height="200" loading="eager" draggable="false">
+                    <svg class="passport-dry-seal" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <circle cx="32" cy="32" r="28" stroke="rgba(72,54,28,0.36)" stroke-width="2"/>
+                      <circle cx="32" cy="32" r="22" stroke="rgba(255,250,236,0.48)" stroke-width="1.2" stroke-dasharray="4 2"/>
+                      <circle cx="32" cy="32" r="15" stroke="rgba(72,54,28,0.30)" stroke-width="1"/>
+                      <text x="32" y="34.5" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="6.4" font-weight="700" fill="rgba(72,54,28,0.36)">ENUHRI</text>
+                    </svg>
+                  </div>
+                  <div class="passport-fp-details">
+                    <h3>Jendrick A. Coniconde</h3>
+                    <dl>
+                      <div><dt>Role</dt><dd>UI · Front-end · QA · Systems</dd></div>
+                      <div><dt>School</dt><dd>Universidad de Manila · BSIT</dd></div>
+                      <div><dt>Status</dt><dd>Completing 486-hr OJT</dd></div>
+                      <div><dt>Location</dt><dd>Metro Manila, Philippines</dd></div>
+                      <div><dt>Languages</dt><dd>English · Filipino</dd></div>
+                    </dl>
+                  </div>
+                </div>
+
+                <div class="passport-visa-zone">
+                  <div class="visa-zone-head">
+                    <span>Entry &amp; Milestone Stamps</span>
+                    <span class="visa-zone-hint">Click any seal to verify in Diary</span>
+                  </div>
+                  <div id="passport-stamp-field" class="passport-stamp-field" role="group" aria-label="Milestone stamps"></div>
+                </div>
+
+                <div class="passport-fp-mrz">P&lt;PHLCONICONDE&lt;&lt;JENDRICK&lt;&lt;ENUHRI&lt;&lt;&lt;&lt;BSIT&lt;UI&lt;FE&lt;QA&lt;2026</div>
+              </div>
+            </div>
+          </div>
+          <span class="nb-page-folio folio-left" aria-hidden="true">01</span>
+        </div>
+
+        <div class="nb-page nb-page-right page-2" id="nb-page-2" data-page-num="2">
+          <header class="nb-page-head">
+            <h2>Journey Diary</h2>
+            <span class="nb-serial" id="diary-verified-count">0 / 5 verified</span>
+          </header>
+          <ol id="diary-entries-list" class="diary-entries-list"></ol>
+          <span class="nb-page-folio folio-right" aria-hidden="true">02</span>
+          <button type="button" id="curl-s1-next" class="page-curl-btn curl-br" data-curl-target="2" aria-label="Turn page to Spread 2: UI Systems and Front-End Engineering">
+            <span class="page-curl-under" aria-hidden="true"></span>
+            <span class="page-curl-shadow" aria-hidden="true"></span>
+            <span class="page-curl-flap" aria-hidden="true"></span>
+            <span class="page-curl-label">Toolkits 01–02</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SPREAD 2: Left Page 03 (UI Systems) + Right Page 04 (Front-End & 3D) -->
+      <div class="book-spread-view" data-spread-view="2" aria-hidden="true">
+        <div class="nb-page nb-page-left page-3" id="nb-page-3" data-page-num="3">
+          <div id="nb-page-3-content" class="nb-toolkit-fill"></div>
+          <span class="nb-page-folio folio-left" aria-hidden="true">03</span>
+          <button type="button" id="curl-s2-prev" class="page-curl-btn curl-bl" data-curl-target="1" aria-label="Turn page back to Spread 1: Passport and Journey Diary">
+            <span class="page-curl-under" aria-hidden="true"></span>
+            <span class="page-curl-shadow" aria-hidden="true"></span>
+            <span class="page-curl-flap" aria-hidden="true"></span>
+            <span class="page-curl-label">Passport &amp; Diary</span>
+          </button>
+        </div>
+        <div class="nb-page nb-page-right page-4" id="nb-page-4" data-page-num="4">
+          <div id="nb-page-4-content" class="nb-toolkit-fill"></div>
+          <span class="nb-page-folio folio-right" aria-hidden="true">04</span>
+          <button type="button" id="curl-s2-next" class="page-curl-btn curl-br" data-curl-target="3" aria-label="Turn page to Spread 3: QA Verification and Systems Integration">
+            <span class="page-curl-under" aria-hidden="true"></span>
+            <span class="page-curl-shadow" aria-hidden="true"></span>
+            <span class="page-curl-flap" aria-hidden="true"></span>
+            <span class="page-curl-label">Toolkits 03–04</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SPREAD 3: Left Page 05 (QA & Verification) + Right Page 06 (Systems & AI) -->
+      <div class="book-spread-view" data-spread-view="3" aria-hidden="true">
+        <div class="nb-page nb-page-left page-5" id="nb-page-5" data-page-num="5">
+          <div id="nb-page-5-content" class="nb-toolkit-fill"></div>
+          <span class="nb-page-folio folio-left" aria-hidden="true">05</span>
+          <button type="button" id="curl-s3-prev" class="page-curl-btn curl-bl" data-curl-target="2" aria-label="Turn page back to Spread 2: UI Systems and Front-End Engineering">
+            <span class="page-curl-under" aria-hidden="true"></span>
+            <span class="page-curl-shadow" aria-hidden="true"></span>
+            <span class="page-curl-flap" aria-hidden="true"></span>
+            <span class="page-curl-label">UI &amp; Front-End</span>
+          </button>
+        </div>
+        <div class="nb-page nb-page-right page-6" id="nb-page-6" data-page-num="6">
+          <div id="nb-page-6-content" class="nb-toolkit-fill"></div>
+          <span class="nb-page-folio folio-right" aria-hidden="true">06</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3b. 3D-Projected Subtle CTA near Shaking 3D Crumpled Wads (outside Act 3 bottom-right) -->
+    <button
+      type="button"
+      id="wads-peek-badge"
+      class="world-peek-badge is-subtle"
+      aria-label="Fly to Crumpled Drafts and Wooden Clipboard"
+    >Crumpled Drafts →</button>
+
+    <!-- 4. ACT 4: Interactive Wads Inspection (Left) & Wooden Clipboard Sheet (Right) -->
+    <section
+      id="projected-act4-plane"
+      class="projected-plane projected-act4-plane"
+      aria-label="Act 4: Crumpled Drafts and Hub Experiments Clipboard"
+    >
+      <div class="act4-grid">
+        <div class="act4-wads-col">
+          <header class="act4-col-head">
+            <div>
+              <h2>Smaller Builds · Crumpled Drafts</h2>
+              <p>Click any 3D paper wad on the walnut table or pick a draft below.</p>
+            </div>
+            <span id="wads-counter-pill" class="desk-stat-pill">Unfolded: 0 / 4</span>
+          </header>
+
+          <!-- Open transparent window over the 4 real 3D wads; creased sheet unfolds here (0px reflow) -->
+          <div id="act4-wad-sheet-slot" class="act4-wad-sheet-slot">
+            <div id="act4-wad-empty" class="act4-wad-empty">
+              <span>Click any shaking 3D wad above or select a draft below to unfold</span>
+            </div>
+            <article id="crumpled-sheet-card" class="crumpled-sheet-card" hidden aria-live="polite">
+              <div class="crumple-texture-layer" aria-hidden="true"></div>
+              <div id="wad-sheet-content" class="wad-sheet-content"></div>
+            </article>
+          </div>
+
+          <div id="act4-wad-pills" class="act4-wad-pills" role="group" aria-label="Smaller build drafts"></div>
+        </div>
+
+        <div class="act4-clipboard-col">
+          <div class="clipboard-paper-sheet">
+            <header class="clipboard-sheet-head">
+              <div>
+                <span class="clipboard-kicker">HUB EXPERIMENTS · 05 BUILDS</span>
+                <h2>Interactive Clippings</h2>
+              </div>
+              <span class="clipboard-serial">CLIP-04</span>
+            </header>
+            <ul id="clipboard-experiments-list" class="clipboard-experiments-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="act4-bottom-bar">
+        <button type="button" id="act4-to-airmail-btn" class="airmail-peek-cta" aria-label="Fly to Airmail Envelope and Résumé">
+          <span class="airmail-stripe-chip" aria-hidden="true"></span>
+          <span>Airmail &amp; Résumé →</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. ACT 5: Interactive Airmail Envelope & Résumé Preview Surface -->
+    <section
+      id="projected-act5-plane"
+      class="projected-plane projected-act5-plane"
+      aria-label="Act 5: Airmail Contact Envelope and Résumé"
+    >
+      <div class="act5-grid">
+        <div class="act5-envelope-col">
+          <div class="airmail-card" id="airmail-card">
+            <div class="airmail-border-stripe" aria-hidden="true"></div>
+            <div class="airmail-card-body">
+              <div id="envelope-closed-front" class="envelope-closed-front">
+                <span class="env-par-avion">PAR AVION · VIA AIRMAIL</span>
+                <h2>Jendrick A. Coniconde</h2>
+                <p>BSIT (OJT in progress) · Metro Manila, Philippines</p>
+                <button type="button" id="open-envelope-btn" class="desk-btn-primary">Open Airmail Envelope</button>
+              </div>
+
+              <div id="envelope-open-letter" class="envelope-open-letter" hidden>
+                <div class="envelope-to">
+                  <span class="env-par-avion">OPEN LETTER · CONTACT</span>
+                  <h2>Jendrick A. Coniconde</h2>
+                  <p class="env-role">UI · Front-end · QA · Systems · Manila</p>
+                  <div class="env-email-row">
+                    <a class="env-email-link" href="mailto:conicondejendrick@gmail.com">conicondejendrick@gmail.com</a>
+                    <button type="button" id="copy-email-btn" class="desk-btn-primary">
+                      <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                      </svg>
+                      <span id="copy-email-label">Copy email</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="env-postmark-slot">
+                  <div id="env-postmark" class="env-postmark" hidden aria-hidden="true">
+                    <div class="postmark-ring">
+                      <span>MANILA</span>
+                      <strong>COPIED ✓</strong>
+                      <span>2026</span>
+                    </div>
+                    <div class="postmark-waves" aria-hidden="true">
+                      <span></span><span></span><span></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stamps-row" aria-label="External links">
+                  <a class="postage-stamp" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
+                    <span class="stamp-val">GH</span>
+                    <span class="stamp-name">GitHub</span>
+                  </a>
+                  <a class="postage-stamp stamp-cobalt" href="https://www.linkedin.com/in/jendrickcon/" target="_blank" rel="noopener noreferrer">
+                    <span class="stamp-val">IN</span>
+                    <span class="stamp-name">LinkedIn</span>
+                  </a>
+                  <a class="postage-stamp stamp-muted" href="/">
+                    <span class="stamp-val">01</span>
+                    <span class="stamp-name">Classic /</span>
+                  </a>
+                  <a class="postage-stamp stamp-verified" href="/explore/">
+                    <span class="stamp-val">CRT</span>
+                    <span class="stamp-name">Explore</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="act5-resume-col" aria-label="Engineering Résumé Preview">
+          <div class="resume-preview-card">
+            <div class="resume-preview-head">
+              <div>
+                <span class="resume-kicker">ONE-PAGE RÉSUMÉ</span>
+                <h3>Jendrick A. Coniconde</h3>
+              </div>
+              <div class="resume-actions">
+                <a class="desk-btn-primary is-compact" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
+                <a class="desk-btn-secondary is-compact" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" download="Jendrick_Coniconde_Resume.pdf">Download</a>
+              </div>
+            </div>
+            <div class="resume-preview-frame">
+              <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="Jendrick A. Coniconde one-page engineering résumé" width="1800" height="2330" loading="eager" draggable="false">
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 6. OVERHEAD 3D DESK HUB: 5 Lightweight 3D-to-2D Masking-Tape Station Tags -->
+    <div id="hub-projected-tags" class="hub-projected-tags" aria-label="Overhead 3D Desk Hub station tags">
+      <button type="button" class="hub-tag" data-hub-tag="kiosk">
+        <span class="hub-tag-title">01 Print Kiosk</span>
+        <span class="hub-tag-meta" id="hub-tag-meta-kiosk">Replay print sequence</span>
+      </button>
+      <button type="button" class="hub-tag" data-hub-tag="newspaper">
+        <span class="hub-tag-title">02 Newspaper</span>
+        <span class="hub-tag-meta" id="hub-tag-meta-newspaper">0/3 scratched</span>
+      </button>
+      <button type="button" class="hub-tag" data-hub-tag="notebook">
+        <span class="hub-tag-title">03 Field Notebook</span>
+        <span class="hub-tag-meta" id="hub-tag-meta-notebook">0/5 verified</span>
+      </button>
+      <button type="button" class="hub-tag" data-hub-tag="scrapbook">
+        <span class="hub-tag-title">04 Drafts &amp; Clipboard</span>
+        <span class="hub-tag-meta" id="hub-tag-meta-scrapbook">0/4 unfolded</span>
+      </button>
+      <button type="button" class="hub-tag" data-hub-tag="contact">
+        <span class="hub-tag-title">05 Airmail &amp; Résumé</span>
+        <span class="hub-tag-meta" id="hub-tag-meta-contact">Contact &amp; PDF</span>
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ============================================================
+       ACCESSIBLE 2D WALNUT FALLBACK (WebGL Unavailable / Lost Only)
+       ============================================================ -->
+  <section id="world-fallback" class="world-fallback" hidden aria-label="Accessible 2D Walnut Desk View">
+    <div class="fallback-inner">
+      <header class="fallback-head">
+        <div>
+          <span class="fallback-kicker">ENUHRI PRESS · 2D WALNUT DESK</span>
+          <h1>Jendrick A. Coniconde</h1>
+          <p>UI · Front-end · QA · Systems · Manila · Completing BSIT 486-hr OJT</p>
+        </div>
+        <div class="fallback-links">
+          <a href="/" class="hud-link-btn">Classic Portfolio</a>
+          <a href="/explore/" class="hud-link-btn">CRT Hub</a>
+          <a href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer" class="hud-primary-btn">Open Résumé PDF ↗</a>
+        </div>
+      </header>
+      <div id="fallback-stations-body" class="fallback-stations-body"></div>
+    </div>
+  </section>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 // Station 03 — Real Three.js 3D Hardcover Field Notebook ("ENUHRI PRESS · FIELD NOTEBOOK")
+// Pass 2: ~1.6x grand book scale, inset projection corners leaving 3D navy rim/brass/spine uncovered,
+// toneMapped: false sRGB-calibrated #fbf7ee printed faces for zero brightness flash & zero double-text,
+// 40-segment arc-length-preserving turnLeaf, mass-conserving page blocks (2/14 -> 7/14 -> 12/14).
 // Exports: turnLeaf(geometry, progress), createBook3D(THREE, opts)
-// Adapted 40-segment arc-length-preserving turnLeaf from build-readable-3d-books/scripts/turn-leaf.mjs.
-// Non-mirrored independent front (2n) / back (2n+1) canvas UVs, mass-conserving page blocks (2/14 -> 7/14 -> 12/14),
-// hinged navy linen front cover (0 deg -> -180 deg), curved spine barrel with 4 raised gold ribs & brass corners.
 
 import { PROFILE, PASSPORT_STAMPS, NOTEBOOK_PAGES } from './desk-data.js';
 
@@ -39,9 +39,14 @@ function clamp01(v) {
   return Math.max(0, Math.min(1, v));
 }
 
+function smoothstep(edge0, edge1, x) {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
 function createNavyLinenTexture(THREE) {
   const w = 512;
-  const h = 680;
+  const h = 694;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -62,12 +67,12 @@ function createNavyLinenTexture(THREE) {
   for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
 
   // Spine hinge deboss crease near left edge
-  const crease = ctx.createLinearGradient(28, 0, 50, 0);
-  crease.addColorStop(0, 'rgba(6, 10, 16, 0.48)');
-  crease.addColorStop(0.5, 'rgba(255, 236, 198, 0.08)');
+  const crease = ctx.createLinearGradient(28, 0, 52, 0);
+  crease.addColorStop(0, 'rgba(6, 10, 16, 0.50)');
+  crease.addColorStop(0.5, 'rgba(255, 236, 198, 0.09)');
   crease.addColorStop(1, 'rgba(6, 10, 16, 0.0)');
   ctx.fillStyle = crease;
-  ctx.fillRect(28, 0, 22, h);
+  ctx.fillRect(28, 0, 24, h);
 
   // Debossed gold double-rule frame
   ctx.strokeStyle = '#CFA962';
@@ -77,29 +82,27 @@ function createNavyLinenTexture(THREE) {
   ctx.lineWidth = 1.25;
   ctx.strokeRect(68, 54, w - 118, h - 108);
 
-  // Corner fleurons
-  ctx.fillStyle = '#CFA962';
   const cx = (58 + (w - 40)) / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   ctx.font = '600 18px "IBM Plex Mono", Consolas, monospace';
   ctx.fillStyle = '#D8B776';
-  ctx.fillText('ENUHRI PRESS', cx, 126);
+  ctx.fillText('ENUHRI PRESS', cx, 128);
 
   // Thin ornamental gold rule
   ctx.fillStyle = 'rgba(216, 183, 118, 0.65)';
-  ctx.fillRect(cx - 88, 152, 176, 2);
+  ctx.fillRect(cx - 88, 154, 176, 2);
 
   // Main title
   ctx.fillStyle = '#E8CB8B';
   ctx.font = '700 48px "Newsreader", Georgia, serif';
-  ctx.fillText('FIELD', cx, 246);
-  ctx.fillText('NOTEBOOK', cx, 304);
+  ctx.fillText('FIELD', cx, 250);
+  ctx.fillText('NOTEBOOK', cx, 308);
 
   // Central gold emblem diamond
   ctx.save();
-  ctx.translate(cx, 384);
+  ctx.translate(cx, 392);
   ctx.rotate(Math.PI / 4);
   ctx.strokeStyle = '#CFA962';
   ctx.lineWidth = 2.5;
@@ -111,14 +114,14 @@ function createNavyLinenTexture(THREE) {
 
   ctx.fillStyle = '#D9BE85';
   ctx.font = '500 21px "Newsreader", Georgia, serif';
-  ctx.fillText('Passport · Diary · Toolkit', cx, 466);
+  ctx.fillText('Passport · Diary · Toolkit', cx, 474);
 
   ctx.fillStyle = 'rgba(216, 183, 118, 0.55)';
-  ctx.fillRect(cx - 64, 520, 128, 1.5);
+  ctx.fillRect(cx - 64, 530, 128, 1.5);
 
   ctx.fillStyle = '#C9A86A';
   ctx.font = '600 16px "IBM Plex Mono", Consolas, monospace';
-  ctx.fillText('ISSUE 04 · MANILA', cx, 560);
+  ctx.fillText('ISSUE 04 · MANILA', cx, 572);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -142,7 +145,7 @@ function createLinenPlainTexture(THREE) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 5);
+  tex.repeat.set(5, 6);
   return tex;
 }
 
@@ -151,11 +154,11 @@ function createPageEdgeTexture(THREE) {
   c.width = 64;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#E9DFCC';
+  ctx.fillStyle = '#ECE2CF';
   ctx.fillRect(0, 0, 64, 256);
-  for (let y = 0; y < 256; y += 4) {
-    ctx.fillStyle = y % 8 === 0 ? 'rgba(92, 74, 48, 0.22)' : 'rgba(255, 252, 244, 0.35)';
-    ctx.fillRect(0, y, 64, 1.5);
+  for (let y = 0; y < 256; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(92, 74, 48, 0.24)' : 'rgba(255, 252, 244, 0.36)';
+    ctx.fillRect(0, y, 64, 1.4);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -169,7 +172,7 @@ function createEndpaperTexture(THREE) {
   c.width = 256;
   c.height = 340;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#EFE6D2';
+  ctx.fillStyle = '#F3ECDC';
   ctx.fillRect(0, 0, 256, 340);
   ctx.strokeStyle = 'rgba(30, 50, 82, 0.08)';
   ctx.lineWidth = 1;
@@ -184,39 +187,39 @@ function createEndpaperTexture(THREE) {
   return tex;
 }
 
+// Calibrated to exact #fbf7ee sRGB parity with CSS .nb-page-left / .nb-page-right
+// so final 8% crossfade produces ZERO brightness flash and ZERO double-text ghosting.
 function paintPaperBase(ctx, w, h, { isLeft = true, aged = false, grid = false } = {}) {
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  if (aged) {
-    g.addColorStop(0, '#EBE0C8');
-    g.addColorStop(0.5, '#F3EBD8');
-    g.addColorStop(1, '#E6D9BE');
-  } else {
-    g.addColorStop(0, isLeft ? '#F6F0E2' : '#ECE4D2');
-    g.addColorStop(0.12, '#F7F1E4');
-    g.addColorStop(0.88, '#F6F0E2');
-    g.addColorStop(1, isLeft ? '#E9E0CC' : '#F2EBDC');
-  }
-  ctx.fillStyle = g;
+  ctx.fillStyle = '#FBF7EE';
   ctx.fillRect(0, 0, w, h);
+
+  if (aged) {
+    // Subtle aged passport patina frame while keeping inner luminance matched to #FBF7EE
+    const ag = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.12, w * 0.5, h * 0.5, w * 0.72);
+    ag.addColorStop(0, 'rgba(251, 247, 238, 0.0)');
+    ag.addColorStop(1, 'rgba(218, 200, 166, 0.22)');
+    ctx.fillStyle = ag;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   // Subtle gutter shading on spine edge (right side for left page, left side for right page)
   const sg = isLeft
-    ? ctx.createLinearGradient(w - 42, 0, w, 0)
-    : ctx.createLinearGradient(0, 0, 42, 0);
+    ? ctx.createLinearGradient(w - 46, 0, w, 0)
+    : ctx.createLinearGradient(0, 0, 46, 0);
   if (isLeft) {
     sg.addColorStop(0, 'rgba(34, 24, 16, 0.0)');
     sg.addColorStop(1, 'rgba(34, 24, 16, 0.14)');
     ctx.fillStyle = sg;
-    ctx.fillRect(w - 42, 0, 42, h);
+    ctx.fillRect(w - 46, 0, 46, h);
   } else {
     sg.addColorStop(0, 'rgba(34, 24, 16, 0.14)');
     sg.addColorStop(1, 'rgba(34, 24, 16, 0.0)');
     ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, 42, h);
+    ctx.fillRect(0, 0, 46, h);
   }
 
   if (grid) {
-    ctx.strokeStyle = 'rgba(42, 76, 118, 0.11)';
+    ctx.strokeStyle = 'rgba(42, 76, 118, 0.09)';
     ctx.lineWidth = 1;
     const step = 20;
     for (let x = 20; x < w - 16; x += step) {
@@ -263,7 +266,7 @@ function drawWrappedLines(ctx, text, x, y, maxW, lineH, maxLines = 3) {
 
 function createPageCanvasSet(THREE) {
   const W = 512;
-  const H = 676;
+  const H = 698;
 
   function makeTex() {
     const c = document.createElement('canvas');
@@ -283,10 +286,10 @@ function createPageCanvasSet(THREE) {
     paintPaperBase(ctx, W, H, { isLeft: true, aged: true });
 
     // Subtle guilloché double border
-    ctx.strokeStyle = 'rgba(26, 52, 92, 0.30)';
+    ctx.strokeStyle = 'rgba(26, 52, 92, 0.28)';
     ctx.lineWidth = 2;
     ctx.strokeRect(24, 24, W - 52, H - 48);
-    ctx.strokeStyle = 'rgba(26, 52, 92, 0.16)';
+    ctx.strokeStyle = 'rgba(26, 52, 92, 0.14)';
     ctx.lineWidth = 1;
     ctx.strokeRect(30, 30, W - 64, H - 60);
 
@@ -300,7 +303,7 @@ function createPageCanvasSet(THREE) {
     ctx.font = '700 26px "Newsreader", Georgia, serif';
     ctx.fillText('Developer Passport', 44, 64);
 
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.25)';
+    ctx.fillStyle = 'rgba(24, 26, 31, 0.24)';
     ctx.fillRect(44, 100, W - 92, 1.5);
 
     // Portrait box
@@ -357,10 +360,10 @@ function createPageCanvasSet(THREE) {
 
     // Stamp field header
     ctx.fillStyle = 'rgba(24, 26, 31, 0.20)';
-    ctx.fillRect(44, 274, W - 92, 1);
+    ctx.fillRect(44, 276, W - 92, 1);
     ctx.fillStyle = '#5B6270';
     ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('VERIFICATION STAMPS', 44, 286);
+    ctx.fillText('VERIFICATION STAMPS', 44, 288);
 
     // 5 Weathered Name-Only Rubber Stamps
     const inkMap = {
@@ -369,11 +372,11 @@ function createPageCanvasSet(THREE) {
       crimson: '#A82D28',
     };
     const stampPos = [
-      [118, 366],
-      [268, 360],
-      [392, 412],
-      [148, 492],
-      [320, 514],
+      [118, 374],
+      [268, 368],
+      [392, 422],
+      [148, 506],
+      [320, 528],
     ];
     PASSPORT_STAMPS.forEach((st, idx) => {
       const [sx, sy] = stampPos[idx] || [140 + idx * 50, 420];
@@ -476,8 +479,8 @@ function createPageCanvasSet(THREE) {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(24, 26, 31, 0.14)';
-      ctx.fillRect(44, y + 86, W - 84, 1);
-      y += 98;
+      ctx.fillRect(44, y + 88, W - 84, 1);
+      y += 102;
     });
 
     // Outer bottom-right folio 02
@@ -557,20 +560,21 @@ function createPageCanvasSet(THREE) {
   };
 }
 
-function getSpreadThicknesses(spreadNum) {
+function getSpreadThicknesses(spreadNum, totalStack = 0.21) {
   // Exact mass-conserving page blocks across Spreads 1 / 2 / 3 (2/14 -> 7/14 -> 12/14)
-  if (spreadNum <= 1) return { left: 0.02, right: 0.12 };
-  if (spreadNum === 2) return { left: 0.07, right: 0.07 };
-  return { left: 0.12, right: 0.02 };
+  if (spreadNum <= 1) return { left: (totalStack * 2) / 14, right: (totalStack * 12) / 14 };
+  if (spreadNum === 2) return { left: (totalStack * 7) / 14, right: (totalStack * 7) / 14 };
+  return { left: (totalStack * 12) / 14, right: (totalStack * 2) / 14 };
 }
 
 export function createBook3D(THREE, opts = {}) {
-  const PAGE_W = 1.18;
-  const PAGE_H = 1.56;
-  const COVER_W = 1.24;
-  const COVER_H = 1.64;
-  const COVER_T = 0.036;
-  const TOTAL_STACK = 0.14;
+  // ~1.6x grand physical book scale (opened 2-page spread ~3.96 x 2.68)
+  const PAGE_W = 1.92;
+  const PAGE_H = 2.62;
+  const COVER_W = 1.98;
+  const COVER_H = 2.68;
+  const COVER_T = 0.052;
+  const TOTAL_STACK = 0.21;
 
   const ownedTextures = [];
   const frontCoverTex = createNavyLinenTexture(THREE);
@@ -592,23 +596,25 @@ export function createBook3D(THREE, opts = {}) {
   };
   portraitImg.src = PROFILE.portrait;
 
-  // Root sits on walnut table at Y = 0.015; rotation.y controls desk angle (-22.5 deg closed -> 0 deg open)
+  // Root sits permanently fixed at (1.65, TABLE_Y + 0.018, zBot - 0.55) with rotation.y = -22.5 deg.
+  // Never translates or rotates when opened/closed; only frontCoverPivot swings 0 -> -Math.PI!
   const bookRoot = new THREE.Group();
   bookRoot.name = 'station-03-book';
 
-  // Baked soft contact shadow underneath book (dynamically shifts width/center as cover swings open)
+  // Baked soft contact shadow underneath book: sits at local y = -0.014 -> world Y = 0.016,
+  // strictly above flat newspaper (Y = 0.012) so the opened left cover casts a soft shadow across the newsprint!
   const shadowMat = new THREE.MeshBasicMaterial({
     map: opts.contactShadowTex || null,
     color: 0x090604,
     transparent: true,
-    opacity: opts.contactShadowTex ? 0.78 : 0.42,
+    opacity: opts.contactShadowTex ? 0.72 : 0.38,
     depthWrite: false,
   });
   const shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
   shadowMesh.rotation.x = -Math.PI / 2;
-  shadowMesh.position.set(0.62, -0.012, 0.02);
-  shadowMesh.scale.set(1.52, 1.92, 1);
-  shadowMesh.renderOrder = 1;
+  shadowMesh.position.set(COVER_W * 0.52, -0.014, 0.03);
+  shadowMesh.scale.set(COVER_W * 1.24, COVER_H * 1.18, 1);
+  shadowMesh.renderOrder = 3;
   bookRoot.add(shadowMesh);
 
   // Flat-on-table coordinate frame: local +X right, local +Y up-page (-Z world), local +Z UP (+Y world)
@@ -616,7 +622,7 @@ export function createBook3D(THREE, opts = {}) {
   bookFlat.rotation.x = -Math.PI / 2;
   bookRoot.add(bookFlat);
 
-  // Shared materials
+  // Hardware materials (physically lit PBR)
   const linenMat = new THREE.MeshStandardMaterial({
     map: linenPlainTex,
     roughness: 0.84,
@@ -653,44 +659,44 @@ export function createBook3D(THREE, opts = {}) {
   backCoverMesh.name = 'book-back-cover';
   backCoverGroup.add(backCoverMesh);
 
-  const backEndpaper = new THREE.Mesh(new THREE.PlaneGeometry(COVER_W - 0.05, COVER_H - 0.05), endpaperMat);
-  backEndpaper.position.set(COVER_W / 2, 0, COVER_T + 0.0008);
+  const backEndpaper = new THREE.Mesh(new THREE.PlaneGeometry(COVER_W - 0.06, COVER_H - 0.06), endpaperMat);
+  backEndpaper.position.set(COVER_W / 2, 0, COVER_T + 0.001);
   backCoverGroup.add(backEndpaper);
 
   function addBrassCorners(parent, zCenter, xOuter) {
-    const cornerArmA = new THREE.BoxGeometry(0.16, 0.042, COVER_T + 0.008);
-    const cornerArmB = new THREE.BoxGeometry(0.042, 0.16, COVER_T + 0.008);
-    const rivetGeo = new THREE.CylinderGeometry(0.011, 0.011, COVER_T + 0.014, 10);
+    const cornerArmA = new THREE.BoxGeometry(0.25, 0.066, COVER_T + 0.012);
+    const cornerArmB = new THREE.BoxGeometry(0.066, 0.25, COVER_T + 0.012);
+    const rivetGeo = new THREE.CylinderGeometry(0.017, 0.017, COVER_T + 0.020, 10);
     rivetGeo.rotateX(Math.PI / 2);
     for (const sy of [-1, 1]) {
       const a = new THREE.Mesh(cornerArmA, brassMat);
-      a.position.set(xOuter - 0.075, sy * (COVER_H / 2 - 0.018), zCenter);
+      a.position.set(xOuter - 0.118, sy * (COVER_H / 2 - 0.028), zCenter);
       const b = new THREE.Mesh(cornerArmB, brassMat);
-      b.position.set(xOuter - 0.018, sy * (COVER_H / 2 - 0.075), zCenter);
+      b.position.set(xOuter - 0.028, sy * (COVER_H / 2 - 0.118), zCenter);
       const r = new THREE.Mesh(rivetGeo, brassMat);
-      r.position.set(xOuter - 0.036, sy * (COVER_H / 2 - 0.036), zCenter);
+      r.position.set(xOuter - 0.056, sy * (COVER_H / 2 - 0.056), zCenter);
       parent.add(a, b, r);
     }
   }
   addBrassCorners(backCoverGroup, COVER_T / 2, COVER_W);
 
-  // ---- Curved Spine Barrel + 4 Raised Gold Ribs ----
+  // ---- Curved Spine Barrel (r = 0.16) + 4 Raised Gold Ribs ----
   const spineGroup = new THREE.Group();
   bookFlat.add(spineGroup);
 
-  const spineBarrelGeo = new THREE.CylinderGeometry(0.105, 0.105, COVER_H, 16, 1, false, Math.PI, Math.PI);
+  const spineBarrelGeo = new THREE.CylinderGeometry(0.16, 0.16, COVER_H, 18, 1, false, Math.PI, Math.PI);
   const spineBarrel = new THREE.Mesh(spineBarrelGeo, linenMat);
   spineBarrel.position.set(0, 0, COVER_T + TOTAL_STACK / 2);
-  spineBarrel.scale.set(0.75, 1, 1.0);
+  spineBarrel.scale.set(0.76, 1, 1.0);
   spineBarrel.name = 'book-spine';
   spineGroup.add(spineBarrel);
 
-  const ribGeo = new THREE.CylinderGeometry(0.114, 0.114, 0.038, 16, 1, false, Math.PI, Math.PI);
+  const ribGeo = new THREE.CylinderGeometry(0.172, 0.172, 0.058, 18, 1, false, Math.PI, Math.PI);
   const spineRibs = [];
-  [-0.56, -0.19, 0.19, 0.56].forEach((ry) => {
+  [-0.92, -0.31, 0.31, 0.92].forEach((ry) => {
     const rib = new THREE.Mesh(ribGeo, brassMat);
     rib.position.set(0, ry, COVER_T + TOTAL_STACK / 2);
-    rib.scale.set(0.78, 1, 1.0);
+    rib.scale.set(0.79, 1, 1.0);
     spineGroup.add(rib);
     spineRibs.push(rib);
   });
@@ -713,24 +719,22 @@ export function createBook3D(THREE, opts = {}) {
   frontCoverMesh.name = 'book-front-cover';
   frontCoverPivot.add(frontCoverMesh);
 
-  // Inside front cover face (faces -Z when closed -> faces +Z UP toward reader when swung -180 deg!)
-  const insideFrontMat = new THREE.MeshStandardMaterial({
+  // Inside front cover face (toneMapped: false calibrated #fbf7ee sRGB parity; faces +Z UP when open!)
+  const insideFrontMat = new THREE.MeshBasicMaterial({
     map: pageSet.textures[0],
-    roughness: 0.90,
-    metalness: 0.0,
+    toneMapped: false,
   });
   const insideFrontFace = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W, PAGE_H), insideFrontMat);
   insideFrontFace.rotation.y = Math.PI; // Faces -Z in pivot space -> +Z upright, non-mirrored when open!
-  insideFrontFace.position.set(PAGE_W / 2 + 0.02, 0, -0.0012);
+  insideFrontFace.position.set(PAGE_W / 2 + 0.018, 0, -0.0014);
   frontCoverPivot.add(insideFrontFace);
 
   addBrassCorners(frontCoverPivot, COVER_T / 2, COVER_W);
 
-  // ---- Mass-Conserving Right & Left 3D Page Blocks ----
-  const rightTopMat = new THREE.MeshStandardMaterial({
+  // ---- Mass-Conserving Right & Left 3D Page Blocks (toneMapped: false on flat printed top faces!) ----
+  const rightTopMat = new THREE.MeshBasicMaterial({
     map: pageSet.textures[1],
-    roughness: 0.90,
-    metalness: 0.0,
+    toneMapped: false,
   });
   const rightBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), [
     pageEdgeMat,
@@ -743,10 +747,9 @@ export function createBook3D(THREE, opts = {}) {
   rightBlockMesh.name = 'book-right-pages';
   bookFlat.add(rightBlockMesh);
 
-  const leftTopMat = new THREE.MeshStandardMaterial({
+  const leftTopMat = new THREE.MeshBasicMaterial({
     map: pageSet.textures[0],
-    roughness: 0.90,
-    metalness: 0.0,
+    toneMapped: false,
   });
   const leftBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), [
     pageEdgeMat,
@@ -777,13 +780,13 @@ export function createBook3D(THREE, opts = {}) {
 
   const leafFrontMat = new THREE.MeshStandardMaterial({
     map: pageSet.textures[1],
-    roughness: 0.88,
+    roughness: 0.90,
     metalness: 0.0,
     side: THREE.FrontSide,
   });
   const leafBackMat = new THREE.MeshStandardMaterial({
     map: pageSet.textures[2],
-    roughness: 0.88,
+    roughness: 0.90,
     metalness: 0.0,
     side: THREE.BackSide,
   });
@@ -800,7 +803,9 @@ export function createBook3D(THREE, opts = {}) {
   leafBackMesh.name = 'book-turning-leaf-back';
   leafGroup.add(leafFrontMesh, leafBackMesh);
 
-  // ---- 4 Exact Spread Projection Corners (match 2.36 x 1.56 logical 1020x674 spread) ----
+  // ---- 4 Strictly Inset Spread Projection Corners ----
+  // Strictly inside the two inner cream page areas (x = +/-(PAGE_W - 0.03), y = +/-(PAGE_H / 2 - 0.03)),
+  // leaving the entire 3D navy hardcover rim, riveted brass corners, stacked page-block edges, and spine untouched!
   const spreadTL = new THREE.Object3D();
   const spreadTR = new THREE.Object3D();
   const spreadBR = new THREE.Object3D();
@@ -812,28 +817,36 @@ export function createBook3D(THREE, opts = {}) {
   let currentSpread = 1;
   let turning = false;
   let turnProgress = 0;
-  let leftThickness = 0.02;
-  let rightThickness = 0.12;
+  let leftThickness = (TOTAL_STACK * 2) / 14;
+  let rightThickness = (TOTAL_STACK * 12) / 14;
 
   function applyBlockLayout() {
-    const lt = Math.max(0.012, leftThickness);
-    const rt = Math.max(0.012, rightThickness);
+    const lt = Math.max(0.018, leftThickness);
+    const rt = Math.max(0.018, rightThickness);
 
     rightBlockMesh.scale.set(1, 1, rt);
-    rightBlockMesh.position.set(PAGE_W / 2 + 0.015, 0, COVER_T + rt / 2);
+    rightBlockMesh.position.set(PAGE_W / 2 + 0.018, 0, COVER_T + rt / 2);
 
-    leftBlockMesh.scale.set(1, 1, lt);
-    leftBlockMesh.position.set(-(PAGE_W / 2 + 0.015), 0, COVER_T + lt / 2);
-    // Keep closed book strictly free of anything left of the spine!
-    leftBlockMesh.visible = openProgress > 0.78 && (currentSpread > 1 || turning);
+    // Strictly hide left stack while closed (nothing left of spine!).
+    // Once front cover passes ~82% open, smoothly seat the left mass-conserving page stack.
+    const leftReveal = smoothstep(0.82, 0.98, openProgress);
+    const showLeftBlock = leftReveal > 0.01;
+    leftBlockMesh.visible = showLeftBlock;
+    if (showLeftBlock) {
+      const effLt = Math.max(0.008, lt * leftReveal);
+      leftBlockMesh.scale.set(1, 1, effLt);
+      leftBlockMesh.position.set(-(PAGE_W / 2 + 0.018), 0, COVER_T + effLt / 2);
+    }
 
     const topSurfaceZ = COVER_T + Math.max(lt, rt) + 0.004;
-    leafGroup.position.set(0.01, 0, topSurfaceZ + 0.002);
+    leafGroup.position.set(0.012, 0, topSurfaceZ + 0.003);
 
-    spreadTL.position.set(-(PAGE_W + 0.015), PAGE_H / 2, topSurfaceZ);
-    spreadTR.position.set(PAGE_W + 0.015, PAGE_H / 2, topSurfaceZ);
-    spreadBR.position.set(PAGE_W + 0.015, -PAGE_H / 2, topSurfaceZ);
-    spreadBL.position.set(-(PAGE_W + 0.015), -PAGE_H / 2, topSurfaceZ);
+    const insetX = PAGE_W - 0.03;
+    const insetY = PAGE_H / 2 - 0.03;
+    spreadTL.position.set(-insetX, insetY, topSurfaceZ);
+    spreadTR.position.set(insetX, insetY, topSurfaceZ);
+    spreadBR.position.set(insetX, -insetY, topSurfaceZ);
+    spreadBL.position.set(-insetX, -insetY, topSurfaceZ);
   }
 
   function applyOpenPose() {
@@ -848,15 +861,16 @@ export function createBook3D(THREE, opts = {}) {
     const spineZ = lerp(COVER_T + TOTAL_STACK * 0.52, COVER_T * 0.52, p);
     const spineScaleZ = lerp(1.0, 0.36, p);
     spineBarrel.position.z = spineZ;
-    spineBarrel.scale.set(0.75, 1, spineScaleZ);
+    spineBarrel.scale.set(0.76, 1, spineScaleZ);
     spineRibs.forEach((r) => {
       r.position.z = spineZ;
-      r.scale.set(0.78, 1, spineScaleZ);
+      r.scale.set(0.79, 1, spineScaleZ);
     });
 
     // Contact shadow widens seamlessly from closed cover footprint to full 2x open spread
+    // (cast cleanly over the newspaper corner on the left!)
     shadowMesh.position.x = lerp(COVER_W * 0.52, 0.0, p);
-    shadowMesh.scale.set(lerp(1.52, 2.82, p), lerp(1.92, 1.94, p), 1);
+    shadowMesh.scale.set(lerp(COVER_W * 1.24, COVER_W * 2.26, p), lerp(COVER_H * 1.18, COVER_H * 1.20, p), 1);
 
     applyBlockLayout();
   }
@@ -869,7 +883,7 @@ export function createBook3D(THREE, opts = {}) {
     leftTopMat.needsUpdate = true;
     rightTopMat.map = pageSet.textures[rightIdx];
     rightTopMat.needsUpdate = true;
-    const thick = getSpreadThicknesses(s);
+    const thick = getSpreadThicknesses(s, TOTAL_STACK);
     leftThickness = thick.left;
     rightThickness = thick.right;
     applyBlockLayout();
@@ -891,7 +905,14 @@ export function createBook3D(THREE, opts = {}) {
     leafGeo,
     spreadCorners: [spreadTL, spreadTR, spreadBR, spreadBL],
     clickTargets: [frontCoverMesh, backCoverMesh, spineBarrel, rightBlockMesh, leftBlockMesh],
-    dims: { pageW: PAGE_W, pageH: PAGE_H, coverW: COVER_W, coverH: COVER_H, coverT: COVER_T },
+    dims: {
+      pageW: PAGE_W,
+      pageH: PAGE_H,
+      coverW: COVER_W,
+      coverH: COVER_H,
+      coverT: COVER_T,
+      totalStack: TOTAL_STACK,
+    },
     setOpenProgress(p) {
       openProgress = clamp01(p);
       applyOpenPose();
@@ -944,8 +965,8 @@ export function createBook3D(THREE, opts = {}) {
       leafBackMat.needsUpdate = true;
 
       // Transfer 3D page-block thickness smoothly across the turn
-      const tFrom = getSpreadThicknesses(from);
-      const tTo = getSpreadThicknesses(to);
+      const tFrom = getSpreadThicknesses(from, TOTAL_STACK);
+      const tTo = getSpreadThicknesses(to, TOTAL_STACK);
       leftThickness = lerp(tFrom.left, tTo.left, p);
       rightThickness = lerp(tFrom.right, tTo.right, p);
       applyBlockLayout();
@@ -973,6 +994,10 @@ export function createBook3D(THREE, opts = {}) {
         turnProgress: +turnProgress.toFixed(4),
         leftThickness: +leftThickness.toFixed(4),
         rightThickness: +rightThickness.toFixed(4),
+        coverW: COVER_W,
+        coverH: COVER_H,
+        pageW: PAGE_W,
+        pageH: PAGE_H,
       };
     },
     dispose() {

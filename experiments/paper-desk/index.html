@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1F1611">
   <link rel="icon" href="data:,">
   <title>Paper Desk 3D World | Jendrick Coniconde</title>
-  <meta name="description" content="Persistent 3D warm dark walnut desk world: retro print-kiosk, scrollable Daily Enuhri broadsheet with scratch-off foil, real 3D curved-leaf hardcover Field Notebook, shaking crumpled drafts, wooden clipboard, and airmail résumé station.">
+  <meta name="description" content="Persistent 3D warm dark walnut desk world: retro print-kiosk, scrollable Daily Enuhri broadsheet with scratch-off foil, stationary giant angled hardcover Field Notebook, colliding 3D crumpled drafts, wooden clipboard, and 3D quarter-fold airmail résumé.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-active-station="kiosk">
@@ -52,7 +52,7 @@
     </div>
   </nav>
 
-  <!-- Overhead 3D Desk Hub HUD Topbar (shown only when camera is overhead in Hub) -->
+  <!-- Overhead 3D Desk Hub HUD Bar (shown only when camera is overhead in Hub) -->
   <header id="hub-hud-bar" class="hub-hud-bar" hidden>
     <div class="hub-hud-title">
       <h2>Overhead Desk Hub</h2>
@@ -73,23 +73,27 @@
     <a href="/" class="kiosk-classic-link">Classic Portfolio</a>
   </div>
 
-  <!-- Act 2 Slim Interactive Right-Edge Scroll Rail -->
+  <!-- Unified Desk Scroll-Detent Rail (Acts 2, 3, 4, 5 — hidden on Kiosk & Hub) -->
   <div
     id="act2-scroll-rail"
     class="act2-scroll-rail"
     role="slider"
     tabindex="0"
-    aria-label="Scroll The Daily Enuhri newspaper"
+    aria-label="Desk scroll and station detent rail"
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow="0"
+    data-rail-station="newspaper"
     hidden
   >
-    <span class="rail-cap">TOP</span>
+    <span id="rail-station-label" class="rail-station-label">02 NEWS</span>
     <div id="act2-rail-track" class="act2-rail-track">
       <div id="act2-rail-thumb" class="act2-rail-thumb"></div>
     </div>
-    <span class="rail-cap">BOOK</span>
+    <div class="detent-tension-track" aria-hidden="true">
+      <div id="detent-tension-fill" class="detent-tension-fill"></div>
+    </div>
+    <span id="rail-next-cap" class="rail-cap">BOOK</span>
   </div>
 
   <!-- Act 3 Mobile Single-Page Switcher (<= 768px only) -->
@@ -105,15 +109,30 @@
     </div>
   </div>
 
+  <!-- Act 4 Quiet Top-Left Status HUD Pill (NEVER covers the 4 3D crumpled wads!) -->
+  <div id="act4-hud-pill" class="act4-hud-pill" hidden>
+    <span id="act4-hud-status" class="act4-hud-status">0 / 4 drafts · Drag or click wads</span>
+    <div id="act4-quick-drafts" class="act4-quick-drafts" role="group" aria-label="Open crumpled draft sheet"></div>
+  </div>
+
+  <!-- Act 5 Quiet Fixed Bottom Bar (visible ONLY in Act 5) -->
+  <div id="act5-bottom-bar" class="act5-bottom-bar" role="toolbar" aria-label="Airmail and résumé controls" hidden>
+    <button type="button" id="act5-focus-letter-btn" class="act5-bar-btn" aria-pressed="true">Focus Letter</button>
+    <button type="button" id="act5-focus-resume-btn" class="act5-bar-btn" aria-pressed="false">Focus Résumé</button>
+    <a id="act5-open-pdf-link" class="act5-bar-btn is-primary" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
+    <a id="act5-download-pdf-link" class="act5-bar-btn" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" download="Jendrick_Coniconde_Resume.pdf">Download</a>
+    <button type="button" id="act5-refold-btn" class="act5-bar-btn">Refold</button>
+  </div>
+
   <!-- ============================================================
-       GPU-PROJECTED LIVE DOM LAYER (Locked to Focused 3D Station)
+       GPU-PROJECTED LIVE DOM LAYER (Inset Strictly Inside 3D Rims)
        ============================================================ -->
   <main id="world-dom-layer" class="world-dom-layer" tabindex="-1">
 
     <!-- 1. ACT 1: CRT Screen Overlay (locked inside 3D Kiosk bezel) -->
     <section
       id="kiosk-screen-overlay"
-      class="projected-plane kiosk-screen-overlay is-active"
+      class="projected-plane kiosk-screen-overlay"
       aria-label="Act 1: Enuhri Press Print Kiosk Display"
     >
       <div class="crt-topbar">
@@ -144,7 +163,7 @@
       </div>
     </section>
 
-    <!-- 2. ACT 2: Live Projected Newspaper Broadsheet ("The Daily Enuhri") -->
+    <!-- 2. ACT 2: Live Projected Newspaper Broadsheet (#f4ecd8 sRGB parity, zero outer border/shadow) -->
     <section
       id="projected-newspaper-plane"
       class="projected-plane projected-newspaper-plane"
@@ -152,7 +171,7 @@
     >
       <article id="broadsheet-card" class="broadsheet">
         <svg class="deckle-edge deckle-top" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 18 L0 9 L12 8 L23 11 L31 10 L44 6 L56 7 L68 5 L79 8 L92 12 L106 10 L118 7 L131 8 L142 5 L155 6 L168 11 L183 9 L197 6 L211 7 L224 10 L238 12 L252 8 L266 5 L279 6 L293 9 L308 11 L321 10 L334 6 L347 4 L362 7 L376 9 L389 12 L403 10 L417 7 L432 8 L446 5 L459 6 L474 10 L488 12 L502 9 L516 7 L529 5 L544 6 L557 10 L571 11 L585 8 L599 6 L613 5 L627 9 L641 11 L655 8 L669 6 L683 7 L697 11 L712 10 L726 7 L739 5 L754 6 L768 10 L782 12 L796 9 L810 6 L824 8 L838 5 L853 7 L867 11 L881 10 L895 7 L909 5 L923 8 L937 11 L951 9 L965 6 L979 8 L992 10 L1000 9 L1000 18 Z" fill="#F6F1E5"/>
+          <path d="M0 18 L0 9 L12 8 L23 11 L31 10 L44 6 L56 7 L68 5 L79 8 L92 12 L106 10 L118 7 L131 8 L142 5 L155 6 L168 11 L183 9 L197 6 L211 7 L224 10 L238 12 L252 8 L266 5 L279 6 L293 9 L308 11 L321 10 L334 6 L347 4 L362 7 L376 9 L389 12 L403 10 L417 7 L432 8 L446 5 L459 6 L474 10 L488 12 L502 9 L516 7 L529 5 L544 6 L557 10 L571 11 L585 8 L599 6 L613 5 L627 9 L641 11 L655 8 L669 6 L683 7 L697 11 L712 10 L726 7 L739 5 L754 6 L768 10 L782 12 L796 9 L810 6 L824 8 L838 5 L853 7 L867 11 L881 10 L895 7 L909 5 L923 8 L937 11 L951 9 L965 6 L979 8 L992 10 L1000 9 L1000 18 Z" fill="#F4ECD8"/>
         </svg>
 
         <div class="broadsheet-inner">
@@ -175,20 +194,20 @@
         </div>
 
         <svg class="deckle-edge deckle-bot" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 L0 10 L14 8 L28 12 L41 11 L55 7 L69 6 L83 9 L97 13 L112 11 L126 8 L140 9 L154 6 L168 7 L183 12 L197 10 L212 7 L226 8 L241 11 L255 13 L269 9 L284 6 L298 7 L313 10 L327 12 L341 11 L356 7 L370 5 L385 8 L399 10 L414 13 L428 11 L442 8 L457 9 L471 6 L486 7 L500 11 L515 13 L529 10 L544 8 L558 6 L572 7 L587 11 L601 12 L616 9 L630 7 L645 6 L659 10 L674 12 L688 9 L702 7 L717 8 L731 12 L746 11 L760 8 L774 6 L789 7 L803 11 L818 13 L832 10 L847 7 L861 9 L875 6 L890 8 L904 12 L919 11 L933 8 L948 6 L962 9 L977 12 L991 10 L1000 9 L1000 0 Z" fill="#EFE6D5"/>
+          <path d="M0 0 L0 10 L14 8 L28 12 L41 11 L55 7 L69 6 L83 9 L97 13 L112 11 L126 8 L140 9 L154 6 L168 7 L183 12 L197 10 L212 7 L226 8 L241 11 L255 13 L269 9 L284 6 L298 7 L313 10 L327 12 L341 11 L356 7 L370 5 L385 8 L399 10 L414 13 L428 11 L442 8 L457 9 L471 6 L486 7 L500 11 L515 13 L529 10 L544 8 L558 6 L572 7 L587 11 L601 12 L616 9 L630 7 L645 6 L659 10 L674 12 L688 9 L702 7 L717 8 L731 12 L746 11 L760 8 L774 6 L789 7 L803 11 L818 13 L832 10 L847 7 L861 9 L875 6 L890 8 L904 12 L919 11 L933 8 L948 6 L962 9 L977 12 L991 10 L1000 9 L1000 0 Z" fill="#F4ECD8"/>
         </svg>
       </article>
     </section>
 
-    <!-- 2b. 3D-Projected Hovering CTA near Angled Book (bottom of Act 2) -->
+    <!-- 2b. 3D-Projected Hovering CTA near Giant Stationary Angled Book (bottom of Act 2) -->
     <button
       type="button"
       id="book-peek-badge"
       class="world-peek-badge"
-      aria-label="Open 3D Field Notebook"
+      aria-label="Open stationary 3D Field Notebook"
     >Open Book →</button>
 
-    <!-- 3. ACT 3: Live Projected 2-Page Spread Locked onto Opened 3D Book (1020x674) -->
+    <!-- 3. ACT 3: Inset Projected 2-Page Spread (transparent outer shell, #fbf7ee inner pages strictly inside 3D hardcover rim) -->
     <section
       id="projected-book-plane"
       class="projected-plane projected-book-plane is-book-closed"
@@ -359,147 +378,107 @@
       aria-label="Fly to Crumpled Drafts and Wooden Clipboard"
     >Crumpled Drafts →</button>
 
-    <!-- 4. ACT 4: Interactive Wads Inspection (Left) & Wooden Clipboard Sheet (Right) -->
+    <!-- 4a. ACT 4: Unfolded 3D Creased Paper Sheet Overlay (transparent over unprinted 3D mesh; ZERO slab over resting wads!) -->
     <section
-      id="projected-act4-plane"
-      class="projected-plane projected-act4-plane"
-      aria-label="Act 4: Crumpled Drafts and Hub Experiments Clipboard"
+      id="projected-wad-sheet"
+      class="projected-plane projected-wad-sheet"
+      aria-label="Unfolded crumpled draft sheet"
+      aria-live="polite"
     >
-      <div class="act4-grid">
-        <div class="act4-wads-col">
-          <header class="act4-col-head">
-            <div>
-              <h2>Smaller Builds · Crumpled Drafts</h2>
-              <p>Click any 3D paper wad on the walnut table or pick a draft below.</p>
-            </div>
-            <span id="wads-counter-pill" class="desk-stat-pill">Unfolded: 0 / 4</span>
-          </header>
+      <div id="wad-sheet-content" class="wad-sheet-content" data-inner-scroll></div>
+    </section>
 
-          <!-- Open transparent window over the 4 real 3D wads; creased sheet unfolds here (0px reflow) -->
-          <div id="act4-wad-sheet-slot" class="act4-wad-sheet-slot">
-            <div id="act4-wad-empty" class="act4-wad-empty">
-              <span>Click any shaking 3D wad above or select a draft below to unfold</span>
-            </div>
-            <article id="crumpled-sheet-card" class="crumpled-sheet-card" hidden aria-live="polite">
-              <div class="crumple-texture-layer" aria-hidden="true"></div>
-              <div id="wad-sheet-content" class="wad-sheet-content"></div>
-            </article>
-          </div>
-
-          <div id="act4-wad-pills" class="act4-wad-pills" role="group" aria-label="Smaller build drafts"></div>
+    <!-- 4b. ACT 4: Clipped Paper Sheet Strictly Below Uncovered 3D Steel Spring Clip (transparent over blank 3D paper) -->
+    <section
+      id="projected-clipboard-sheet"
+      class="projected-plane projected-clipboard-sheet"
+      aria-label="Act 4: Hub Experiments Clipboard Sheet"
+    >
+      <header class="clip-sheet-header">
+        <div>
+          <span class="clip-sheet-kicker">HUB EXPERIMENTS · 05 BUILDS</span>
+          <h2 class="clip-sheet-title">Interactive Clippings</h2>
         </div>
+        <span id="clip-sheet-serial" class="clip-sheet-serial">01 / 05</span>
+      </header>
+      <div id="clipboard-tabs" class="clipboard-tabs" role="tablist" aria-label="Select Hub experiment"></div>
+      <article id="clipboard-active-panel" class="clipboard-active-panel" role="tabpanel" aria-live="polite"></article>
+    </section>
 
-        <div class="act4-clipboard-col">
-          <div class="clipboard-paper-sheet">
-            <header class="clipboard-sheet-head">
-              <div>
-                <span class="clipboard-kicker">HUB EXPERIMENTS · 05 BUILDS</span>
-                <h2>Interactive Clippings</h2>
-              </div>
-              <span class="clipboard-serial">CLIP-04</span>
-            </header>
-            <ul id="clipboard-experiments-list" class="clipboard-experiments-list"></ul>
+    <!-- 4c. ACT 4: Subtle 3D-Projected Badge near Peeking Striped Airmail Envelope -->
+    <button
+      type="button"
+      id="airmail-peek-badge"
+      class="world-peek-badge is-airmail-peek"
+      aria-label="Fly to Airmail Envelope and Résumé"
+    >
+      <span class="airmail-stripe-chip" aria-hidden="true"></span>
+      <span>Airmail &amp; Résumé →</span>
+    </button>
+
+    <!-- 5a. ACT 5: Inset Open Airmail Contact Letter (transparent strictly inside 3D striped envelope rim; ZERO HTML <img> Résumé!) -->
+    <section
+      id="projected-act5-letter"
+      class="projected-plane projected-act5-letter"
+      aria-label="Act 5: Open Airmail Contact Letter"
+    >
+      <div class="act5-letter-top">
+        <div class="act5-letter-id">
+          <span class="env-par-avion">OPEN LETTER · CONTACT</span>
+          <h2>Jendrick A. Coniconde</h2>
+          <p class="env-role">UI · Front-end · QA · Systems · Manila</p>
+        </div>
+        <div class="env-postmark-slot">
+          <div id="env-postmark" class="env-postmark" hidden aria-hidden="true">
+            <div class="postmark-ring">
+              <span>MANILA</span>
+              <strong>COPIED ✓</strong>
+              <span>2026</span>
+            </div>
+            <div class="postmark-waves" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="act4-bottom-bar">
-        <button type="button" id="act4-to-airmail-btn" class="airmail-peek-cta" aria-label="Fly to Airmail Envelope and Résumé">
-          <span class="airmail-stripe-chip" aria-hidden="true"></span>
-          <span>Airmail &amp; Résumé →</span>
+      <div class="env-email-row">
+        <a class="env-email-link" href="mailto:conicondejendrick@gmail.com">conicondejendrick@gmail.com</a>
+        <button type="button" id="copy-email-btn" class="desk-btn-primary is-compact">
+          <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span id="copy-email-label">Copy email</span>
         </button>
       </div>
-    </section>
 
-    <!-- 5. ACT 5: Interactive Airmail Envelope & Résumé Preview Surface -->
-    <section
-      id="projected-act5-plane"
-      class="projected-plane projected-act5-plane"
-      aria-label="Act 5: Airmail Contact Envelope and Résumé"
-    >
-      <div class="act5-grid">
-        <div class="act5-envelope-col">
-          <div class="airmail-card" id="airmail-card">
-            <div class="airmail-border-stripe" aria-hidden="true"></div>
-            <div class="airmail-card-body">
-              <div id="envelope-closed-front" class="envelope-closed-front">
-                <span class="env-par-avion">PAR AVION · VIA AIRMAIL</span>
-                <h2>Jendrick A. Coniconde</h2>
-                <p>BSIT (OJT in progress) · Metro Manila, Philippines</p>
-                <button type="button" id="open-envelope-btn" class="desk-btn-primary">Open Airmail Envelope</button>
-              </div>
-
-              <div id="envelope-open-letter" class="envelope-open-letter" hidden>
-                <div class="envelope-to">
-                  <span class="env-par-avion">OPEN LETTER · CONTACT</span>
-                  <h2>Jendrick A. Coniconde</h2>
-                  <p class="env-role">UI · Front-end · QA · Systems · Manila</p>
-                  <div class="env-email-row">
-                    <a class="env-email-link" href="mailto:conicondejendrick@gmail.com">conicondejendrick@gmail.com</a>
-                    <button type="button" id="copy-email-btn" class="desk-btn-primary">
-                      <svg class="btn-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <span id="copy-email-label">Copy email</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="env-postmark-slot">
-                  <div id="env-postmark" class="env-postmark" hidden aria-hidden="true">
-                    <div class="postmark-ring">
-                      <span>MANILA</span>
-                      <strong>COPIED ✓</strong>
-                      <span>2026</span>
-                    </div>
-                    <div class="postmark-waves" aria-hidden="true">
-                      <span></span><span></span><span></span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="stamps-row" aria-label="External links">
-                  <a class="postage-stamp" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
-                    <span class="stamp-val">GH</span>
-                    <span class="stamp-name">GitHub</span>
-                  </a>
-                  <a class="postage-stamp stamp-cobalt" href="https://www.linkedin.com/in/jendrickcon/" target="_blank" rel="noopener noreferrer">
-                    <span class="stamp-val">IN</span>
-                    <span class="stamp-name">LinkedIn</span>
-                  </a>
-                  <a class="postage-stamp stamp-muted" href="/">
-                    <span class="stamp-val">01</span>
-                    <span class="stamp-name">Classic /</span>
-                  </a>
-                  <a class="postage-stamp stamp-verified" href="/explore/">
-                    <span class="stamp-val">CRT</span>
-                    <span class="stamp-name">Explore</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <aside class="act5-resume-col" aria-label="Engineering Résumé Preview">
-          <div class="resume-preview-card">
-            <div class="resume-preview-head">
-              <div>
-                <span class="resume-kicker">ONE-PAGE RÉSUMÉ</span>
-                <h3>Jendrick A. Coniconde</h3>
-              </div>
-              <div class="resume-actions">
-                <a class="desk-btn-primary is-compact" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
-                <a class="desk-btn-secondary is-compact" href="/assets/resume/Jendrick_Coniconde_Resume.pdf" download="Jendrick_Coniconde_Resume.pdf">Download</a>
-              </div>
-            </div>
-            <div class="resume-preview-frame">
-              <img src="/assets/resume/Jendrick_Coniconde_Resume-preview.webp" alt="Jendrick A. Coniconde one-page engineering résumé" width="1800" height="2330" loading="eager" draggable="false">
-            </div>
-          </div>
-        </aside>
+      <div class="stamps-row" aria-label="External links">
+        <a class="postage-stamp" href="https://github.com/jendrickcon" target="_blank" rel="noopener noreferrer">
+          <span class="stamp-val">GH</span>
+          <span class="stamp-name">GitHub</span>
+        </a>
+        <a class="postage-stamp stamp-cobalt" href="https://www.linkedin.com/in/jendrickcon/" target="_blank" rel="noopener noreferrer">
+          <span class="stamp-val">IN</span>
+          <span class="stamp-name">LinkedIn</span>
+        </a>
+        <a class="postage-stamp stamp-muted" href="/">
+          <span class="stamp-val">01</span>
+          <span class="stamp-name">Classic /</span>
+        </a>
+        <a class="postage-stamp stamp-verified" href="/explore/">
+          <span class="stamp-val">CRT</span>
+          <span class="stamp-name">CRT Hub</span>
+        </a>
       </div>
     </section>
+
+    <!-- 5b. ACT 5: Clickable Badge Projected Over Peeking 3D Folded Résumé Packet -->
+    <button
+      type="button"
+      id="resume-peek-badge"
+      class="world-peek-badge is-resume-peek"
+      aria-label="Pull out and unfold 3D Résumé"
+    >Pull out Résumé →</button>
 
     <!-- 6. OVERHEAD 3D DESK HUB: 5 Lightweight 3D-to-2D Masking-Tape Station Tags -->
     <div id="hub-projected-tags" class="hub-projected-tags" aria-label="Overhead 3D Desk Hub station tags">

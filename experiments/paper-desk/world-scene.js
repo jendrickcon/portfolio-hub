@@ -1,10 +1,16 @@
-// Unified Persistent 3D Walnut-Table World ("Paper Desk 3D World — Pass 1")
+// Unified Persistent 3D Walnut-Table World ("Paper Desk 3D World — Pass 2")
 // Vendored Three.js r170, zero external CDNs, zero dynamic shadow maps (baked contact shadows only).
+// Pass 2: Giant stationary +22.5 deg CW 3D book overlapping newspaper bottom-right,
+// camera-only up-vector alignment for Act 3, continuous smoothstep overlay crossfade during flight,
+// edge-to-edge walnut table with unobstructed Hub tags, full 3D Act 4 (act4-3d.js) & Act 5 (act5-3d.js)
+// integration + free-grab/wheel/inertia Act 5 3D camera panning.
 // Exports: createPaperDeskWorld({ canvas, overlays, callbacks, initialData })
 
 import * as THREE from '../../explore/vendor/three.module.min.js';
 import { solveHomography, buildKioskRig } from './kiosk-scene.js';
 import { createBook3D } from './book-3d.js';
+import { createAct4Props3D } from './act4-3d.js';
+import { createAct5Props3D } from './act5-3d.js';
 import { FLAGSHIPS, SCRAPBOOK_DRAFTS, EXPERIMENT_CLIPPINGS, PROFILE } from './desk-data.js';
 
 function lerp(a, b, t) {
@@ -17,6 +23,11 @@ function clamp(v, lo, hi) {
 
 function clamp01(v) {
   return clamp(v, 0, 1);
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
 }
 
 function easeOutCubic(t) {
@@ -105,9 +116,10 @@ function createWalnutWoodTextures() {
     ctx.fillStyle = g;
     ctx.fillRect(0, py, size, plankH);
 
-    // Subtle organic wood grain fibers flowing horizontally along plank
+    // Subtle organic wood grain fibers flowing seamlessly across horizontal tile boundary
     const phase = rand() * Math.PI * 2;
-    const waveFreq = 0.008 + rand() * 0.007;
+    const cycles = 1 + (p % 2);
+    const waveFreq = (Math.PI * 2 * cycles) / size;
     for (let s = 0; s < 42; s++) {
       const sy = py + (s / 42) * plankH;
       const dark = s % 3 === 0;
@@ -163,7 +175,7 @@ function createWalnutWoodTextures() {
   colorTex.colorSpace = THREE.SRGBColorSpace;
   colorTex.wrapS = THREE.RepeatWrapping;
   colorTex.wrapT = THREE.RepeatWrapping;
-  colorTex.repeat.set(3.2, 3.6);
+  colorTex.repeat.set(8.4, 8.2);
   colorTex.anisotropy = 4;
 
   // Lightweight 256x256 satin roughness variation map (~0.68 average)
@@ -181,7 +193,7 @@ function createWalnutWoodTextures() {
   const roughTex = new THREE.CanvasTexture(rc);
   roughTex.wrapS = THREE.RepeatWrapping;
   roughTex.wrapT = THREE.RepeatWrapping;
-  roughTex.repeat.set(3.2, 3.6);
+  roughTex.repeat.set(8.4, 8.2);
 
   return { colorTex, roughTex };
 }
@@ -229,36 +241,7 @@ function createRadialShadowTexture() {
   return tex;
 }
 
-function createWadPaperTexture(baseTint) {
-  const s = 128;
-  const c = document.createElement('canvas');
-  c.width = s;
-  c.height = s;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = baseTint;
-  ctx.fillRect(0, 0, s, s);
-  // Subtle faint notebook lines + pencil sketch marks on crumpled paper
-  ctx.strokeStyle = 'rgba(42, 68, 108, 0.14)';
-  ctx.lineWidth = 1;
-  for (let y = 12; y < s; y += 14) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(s, y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(34, 30, 26, 0.18)';
-  ctx.lineWidth = 1.4;
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.moveTo(14 + i * 6, 20 + i * 16);
-    ctx.lineTo(78 + (i % 3) * 14, 22 + i * 16);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
+// Calibrated to exact #f4ecd8 sRGB parity with .broadsheet in CSS (rendered with toneMapped: false)
 function createNewspaperCanvasBundle() {
   const W = 1024;
   const H = 1904;
@@ -291,19 +274,15 @@ function createNewspaperCanvasBundle() {
     ctx.closePath();
     ctx.clip();
 
-    // Warm newsprint cream paper gradient
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#F6F0E3');
-    bg.addColorStop(0.5, '#F3ECDC');
-    bg.addColorStop(1, '#EEE5D2');
-    ctx.fillStyle = bg;
+    // Exact #F4ECD8 newsprint base matching CSS .broadsheet sRGB luminance
+    ctx.fillStyle = '#F4ECD8';
     ctx.fillRect(0, 0, W, H);
 
     // Subtle static newsprint grain
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 820; i++) {
       const fx = (i * 199 + 17) % W;
       const fy = (i * 389 + 29) % H;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 56, 36, 0.032)' : 'rgba(255, 255, 255, 0.07)';
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 56, 36, 0.025)' : 'rgba(255, 255, 255, 0.05)';
       ctx.fillRect(fx, fy, (i % 3) + 1, 1.5);
     }
 
@@ -505,302 +484,6 @@ function createNewspaperCanvasBundle() {
   return { tex, paint };
 }
 
-function createClipboardSheetTexture() {
-  const w = 512;
-  const h = 668;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-
-  ctx.fillStyle = '#F7F3E8';
-  ctx.fillRect(0, 0, w, h);
-
-  // Faint lined notebook sheet
-  ctx.strokeStyle = 'rgba(42, 74, 118, 0.12)';
-  ctx.lineWidth = 1;
-  for (let y = 110; y < h - 30; y += 28) {
-    ctx.beginPath();
-    ctx.moveTo(32, y);
-    ctx.lineTo(w - 32, y);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#B8322A';
-  ctx.font = '600 12px "IBM Plex Mono", Consolas, monospace';
-  ctx.textBaseline = 'top';
-  ctx.fillText('STATION 04 · CLIPBOARD', 34, 48);
-
-  ctx.fillStyle = '#181A1F';
-  ctx.font = '700 28px "Newsreader", Georgia, serif';
-  ctx.fillText('Hub Experiments', 34, 68);
-
-  ctx.fillRect(34, 106, w - 68, 2);
-
-  let y = 128;
-  EXPERIMENT_CLIPPINGS.forEach((exp, idx) => {
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 17px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText(`0${idx + 1} · ${exp.title}`, 36, y);
-
-    ctx.fillStyle = '#1E4C8A';
-    ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(exp.tag.toUpperCase(), w - 36, y + 4);
-    ctx.textAlign = 'left';
-
-    ctx.fillStyle = '#3F4652';
-    ctx.font = '400 13px "IBM Plex Sans", system-ui, sans-serif';
-    drawWrappedText(ctx, exp.summary, 36, y + 24, w - 72, 18, 2);
-
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.15)';
-    ctx.fillRect(36, y + 74, w - 72, 1);
-    y += 96;
-  });
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function createClipboardWoodTexture() {
-  const w = 256;
-  const h = 384;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#784E2F');
-  g.addColorStop(0.5, '#8D5F3C');
-  g.addColorStop(1, '#6E4629');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 6) {
-    ctx.fillStyle = x % 12 === 0 ? 'rgba(42, 24, 12, 0.16)' : 'rgba(218, 172, 124, 0.08)';
-    ctx.fillRect(x, 0, 2, h);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createAirmailTextureBundle() {
-  const W = 1024;
-  const H = 660;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d');
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-
-  function paint({ emailCopied = false } = {}) {
-    // Classic warm cream cotton airmail envelope body
-    ctx.fillStyle = '#F5EFE2';
-    ctx.fillRect(0, 0, W, H);
-
-    // Classic diagonal red & cobalt blue airmail border stripes around perimeter
-    const border = 26;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.rect(border, border, W - border * 2, H - border * 2);
-    ctx.clip('evenodd');
-
-    ctx.fillStyle = '#F5EFE2';
-    ctx.fillRect(0, 0, W, H);
-    const stripeW = 30;
-    for (let x = -H; x < W + H; x += stripeW * 2) {
-      ctx.fillStyle = '#B8322A';
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x + stripeW * 0.72, 0);
-      ctx.lineTo(x - H * 0.45 + stripeW * 0.72, H);
-      ctx.lineTo(x - H * 0.45, H);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#1F4B8F';
-      ctx.beginPath();
-      ctx.moveTo(x + stripeW, 0);
-      ctx.lineTo(x + stripeW * 1.72, 0);
-      ctx.lineTo(x - H * 0.45 + stripeW * 1.72, H);
-      ctx.lineTo(x - H * 0.45 + stripeW, H);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Inner hairline border
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(border, border, W - border * 2, H - border * 2);
-
-    // Subtle folded flap triangle shadow lines on front
-    ctx.strokeStyle = 'rgba(72, 58, 42, 0.16)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(border, border);
-    ctx.lineTo(W / 2, H * 0.46);
-    ctx.lineTo(W - border, border);
-    ctx.stroke();
-
-    // PAR AVION badge top-left
-    ctx.fillStyle = '#1F4B8F';
-    ctx.fillRect(58, 58, 224, 62);
-    ctx.strokeStyle = '#F5EFE2';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(64, 64, 212, 50);
-    ctx.fillStyle = '#F5EFE2';
-    ctx.font = '700 22px "IBM Plex Mono", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('PAR AVION', 170, 82);
-    ctx.font = '600 13px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('AIR MAIL · MANILA', 170, 102);
-
-    // Vintage postage stamp top-right
-    ctx.fillStyle = '#FAF5EA';
-    ctx.fillRect(W - 186, 56, 124, 146);
-    ctx.strokeStyle = '#B8322A';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(W - 178, 64, 108, 130);
-    ctx.fillStyle = '#B8322A';
-    ctx.font = '700 15px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('ENUHRI', W - 124, 108);
-    ctx.font = '700 26px "Newsreader", Georgia, serif';
-    ctx.fillText('05', W - 124, 140);
-    ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('POSTAGE', W - 124, 170);
-
-    // Circular Manila cancellation postmark
-    ctx.save();
-    ctx.translate(W - 252, 134);
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.44)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 52, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.font = '700 11px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.56)';
-    ctx.fillText('MANILA PH', 0, -14);
-    ctx.fillText('ISSUE 04', 0, 4);
-    ctx.fillText('DIRECT', 0, 20);
-    ctx.restore();
-
-    // Address lines
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#4B525E';
-    ctx.font = '600 15px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('DIRECT DISPATCH & RÉSUMÉ', 110, 326);
-
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 42px "Newsreader", Georgia, serif';
-    ctx.fillText(PROFILE.name, 110, 354);
-
-    ctx.fillStyle = '#1F4B8F';
-    ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText(PROFILE.email, 110, 418);
-
-    ctx.fillStyle = 'rgba(24, 26, 31, 0.24)';
-    ctx.fillRect(110, 456, 620, 2);
-
-    ctx.fillStyle = '#474E59';
-    ctx.font = '400 18px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText(`${PROFILE.roleLine} · ${PROFILE.school}`, 110, 474);
-
-    if (emailCopied) {
-      ctx.save();
-      ctx.translate(W - 220, 430);
-      ctx.rotate(-0.14);
-      ctx.strokeStyle = '#1B6B4A';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(-110, -34, 220, 68);
-      ctx.fillStyle = '#1B6B4A';
-      ctx.font = '700 26px "IBM Plex Mono", Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('COPIED ✓', 0, 0);
-      ctx.restore();
-    }
-
-    tex.needsUpdate = true;
-  }
-
-  paint({ emailCopied: false });
-  return { tex, paint };
-}
-
-function createResumeSheetTexture() {
-  const w = 384;
-  const h = 512;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#FAF6EC';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = 'rgba(24, 26, 31, 0.14)';
-  ctx.strokeRect(18, 18, w - 36, h - 36);
-  // Subtle quarter-fold crease crosshairs
-  ctx.strokeStyle = 'rgba(72, 58, 42, 0.14)';
-  ctx.beginPath();
-  ctx.moveTo(w / 2, 0);
-  ctx.lineTo(w / 2, h);
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
-  ctx.stroke();
-
-  ctx.fillStyle = '#181A1F';
-  ctx.font = '700 22px "Newsreader", Georgia, serif';
-  ctx.fillText('Jendrick A. Coniconde', 34, 56);
-  ctx.fillStyle = '#535B68';
-  ctx.font = '600 11px "IBM Plex Mono", Consolas, monospace';
-  ctx.fillText('BSIT · UI · FRONT-END · QA · SYSTEMS', 34, 82);
-  ctx.fillStyle = '#181A1F';
-  ctx.fillRect(34, 102, w - 68, 2);
-
-  // Representative crisp résumé layout bars
-  for (let i = 0; i < 14; i++) {
-    const y = 122 + i * 24;
-    ctx.fillStyle = i % 4 === 0 ? 'rgba(24, 26, 31, 0.72)' : 'rgba(24, 26, 31, 0.24)';
-    ctx.fillRect(34, y, i % 4 === 0 ? 150 : 280 - (i % 3) * 34, i % 4 === 0 ? 8 : 5);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createDisplacedWadGeometry(seedIndex, radius = 0.145) {
-  const geo = new THREE.IcosahedronGeometry(radius, 2);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  const s = (seedIndex + 1) * 1.73;
-
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const nx = v.x / radius;
-    const ny = v.y / radius;
-    const nz = v.z / radius;
-    const f1 = Math.sin(nx * 5.2 + s) * Math.cos(ny * 4.7 - s * 0.7);
-    const f2 = Math.sin(nz * 6.4 + nx * 3.1 + s * 1.3);
-    const f3 = Math.cos((nx - ny + nz) * 4.2 + s * 2.1);
-    const disp = 1.0 + f1 * 0.18 + f2 * 0.12 + f3 * 0.08;
-    // Slightly squash vertical height so the crumpled ball sits naturally weighted on the walnut desk
-    v.multiplyScalar(disp);
-    v.y *= 0.76;
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
-
 // =============================================================================
 // Main World Factory
 // =============================================================================
@@ -826,6 +509,13 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     throw err;
   }
 
+  // Lifecycle flags hoisted before sub-builders so synchronous init callbacks never hit TDZ
+  let worldInitialized = false;
+  let disposed = false;
+  let contextLost = false;
+  let rafId = null;
+  let lastFrameMs = 0;
+
   // Non-negotiable 60+ FPS performance laws
   renderer.shadowMap.enabled = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -835,9 +525,9 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x18110d);
-  scene.fog = new THREE.Fog(0x18110d, 18.0, 36.0);
+  scene.fog = new THREE.Fog(0x18110d, 26.0, 62.0);
 
-  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 48);
+  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 78);
 
   // ---- Lighting: Warm overhead brass-lamp key, warm hemisphere fill, subtle cool rim, lamp pool ----
   const hemiLight = new THREE.HemisphereLight(0xfff1da, 0x261810, 0.96);
@@ -851,7 +541,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   rimDir.position.set(-5.2, 4.8, -4.6);
   scene.add(rimDir);
 
-  const deskLamp = new THREE.SpotLight(0xffe7bd, 2.15, 22, Math.PI * 0.44, 0.85, 0.65);
+  const deskLamp = new THREE.SpotLight(0xffe7bd, 2.15, 28, Math.PI * 0.48, 0.85, 0.55);
   deskLamp.position.set(0.4, 6.2, -2.8);
   deskLamp.target.position.set(0, 0, -2.8);
   scene.add(deskLamp);
@@ -862,28 +552,21 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   const rectShadowTex = createRoundedRectShadowTexture();
   const radialShadowTex = createRadialShadowTexture();
   const newspaperBundle = createNewspaperCanvasBundle();
-  const clipboardSheetTex = createClipboardSheetTexture();
-  const clipboardWoodTex = createClipboardWoodTexture();
-  const airmailBundle = createAirmailTextureBundle();
-  const resumeSheetTex = createResumeSheetTexture();
   const ownedTextures = [
     walnut.colorTex,
     walnut.roughTex,
     rectShadowTex,
     radialShadowTex,
     newspaperBundle.tex,
-    clipboardSheetTex,
-    clipboardWoodTex,
-    airmailBundle.tex,
-    resumeSheetTex,
   ];
 
-  // ---- Warm Dark Walnut Table (Y = 0) with Beveled Perimeter Molding ----
-  const TABLE_W = 13.6;
-  const TABLE_X = 2.2;
-  const TABLE_MIN_Z = -6.2;
-  let tableDepth = 15.0;
-  let tableCenterZ = 1.3;
+  // ---- Generous Edge-to-Edge Warm Dark Walnut Table (Y = 0) ----
+  // Widened to TABLE_W = 36, depth >= 34 so Overhead Hub fills 100% of 16:9 viewport with zero black sidebars!
+  const TABLE_W = 36.0;
+  const TABLE_X = 2.8;
+  const TABLE_MIN_Z = -12.0;
+  let tableDepth = 34.0;
+  let tableCenterZ = 5.0;
 
   const tableGroup = new THREE.Group();
   tableGroup.name = 'walnut-table';
@@ -905,34 +588,37 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   tableTopMesh.name = 'walnut-table-top';
   tableGroup.add(tableTopMesh);
 
-  const moldingNorth = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.18), walnutTrimMat);
-  const moldingSouth = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.18), walnutTrimMat);
-  const moldingWest = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1), walnutTrimMat);
-  const moldingEast = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1), walnutTrimMat);
+  const moldingNorth = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.22), walnutTrimMat);
+  const moldingSouth = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.22), walnutTrimMat);
+  const moldingWest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 1), walnutTrimMat);
+  const moldingEast = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 1), walnutTrimMat);
   tableGroup.add(moldingNorth, moldingSouth, moldingWest, moldingEast);
 
   function updateTableBounds(maxStationZ) {
-    const neededMaxZ = Math.max(8.8, maxStationZ + 3.2);
-    tableDepth = neededMaxZ - TABLE_MIN_Z;
-    tableCenterZ = (TABLE_MIN_Z + neededMaxZ) / 2;
+    const neededMaxZ = Math.max(22.0, maxStationZ + 12.0);
+    tableDepth = Math.max(34.0, neededMaxZ - TABLE_MIN_Z);
+    const actualMaxZ = TABLE_MIN_Z + tableDepth;
+    tableCenterZ = (TABLE_MIN_Z + actualMaxZ) / 2;
 
     tableTopMesh.scale.set(TABLE_W, 1, tableDepth);
     tableTopMesh.position.set(TABLE_X, -0.12, tableCenterZ);
 
-    walnut.colorTex.repeat.set(3.2, 3.6 * (tableDepth / 15.0));
-    walnut.roughTex.repeat.set(3.2, 3.6 * (tableDepth / 15.0));
+    const repeatX = 3.2 * (TABLE_W / 13.6);
+    const repeatY = 3.6 * (tableDepth / 15.0);
+    walnut.colorTex.repeat.set(repeatX, repeatY);
+    walnut.roughTex.repeat.set(repeatX, repeatY);
 
-    moldingNorth.scale.set(TABLE_W + 0.36, 1, 1);
-    moldingNorth.position.set(TABLE_X, -0.02, TABLE_MIN_Z - 0.09);
-    moldingSouth.scale.set(TABLE_W + 0.36, 1, 1);
-    moldingSouth.position.set(TABLE_X, -0.02, neededMaxZ + 0.09);
+    moldingNorth.scale.set(TABLE_W + 0.44, 1, 1);
+    moldingNorth.position.set(TABLE_X, -0.02, TABLE_MIN_Z - 0.11);
+    moldingSouth.scale.set(TABLE_W + 0.44, 1, 1);
+    moldingSouth.position.set(TABLE_X, -0.02, actualMaxZ + 0.11);
     moldingWest.scale.set(1, 1, tableDepth);
-    moldingWest.position.set(TABLE_X - TABLE_W / 2 - 0.09, -0.02, tableCenterZ);
+    moldingWest.position.set(TABLE_X - TABLE_W / 2 - 0.11, -0.02, tableCenterZ);
     moldingEast.scale.set(1, 1, tableDepth);
-    moldingEast.position.set(TABLE_X + TABLE_W / 2 + 0.09, -0.02, tableCenterZ);
+    moldingEast.position.set(TABLE_X + TABLE_W / 2 + 0.11, -0.02, tableCenterZ);
   }
 
-  // ---- Dynamic Layout Anchors (computed from real newspaper aspect ratio) ----
+  // ---- Dynamic Layout Anchors & Frozen Stationary Book Pose ----
   const KIOSK_Z = -3.80;
   const PAPER_W = 2.50;
   const PAPER_Z_TOP = -2.84;
@@ -940,56 +626,57 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   const SLOT_LOCAL_Y = 0.22;
   const SLOT_LOCAL_Z = 0.46; // World Z = -3.34
 
-  let paperLength = 4.94; // Default Z_bot = -2.84 + 4.94 = +2.10
+  // Stationary +22.5 deg CW book constants
+  const BOOK_ANGLE_CW = (22.5 * Math.PI) / 180;
+  const BOOK_ROT_Y = -BOOK_ANGLE_CW;
+  const BOOK_POS_X = 1.65;
+  const BOOK_POS_Y = TABLE_Y + 0.018; // 0.030 — strictly above flat newspaper (0.012)
+  const BOOK_COS = Math.cos(BOOK_ANGLE_CW);
+  const BOOK_SIN = Math.sin(BOOK_ANGLE_CW);
+  // Book local axes in world XZ plane:
+  //   bookRight = (+cos, 0, +sin)
+  //   bookUp    = (+sin, 0, -cos)   (top of page!)
+  //   bookDown  = (-sin, 0, +cos)   (bottom of page!)
+  const UP_KIOSK = [0, 1, 0];
+  const UP_OVERHEAD = [0, 0, -1];
+  const UP_BOOK = [BOOK_SIN, 0, -BOOK_COS];
+
+  let paperLength = 4.94; // Default zBot = -2.84 + 4.94 = +2.10
   let cachedDomSizes = {
     kiosk: { w: 520, h: 352 },
     newspaper: { w: 840, h: 1660 },
     book: { w: 1020, h: 674 },
-    act4: { w: 1060, h: 640 },
-    act5: { w: 1040, h: 640 },
+    wadUnfolded: { w: 480, h: 580 },
+    clipboardSheet: { w: 480, h: 610 },
+    act5Letter: { w: 540, h: 340 },
   };
 
   function getLayoutAnchors() {
     const zTop = PAPER_Z_TOP;
     const zBot = zTop + paperLength;
-    const bookClosedAngleRad = (-22.5 * Math.PI) / 180; // +22.5 deg CW viewed from overhead (-Y)
-    // Closed book geometric center at (+2.14, Z_bot + 0.14) -> hinge pivot at (CX - 0.62*cos, CZ + 0.62*sin)
-    const closedCenterX = 2.14;
-    const closedCenterZ = zBot + 0.14;
-    const halfCoverW = 0.62;
-    const bookClosedX = closedCenterX - halfCoverW * Math.cos(bookClosedAngleRad);
-    const bookClosedZ = closedCenterZ + halfCoverW * Math.sin(bookClosedAngleRad);
 
-    const bookOpenX = 2.85;
-    const bookOpenZ = zBot + 0.35;
+    const bookPosZ = zBot - 0.55;
+    const halfCoverW = 0.99; // COVER_W / 2
+    const closedCenterX = BOOK_POS_X + halfCoverW * BOOK_COS;
+    const closedCenterZ = bookPosZ + halfCoverW * BOOK_SIN;
 
-    const wadsBase = [
-      { id: SCRAPBOOK_DRAFTS[0].id, x: 4.28, z: bookOpenZ + 0.72, baseRotY: -0.24 },
-      { id: SCRAPBOOK_DRAFTS[1].id, x: 4.64, z: bookOpenZ + 0.96, baseRotY: 0.42 },
-      { id: SCRAPBOOK_DRAFTS[2].id, x: 4.22, z: bookOpenZ + 1.24, baseRotY: -0.52 },
-      { id: SCRAPBOOK_DRAFTS[3].id, x: 4.66, z: bookOpenZ + 1.54, baseRotY: 0.31 },
-    ];
-
-    const clipboardX = 5.58;
-    const clipboardZ = bookOpenZ + 1.44;
-
-    const airmailX = 4.95;
-    const airmailZ = bookOpenZ + 3.00;
+    const wadsZone = { cx: 4.25, cz: zBot + 2.00, halfW: 0.95, halfH: 0.88 };
+    const clipboardPos = { x: 6.18, z: zBot + 2.00, rotY: -0.03 };
+    const airmailPos = { x: 4.60, z: zBot + 4.30 };
 
     return {
       zTop,
       zBot,
-      bookClosedAngleRad,
-      bookClosedX,
-      bookClosedZ,
+      bookPosX: BOOK_POS_X,
+      bookPosY: BOOK_POS_Y,
+      bookPosZ,
+      bookRotY: BOOK_ROT_Y,
       bookClosedCenter: { x: closedCenterX, z: closedCenterZ },
-      bookOpenX,
-      bookOpenZ,
-      wadsBase,
-      clipboardX,
-      clipboardZ,
-      airmailX,
-      airmailZ,
+      wadsZone,
+      clipboardPos,
+      airmailPos,
+      airmailX: airmailPos.x,
+      airmailZ: airmailPos.z,
     };
   }
 
@@ -1011,12 +698,12 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   const SEG_X = 16;
   const SEG_Z = 64;
   const paperGeo = new THREE.PlaneGeometry(PAPER_W, 1, SEG_X, SEG_Z);
-  const paperMat = new THREE.MeshStandardMaterial({
+  // toneMapped: false calibrated to exact #f4ecd8 sRGB parity with .broadsheet
+  const paperMat = new THREE.MeshBasicMaterial({
     map: newspaperBundle.tex,
-    roughness: 0.90,
-    metalness: 0.0,
     alphaTest: 0.5,
     side: THREE.DoubleSide,
+    toneMapped: false,
   });
   const paperMesh = new THREE.Mesh(paperGeo, paperMat);
   paperMesh.name = 'station-02-newspaper';
@@ -1059,14 +746,13 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     // Hidden tail inside printer (outDist <= 0): strictly bounded inside housing (localZ >= -0.02 >= -0.25!)
     if (outDist <= 0) {
       const d = -outDist;
-      const throatRun = 0.40; // localZ from +0.46 back to +0.06
+      const throatRun = 0.40;
       if (d <= throatRun) {
         return { y: SLOT_LOCAL_Y, z: SLOT_LOCAL_Z - d, onTable: false };
       }
       const R0 = 0.066;
       const centerY = SLOT_LOCAL_Y - R0;
-      const centerZ = SLOT_LOCAL_Z - throatRun; // +0.06
-      // Closed-form tight internal coil (zero slow while-loop for 5+ unit length!)
+      const centerZ = SLOT_LOCAL_Z - throatRun;
       const rem = d - throatRun;
       const avgR = 0.046;
       const theta = rem / avgR;
@@ -1107,11 +793,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     let minLocalZ = Infinity;
     let maxLocalZ = -Infinity;
 
-    const flatTopLocalZ = PAPER_Z_TOP - KIOSK_Z; // +0.96 local
+    const flatTopLocalZ = PAPER_Z_TOP - KIOSK_Z;
 
     for (let i = 0; i < pAttr.count; i++) {
       const { bx, v } = basePaperVerts[i];
-      // s = 0 at masthead top (v = 1), s = paperLength at StudyQuest bottom (v = 0)
       const s = (1 - v) * paperLength;
       const outDist = s - (paperLength - visibleLen);
 
@@ -1166,7 +851,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      if (disposed) return;
+      if (!worldInitialized || disposed || contextLost) return;
       loadedFlagshipImgs[proj.id] = img;
       newspaperBundle.paint(loadedFlagshipImgs, latestScratchedProjects);
       requestSingleRender();
@@ -1175,240 +860,151 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   });
 
   // ===========================================================================
-  // LANDMARK 03: Real Three.js 3D Hardcover Field Notebook (Station 03)
+  // LANDMARK 03: Giant Stationary +22.5 deg CW 3D Hardcover Book (Station 03)
   // ===========================================================================
   const book3D = createBook3D(THREE, {
     contactShadowTex: rectShadowTex,
-    onTextureUpdated: () => requestSingleRender(),
+    onTextureUpdated: () => {
+      if (!worldInitialized || disposed || contextLost) return;
+      requestSingleRender();
+    },
   });
   scene.add(book3D.group);
 
-  let bookOpenProgress = 0; // 0 = closed angled beside StudyQuest, 1 = open flat at (2.85, bookOpenZ)
+  let bookOpenProgress = 0; // 0 = closed, 1 = front cover swung -180 deg around stationary spine!
   let bookOpenTarget = 0;
   let bookOpenAnim = null; // { startMs, duration, from, to }
   let bookTurnAnim = null; // { startMs, duration, fromSpread, toSpread }
   let mobileBookSide = 'left';
 
-  function applyBookWorldTransform(openP, linearCover = false) {
+  // Book NEVER translates or rotates when opened/closed; ONLY frontCoverPivot swings 0 -> -Math.PI!
+  function applyBookOpenProgress(openP, linearCover = false) {
     const p = clamp01(openP);
     const e = linearCover ? easeOutCubic(p) : easeInOutCubic(p);
-    book3D.group.position.set(
-      lerp(anchors.bookClosedX, anchors.bookOpenX, e),
-      0.015,
-      lerp(anchors.bookClosedZ, anchors.bookOpenZ, e)
-    );
-    book3D.group.rotation.y = lerp(anchors.bookClosedAngleRad, 0, e);
     book3D.setOpenProgress(linearCover ? p : e);
   }
 
-  // ===========================================================================
-  // LANDMARK 04: 4 Shaking 3D Crumpled Paper Wads + 3D Wooden Clipboard
-  // ===========================================================================
-  const wadsGroup = new THREE.Group();
-  wadsGroup.name = 'station-04-wads';
-  scene.add(wadsGroup);
-
-  const wadTints = ['#F4EDE0', '#EFECE2', '#F3E7CE', '#F5EFE4'];
-  const wadRecords = [];
-  const wadClickMeshes = [];
-
-  for (let i = 0; i < 4; i++) {
-    const tex = createWadPaperTexture(wadTints[i]);
-    ownedTextures.push(tex);
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.94,
-      metalness: 0.0,
-      flatShading: true,
-    });
-    const geo = createDisplacedWadGeometry(i, 0.145 + (i % 2) * 0.012);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = `crumpled-wad-${i}`;
-    mesh.userData = { propId: 'scrapbook', wadId: SCRAPBOOK_DRAFTS[i]?.id || `wad-${i}`, wadIndex: i };
-
-    const holder = new THREE.Group();
-    const shMat = new THREE.MeshBasicMaterial({
-      map: radialShadowTex,
-      transparent: true,
-      opacity: 0.68,
-      depthWrite: false,
-    });
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), shMat);
-    sh.rotation.x = -Math.PI / 2;
-    sh.position.set(0.01, 0.002, 0.015);
-    sh.renderOrder = 1;
-    holder.add(sh);
-
-    mesh.position.set(0, 0.115, 0);
-    holder.add(mesh);
-    wadsGroup.add(holder);
-
-    wadRecords.push({
-      holder,
-      mesh,
-      phaseOffset: i * 0.55,
-      shakeAngleDeg: 0,
-      baseRotY: anchors.wadsBase[i].baseRotY,
-    });
-    wadClickMeshes.push(mesh);
+  function applyFixedBookPose() {
+    book3D.group.position.set(anchors.bookPosX, anchors.bookPosY, anchors.bookPosZ);
+    book3D.group.rotation.set(0, anchors.bookRotY, 0);
   }
 
-  // Real 3D Wooden Clipboard (Station 04 Right)
-  const clipboardGroup = new THREE.Group();
-  clipboardGroup.name = 'station-04-clipboard';
-  scene.add(clipboardGroup);
+  // ===========================================================================
+  // LANDMARK 04: Full 3D Colliding/Unfolding Wads & 3D Wooden Clipboard (act4-3d.js)
+  // ===========================================================================
+  let act4Active = false;
+  let act4SettledAfterInteract = false;
+  let lastReportedOpenWadId = null;
 
-  const clipShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.44, 1.84),
-    new THREE.MeshBasicMaterial({ map: rectShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
-  );
-  clipShadow.rotation.x = -Math.PI / 2;
-  clipShadow.position.set(0.02, 0.002, 0.02);
-  clipShadow.renderOrder = 1;
-  clipboardGroup.add(clipShadow);
+  function emitAct4WadChange(force = false) {
+    const st = act4.getDebugState ? act4.getDebugState() : {};
+    const openWadId = act4.getOpenWadId ? act4.getOpenWadId() : (st.openWadId || null);
+    const unfoldProgress = Number.isFinite(st.unfoldProgress) ? st.unfoldProgress : (openWadId ? 1 : 0);
+    if (force || openWadId !== lastReportedOpenWadId) {
+      lastReportedOpenWadId = openWadId;
+      callbacks.onAct4WadChange?.({
+        openWadId,
+        unfoldProgress,
+        open: Boolean(openWadId),
+      });
+    }
+  }
 
-  const clipBoardMat = new THREE.MeshStandardMaterial({
-    map: clipboardWoodTex,
-    roughness: 0.66,
-    metalness: 0.04,
+  const act4 = createAct4Props3D(THREE, {
+    contactShadowTex: rectShadowTex,
+    radialShadowTex,
+    drafts: SCRAPBOOK_DRAFTS,
+    clippings: EXPERIMENT_CLIPPINGS,
+    wadsZone: anchors.wadsZone,
+    clipboardPos: anchors.clipboardPos,
+    isReducedMotion,
+    onWadClick: (wadId) => {
+      if (!worldInitialized || disposed || contextLost) return;
+      act4.openWadSheet(wadId, { instant: isReducedMotion() });
+      cacheOverlayDimensions();
+      emitAct4WadChange(true);
+      callbacks.onPropClick?.('scrapbook', { wadId, fromStation: activeStation });
+      act4Active = true;
+      startLoop();
+    },
+    onDirty: () => {
+      if (!worldInitialized || disposed || contextLost) return;
+      if (needsContinuousLoop()) startLoop();
+      else requestSingleRender();
+    },
   });
-  const clipBoardMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.032, 1.56), clipBoardMat);
-  clipBoardMesh.position.set(0, 0.016, 0);
-  clipBoardMesh.name = 'clipboard-board';
-  clipboardGroup.add(clipBoardMesh);
-
-  // Stacked white Hub Experiment sheets on clipboard
-  const underSheetMat = new THREE.MeshStandardMaterial({ color: 0xede6d8, roughness: 0.92, metalness: 0.0 });
-  const sheet1 = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.008, 1.34), underSheetMat);
-  sheet1.position.set(0.012, 0.036, 0.05);
-  sheet1.rotation.y = 0.018;
-  clipboardGroup.add(sheet1);
-
-  const sheet2 = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.008, 1.34), underSheetMat);
-  sheet2.position.set(-0.008, 0.043, 0.045);
-  sheet2.rotation.y = -0.012;
-  clipboardGroup.add(sheet2);
-
-  const topClipSheetMat = new THREE.MeshStandardMaterial({
-    map: clipboardSheetTex,
-    roughness: 0.90,
-    metalness: 0.0,
-  });
-  const topClipSheet = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.32), topClipSheetMat);
-  topClipSheet.rotation.x = -Math.PI / 2;
-  topClipSheet.position.set(0, 0.049, 0.05);
-  topClipSheet.name = 'clipboard-sheet';
-  clipboardGroup.add(topClipSheet);
-
-  // Brushed steel spring-clip clasp at top of clipboard
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc2c9d2, roughness: 0.28, metalness: 0.82 });
-  const clipBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.14), steelMat);
-  clipBase.position.set(0, 0.042, -0.66);
-  const clipSpring = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.40, 14), steelMat);
-  clipSpring.rotation.z = Math.PI / 2;
-  clipSpring.position.set(0, 0.064, -0.64);
-  const clipClamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 0.14), steelMat);
-  clipClamp.position.set(0, 0.056, -0.57);
-  clipClamp.rotation.x = 0.08;
-  const clipLoop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 8, 18, Math.PI), steelMat);
-  clipLoop.rotation.x = -Math.PI / 2;
-  clipLoop.position.set(0, 0.054, -0.71);
-  clipboardGroup.add(clipBase, clipSpring, clipClamp, clipLoop);
+  scene.add(act4.group);
 
   // ===========================================================================
-  // LANDMARK 05: Real 3D Striped Airmail Envelope + Folded Résumé Sheet
+  // LANDMARK 05: Full 3D Hinged Airmail Envelope & Nested Quarter-Fold Résumé (act5-3d.js)
   // ===========================================================================
-  const airmailGroup = new THREE.Group();
-  airmailGroup.name = 'station-05-airmail';
-  scene.add(airmailGroup);
+  let act5Active = false;
+  let prevAct5ResumeStage = 'hidden';
 
-  const envW = 1.95;
-  const envD = 1.25;
-  const envT = 0.028;
+  // Act 5 camera pan state (offset relative to anchors.airmailPos so resize stays anchored!)
+  let act5PanOffsetX = 0.08;
+  let act5PanOffsetZ = -0.18;
+  let act5GoalOffsetX = null;
+  let act5GoalOffsetZ = null;
+  let act5PanVelX = 0;
+  let act5PanVelZ = 0;
+  let act5CamYCurrent = null;
 
-  const envShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(envW + 0.30, envD + 0.30),
-    new THREE.MeshBasicMaterial({ map: rectShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
-  );
-  envShadow.rotation.x = -Math.PI / 2;
-  envShadow.position.set(0.02, 0.002, 0.02);
-  envShadow.renderOrder = 1;
-  airmailGroup.add(envShadow);
+  const act5 = createAct5Props3D(THREE, {
+    renderer,
+    contactShadowTex: rectShadowTex,
+    anchorPos: anchors.airmailPos,
+    resumePreviewUrl: PROFILE.resumePreview,
+    isReducedMotion,
+    onDirty: () => {
+      if (!worldInitialized || disposed || contextLost) return;
+      if (needsContinuousLoop()) startLoop();
+      else requestSingleRender();
+    },
+    onStateChange: (st) => {
+      if (!worldInitialized || disposed || contextLost || !st) return;
+      const nextStage = st.resumeStage || 'hidden';
+      const wasUnfolding =
+        prevAct5ResumeStage === 'sliding' ||
+        prevAct5ResumeStage === 'unfoldX' ||
+        prevAct5ResumeStage === 'unfoldY' ||
+        prevAct5ResumeStage === 'unfolded';
+      const isNowUnfolding =
+        nextStage === 'sliding' ||
+        nextStage === 'unfoldX' ||
+        nextStage === 'unfoldY' ||
+        nextStage === 'unfolded';
 
-  const envSideMat = new THREE.MeshStandardMaterial({ color: 0xe9dfd0, roughness: 0.90, metalness: 0.0 });
-  const envTopMat = new THREE.MeshStandardMaterial({ map: airmailBundle.tex, roughness: 0.88, metalness: 0.0 });
-  const envBodyMesh = new THREE.Mesh(new THREE.BoxGeometry(envW, envT, envD), [
-    envSideMat,
-    envSideMat,
-    envTopMat, // +Y face (top)
-    envSideMat,
-    envSideMat,
-    envSideMat,
-  ]);
-  envBodyMesh.position.set(0, envT / 2 + 0.002, 0);
-  envBodyMesh.name = 'airmail-envelope-body';
-  airmailGroup.add(envBodyMesh);
+      if (!wasUnfolding && isNowUnfolding) {
+        // Automatically follow camera smoothly right to frame the crisp big 3D Résumé beside open 3D Envelope!
+        setAct5FocusTargetInternal('resume', { instant: isReducedMotion() || activeStation !== 'contact' });
+      } else if (wasUnfolding && !isNowUnfolding) {
+        setAct5FocusTargetInternal('letter', { instant: isReducedMotion() || activeStation !== 'contact' });
+      }
+      prevAct5ResumeStage = nextStage;
 
-  // Hinged 3D triangular envelope flap pivoted at top edge (z = -envD / 2)
-  const flapPivot = new THREE.Group();
-  flapPivot.position.set(0, envT + 0.004, -envD / 2);
-  airmailGroup.add(flapPivot);
-
-  const flapShape = new THREE.Shape();
-  flapShape.moveTo(-envW / 2 + 0.03, 0);
-  flapShape.lineTo(envW / 2 - 0.03, 0);
-  flapShape.lineTo(0, -envD * 0.46);
-  flapShape.closePath();
-  const flapGeo = new THREE.ShapeGeometry(flapShape);
-  flapGeo.rotateX(-Math.PI / 2);
-  const flapMat = new THREE.MeshStandardMaterial({
-    color: 0xf4eee0,
-    roughness: 0.88,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
+      callbacks.onAct5StateChange?.({
+        ...st,
+        envelopeOpen: Boolean(st.envelopeOpen),
+        resumeStage: nextStage,
+        emailCopied: Boolean(st.emailCopied),
+      });
+    },
   });
-  const flapMesh = new THREE.Mesh(flapGeo, flapMat);
-  flapMesh.name = 'airmail-flap';
-  flapPivot.add(flapMesh);
-
-  // Subtle folded Résumé packet resting neatly to the right of the envelope
-  const resumePacketMat = new THREE.MeshStandardMaterial({
-    map: resumeSheetTex,
-    roughness: 0.90,
-    metalness: 0.0,
-  });
-  const resumePacketMesh = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.018, 1.12), [
-    envSideMat,
-    envSideMat,
-    resumePacketMat,
-    envSideMat,
-    envSideMat,
-    envSideMat,
-  ]);
-  resumePacketMesh.position.set(1.56, 0.011, 0.02);
-  resumePacketMesh.rotation.y = 0.04;
-  resumePacketMesh.name = 'airmail-resume-sheet';
-  airmailGroup.add(resumePacketMesh);
-
-  let envelopeOpenProgress = 0;
-  let envelopeOpenTarget = 0;
+  scene.add(act5.group);
 
   function placeTableLandmarks() {
     anchors = getLayoutAnchors();
     updateTableBounds(anchors.airmailZ);
 
-    applyBookWorldTransform(bookOpenProgress);
+    applyFixedBookPose();
+    applyBookOpenProgress(bookOpenProgress);
 
-    for (let i = 0; i < wadRecords.length; i++) {
-      const wb = anchors.wadsBase[i];
-      wadRecords[i].holder.position.set(wb.x, 0, wb.z);
-    }
-
-    clipboardGroup.position.set(anchors.clipboardX, 0.002, anchors.clipboardZ);
-    clipboardGroup.rotation.y = -0.04;
-
-    airmailGroup.position.set(anchors.airmailX, 0.002, anchors.airmailZ);
-    airmailGroup.rotation.y = 0.015;
+    act4.setLayout?.({
+      wadsZone: anchors.wadsZone,
+      clipboardPos: anchors.clipboardPos,
+    });
+    act5.setAnchor?.(anchors.airmailX, anchors.airmailZ);
   }
 
   placeTableLandmarks();
@@ -1432,8 +1028,9 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     };
     cachedDomSizes.kiosk = readDim(overlays.kioskScreenEl, { w: 520, h: 352 });
     cachedDomSizes.book = readDim(overlays.bookSpreadEl, { w: 1020, h: 674 });
-    cachedDomSizes.act4 = readDim(overlays.act4El, { w: 1060, h: 640 });
-    cachedDomSizes.act5 = readDim(overlays.act5El, { w: 1040, h: 640 });
+    cachedDomSizes.wadUnfolded = readDim(overlays.wadUnfoldedEl, { w: 480, h: 580 });
+    cachedDomSizes.clipboardSheet = readDim(overlays.clipboardSheetEl, { w: 480, h: 610 });
+    cachedDomSizes.act5Letter = readDim(overlays.act5LetterEl, { w: 540, h: 340 });
     if (overlays.newspaperEl && overlays.newspaperEl.offsetWidth > 80 && overlays.newspaperEl.offsetHeight > 120) {
       cachedDomSizes.newspaper = {
         w: overlays.newspaperEl.offsetWidth,
@@ -1444,6 +1041,17 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
   const tmpVecs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const tmpPoint = new THREE.Vector3();
+  const tmpPoint2 = new THREE.Vector3();
+  const overlayOpacities = {
+    kiosk: 1,
+    newspaper: 0,
+    bookSpread: 0,
+    wadUnfolded: 0,
+    clipboardSheet: 0,
+    act5Letter: 0,
+    hubTags: 0,
+  };
+  const hubTagOffsets = {};
 
   function hidePlaneOverlay(el) {
     if (!el) return;
@@ -1454,18 +1062,37 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     }
   }
 
+  function resolveWorldCorners(corners) {
+    if (!Array.isArray(corners) || corners.length < 4) return null;
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      const c = corners[i];
+      if (!c) return null;
+      if (typeof c.getWorldPosition === 'function') {
+        c.getWorldPosition(tmpVecs[i]);
+        out.push(tmpVecs[i].clone());
+      } else if (c.isVector3) {
+        out.push(c.clone());
+      } else {
+        return null;
+      }
+    }
+    return out;
+  }
+
   function projectPlaneOverlay(el, worldCorners, logicalSize, opacity, interactive) {
-    if (!el) return;
-    if (opacity <= 0.02) {
+    if (!el) return 0;
+    const op = clamp01(opacity);
+    if (op <= 0.015 || !worldCorners) {
       hidePlaneOverlay(el);
-      return;
+      return 0;
     }
     const dst = [];
     for (let i = 0; i < 4; i++) {
       tmpVecs[i].copy(worldCorners[i]).project(camera);
-      if (tmpVecs[i].z > 1.02) {
+      if (tmpVecs[i].z > 1.04) {
         hidePlaneOverlay(el);
-        return;
+        return 0;
       }
       dst.push([
         ((tmpVecs[i].x + 1) * 0.5) * width,
@@ -1481,17 +1108,18 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     const matrix = solveHomography(src, dst);
     if (!matrix) {
       hidePlaneOverlay(el);
-      return;
+      return 0;
     }
     el.style.transform = matrix;
-    el.style.opacity = opacity >= 0.995 ? '1' : opacity.toFixed(3);
+    el.style.opacity = op >= 0.995 ? '1' : op.toFixed(3);
     el.style.visibility = 'visible';
-    el.style.pointerEvents = interactive && opacity > 0.65 ? 'auto' : 'none';
+    el.style.pointerEvents = interactive && op > 0.65 ? 'auto' : 'none';
+    return +op.toFixed(3);
   }
 
   function projectBadge(el, worldPos, visible, interactive = true) {
     if (!el) return;
-    if (!visible) {
+    if (!visible || !worldPos) {
       hidePlaneOverlay(el);
       return;
     }
@@ -1512,11 +1140,41 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     el.style.pointerEvents = interactive ? 'auto' : 'none';
   }
 
-  function projectHubTags(visible) {
+  // Offset all 5 [data-hub-tag] labels cleanly BESIDE/BELOW each 3D prop on open dark walnut wood!
+  function getHubAnchorPairs() {
+    const bookPropX = bookOpenProgress > 0.5 ? anchors.bookPosX : anchors.bookClosedCenter.x;
+    const bookPropZ = bookOpenProgress > 0.5 ? anchors.bookPosZ : anchors.bookClosedCenter.z;
+    return {
+      kiosk: {
+        prop: new THREE.Vector3(0, 0.85, KIOSK_Z),
+        tag: new THREE.Vector3(-3.15, 0.12, KIOSK_Z + 0.10),
+      },
+      newspaper: {
+        prop: new THREE.Vector3(0, 0.06, anchors.zTop + paperLength * 0.44),
+        tag: new THREE.Vector3(-2.65, 0.08, anchors.zTop + paperLength * 0.42),
+      },
+      notebook: {
+        prop: new THREE.Vector3(bookPropX, 0.18, bookPropZ),
+        tag: new THREE.Vector3(4.65, 0.12, anchors.zBot - 1.55),
+      },
+      scrapbook: {
+        prop: new THREE.Vector3(5.25, 0.12, anchors.zBot + 2.00),
+        tag: new THREE.Vector3(8.55, 0.12, anchors.zBot + 1.85),
+      },
+      contact: {
+        prop: new THREE.Vector3(anchors.airmailX, 0.12, anchors.airmailZ),
+        tag: new THREE.Vector3(1.95, 0.12, anchors.airmailZ + 0.25),
+      },
+    };
+  }
+
+  function projectHubTags(opacity) {
     const container = overlays.hubTagsContainer;
+    const op = clamp01(opacity);
+    overlayOpacities.hubTags = +op.toFixed(3);
     if (!container) return;
     const tags = container.querySelectorAll('[data-hub-tag]');
-    if (!visible) {
+    if (op <= 0.02) {
       container.style.opacity = '0';
       container.style.visibility = 'hidden';
       container.style.pointerEvents = 'none';
@@ -1525,42 +1183,144 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       });
       return;
     }
-    container.style.opacity = '1';
+    container.style.opacity = op >= 0.995 ? '1' : op.toFixed(3);
     container.style.visibility = 'visible';
     container.style.pointerEvents = 'none';
 
-    const bookAnchorX = bookOpenProgress > 0.5 ? anchors.bookOpenX : anchors.bookClosedCenter.x;
-    const bookAnchorZ = bookOpenProgress > 0.5 ? anchors.bookOpenZ : anchors.bookClosedCenter.z;
-
-    const anchorMap = {
-      kiosk: new THREE.Vector3(0, 1.15, KIOSK_Z + 0.55),
-      newspaper: new THREE.Vector3(0, 0.12, anchors.zTop + paperLength * 0.42),
-      notebook: new THREE.Vector3(bookAnchorX, 0.28, bookAnchorZ - 0.18),
-      scrapbook: new THREE.Vector3(4.98, 0.22, anchors.clipboardZ - 0.18),
-      contact: new THREE.Vector3(anchors.airmailX, 0.18, anchors.airmailZ - 0.05),
-    };
+    const pairs = getHubAnchorPairs();
 
     tags.forEach((tag) => {
       const id = tag.getAttribute('data-hub-tag');
-      const pt = anchorMap[id];
-      if (!pt) return;
-      tmpPoint.copy(pt).project(camera);
+      const pair = pairs[id];
+      if (!pair) return;
+
+      tmpPoint.copy(pair.tag).project(camera);
+      tmpPoint2.copy(pair.prop).project(camera);
       if (tmpPoint.z > 1) {
         tag.style.opacity = '0';
         tag.style.pointerEvents = 'none';
         return;
       }
-      const sx = clamp(((tmpPoint.x + 1) * 0.5) * width, 84, width - 84);
-      const sy = clamp(((-tmpPoint.y + 1) * 0.5) * height, 108, Math.max(120, height - 96));
-      tag.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      const tagSx = clamp(((tmpPoint.x + 1) * 0.5) * width, 88, width - 88);
+      const tagSy = clamp(((-tmpPoint.y + 1) * 0.5) * height, 108, Math.max(120, height - 96));
+      const propSx = ((tmpPoint2.x + 1) * 0.5) * width;
+      const propSy = ((-tmpPoint2.y + 1) * 0.5) * height;
+
+      hubTagOffsets[id] = {
+        propScreen: [+propSx.toFixed(1), +propSy.toFixed(1)],
+        tagScreen: [+tagSx.toFixed(1), +tagSy.toFixed(1)],
+        offsetPx: +Math.hypot(tagSx - propSx, tagSy - propSy).toFixed(1),
+      };
+
+      tag.style.transform = `translate3d(${tagSx.toFixed(1)}px, ${tagSy.toFixed(1)}px, 0) translate(-50%, -50%)`;
       tag.style.opacity = '1';
       tag.style.visibility = 'visible';
-      tag.style.pointerEvents = 'auto';
+      tag.style.pointerEvents = op > 0.65 ? 'auto' : 'none';
     });
   }
 
   // ===========================================================================
-  // Camera Waypoints & Smooth State Machine
+  // Act 5 Framing, Bounds & Auto-Follow Helpers
+  // ===========================================================================
+  function getAct5ViewportMetrics() {
+    const aspect = Math.max(0.35, width / Math.max(1, height));
+    const narrow = width <= 768;
+    const st = act5.getDebugState ? act5.getDebugState() : {};
+    const stage = st.resumeStage || 'hidden';
+    const unfoldedLike =
+      stage === 'sliding' || stage === 'unfoldX' || stage === 'unfoldY' || stage === 'unfolded';
+
+    const fov = narrow ? 42 : 40;
+    const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+
+    let visW;
+    if (unfoldedLike) {
+      if (narrow) visW = 2.52;
+      else if (width >= 1700) visW = 4.45;
+      else visW = 4.10; // At 1440x900: 2.28 / 4.10 * 1440 = 800.8px (>= 740px!)
+    } else {
+      visW = narrow ? 2.65 : 3.85;
+    }
+    const visH = visW / aspect;
+    const camY = TABLE_Y + (visH / 2) / tanH;
+    return { fov, visW, visH, camY, narrow, unfoldedLike, stage };
+  }
+
+  function getAct5WorldBounds() {
+    const m = getAct5ViewportMetrics();
+    const fallbackBounds = {
+      minX: anchors.airmailX + 1.285,
+      maxX: anchors.airmailX + 3.565,
+      minZ: anchors.airmailZ - 1.48,
+      maxZ: anchors.airmailZ + 1.48,
+    };
+    const rb = (act5.resumeWorldBounds && act5.resumeWorldBounds()) || fallbackBounds;
+
+    if (m.unfoldedLike) {
+      const minX = anchors.airmailX - 0.12;
+      const maxX = Math.max(anchors.airmailX + 2.40, rb.maxX - m.visW * 0.34);
+      const minZ = Math.min(anchors.airmailZ - 0.35, rb.minZ + m.visH * 0.42);
+      const maxZ = Math.max(anchors.airmailZ + 0.55, rb.maxZ - m.visH * 0.30);
+      return { minX, maxX, minZ, maxZ, rb, metrics: m };
+    }
+
+    return {
+      minX: anchors.airmailX - 0.45,
+      maxX: anchors.airmailX + 0.95,
+      minZ: anchors.airmailZ - 0.72,
+      maxZ: anchors.airmailZ + 0.52,
+      rb,
+      metrics: m,
+    };
+  }
+
+  function clampAct5PanOffset(offX, offZ) {
+    const b = getAct5WorldBounds();
+    const wx = clamp(anchors.airmailX + offX, b.minX, b.maxX);
+    const wz = clamp(anchors.airmailZ + offZ, b.minZ, b.maxZ);
+    return {
+      x: wx - anchors.airmailX,
+      z: wz - anchors.airmailZ,
+    };
+  }
+
+  function getAct5NamedOffset(targetName) {
+    const b = getAct5WorldBounds();
+    const m = b.metrics;
+    if (targetName === 'resume') {
+      const resumeCenterX = (b.rb.minX + b.rb.maxX) / 2;
+      // On desktop, offset slightly left of résumé center so full 2.28 résumé sits cleanly on right
+      // AND open 3D striped Airmail envelope visibly peeks right beside it on the left!
+      const desiredX = m.narrow ? resumeCenterX : resumeCenterX - 0.68;
+      const desiredZ = b.rb.minZ + m.visH * 0.44;
+      return clampAct5PanOffset(desiredX - anchors.airmailX, desiredZ - anchors.airmailZ);
+    }
+    // 'letter' — centered on the open 3D striped envelope & stationery
+    return clampAct5PanOffset(0.06, -0.18);
+  }
+
+  function setAct5FocusTargetInternal(targetName, { instant = false } = {}) {
+    const dest = getAct5NamedOffset(targetName);
+    act5PanVelX = 0;
+    act5PanVelZ = 0;
+    if (instant || isReducedMotion() || activeStation !== 'contact') {
+      act5PanOffsetX = dest.x;
+      act5PanOffsetZ = dest.z;
+      act5GoalOffsetX = null;
+      act5GoalOffsetZ = null;
+      if (activeStation === 'contact' && !cameraFlight) {
+        setCameraImmediate(getStationCameraPose('contact', scrollSmooth));
+        requestSingleRender();
+      }
+      return;
+    }
+    act5GoalOffsetX = dest.x;
+    act5GoalOffsetZ = dest.z;
+    startLoop();
+  }
+
+  // ===========================================================================
+  // Camera Waypoints & Smooth State Machine (With Camera-Only Up-Vector Roll!)
   // ===========================================================================
   function getStationCameraPose(stationId, scrollT = 0) {
     const vw = width;
@@ -1576,6 +1336,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       return {
         pos: [0, narrow ? 1.56 : 1.72, KIOSK_Z + dist],
         target: [0, narrow ? 0.92 : 0.88, KIOSK_Z + 0.08],
+        up: UP_KIOSK,
         fov,
       };
     }
@@ -1584,11 +1345,11 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       const fov = 34;
       const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
       // Target projected width of 2.50-unit broadsheet: leaves generous walnut flanks on desktop
-      // so the giant angled 3D book sits visibly bottom-right without clipping StudyQuest!
+      // so the giant stationary +22.5 deg 3D book fills bottom-right foreground beside StudyQuest!
       let targetPaperPx;
-      if (vw >= 1400) targetPaperPx = 790;
-      else if (vw >= 1200) targetPaperPx = 720;
-      else if (vw >= 900) targetPaperPx = Math.min(720, vw * 0.68);
+      if (vw >= 1400) targetPaperPx = 760;
+      else if (vw >= 1200) targetPaperPx = 685;
+      else if (vw >= 900) targetPaperPx = Math.min(685, vw * 0.66);
       else targetPaperPx = Math.min(vw - 24, cachedDomSizes.newspaper.w);
 
       const visW = PAPER_W * (vw / Math.max(220, targetPaperPx));
@@ -1600,116 +1361,127 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       const zViewTopStart = Math.min(anchors.zTop - 0.36, -3.28);
       const tgtZStart = zViewTopStart + visH / 2;
 
-      // Bottom at scroll = 1.0: stops with ~90px of warm walnut wood below StudyQuest's bottom edge!
-      const bottomWoodUnits = (narrow ? 68 : 92) / pxPerUnit;
+      // Bottom at scroll = 1.0: stops with generous warm walnut wood below StudyQuest so giant book shines!
+      const bottomWoodUnits = (narrow ? 72 : 112) / pxPerUnit;
       const zViewBotEnd = anchors.zBot + bottomWoodUnits;
       const tgtZEnd = Math.max(tgtZStart + 0.05, zViewBotEnd - visH / 2);
 
       const tgtZ = lerp(tgtZStart, tgtZEnd, clamp01(scrollT));
       return {
-        pos: [0, camY, tgtZ + 0.002],
+        pos: [0, camY, tgtZ],
         target: [0, TABLE_Y, tgtZ],
+        up: UP_OVERHEAD,
         fov,
       };
     }
 
     if (stationId === 'notebook') {
-      const fov = narrow ? 42 : 46;
+      // Camera-only up-vector alignment over the STATIONARY +22.5 deg CW book!
+      const bx = anchors.bookPosX;
+      const bz = anchors.bookPosZ;
+      const fov = narrow ? 44 : 44;
       const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+
       if (narrow) {
-        // Mobile single-page framing so Passport <dd> stays crisp & >120px wide!
-        const pageCenterX = mobileBookSide === 'right' ? anchors.bookOpenX + 0.59 : anchors.bookOpenX - 0.59;
-        const needW = 1.32;
-        const needH = 1.88;
+        // Mobile single-page framing along book-local X axis!
+        const sideOffset = mobileBookSide === 'right' ? book3D.dims.pageW * 0.5 : -book3D.dims.pageW * 0.5;
+        const cx = bx + sideOffset * BOOK_COS;
+        const cz = bz + sideOffset * BOOK_SIN;
+        const needW = 2.18;
+        const needH = 2.98;
         const distW = (needW / 2) / (tanH * aspect);
         const distH = (needH / 2) / tanH;
-        const camY = 0.05 + Math.max(distW, distH);
+        const camY = BOOK_POS_Y + 0.06 + Math.max(distW, distH);
         return {
-          pos: [pageCenterX, camY, anchors.bookOpenZ + 0.02],
-          target: [pageCenterX, 0.04, anchors.bookOpenZ],
+          pos: [cx, camY, cz],
+          target: [cx, BOOK_POS_Y + 0.05, cz],
+          up: UP_BOOK,
           fov,
         };
       }
-      // Desktop framing: opens centered nicely with extra bottom-right walnut wood so the 4 shaking wads visibly peek!
-      const needW = 3.78;
-      const needH = 2.38;
+
+      // Desktop framing: centered over the stationary opened book, slightly offset toward book-local
+      // bottom-right so the 4 shaking crumpled wads visibly peek bottom-right while newspaper edge
+      // stays tucked right underneath the opened left cover!
+      const offRight = 0.30;
+      const offDown = 0.22;
+      const cx = bx + offRight * BOOK_COS - offDown * BOOK_SIN;
+      const cz = bz + offRight * BOOK_SIN + offDown * BOOK_COS;
+      const needW = 5.05;
+      const needH = 3.42;
       const distW = (needW / 2) / (tanH * aspect);
       const distH = (needH / 2) / tanH;
-      const camY = 0.05 + Math.max(distW, distH);
-      const cx = anchors.bookOpenX + 0.14;
-      const cz = anchors.bookOpenZ + 0.11;
+      const camY = BOOK_POS_Y + 0.06 + Math.max(distW, distH);
       return {
-        pos: [cx, camY, cz + 0.04],
-        target: [cx, 0.04, cz],
+        pos: [cx, camY, cz],
+        target: [cx, BOOK_POS_Y + 0.05, cz],
+        up: UP_BOOK,
         fov,
       };
     }
 
     if (stationId === 'scrapbook') {
-      const fov = narrow ? 44 : 44;
+      const fov = 44;
       const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-      const needW = narrow ? 2.55 : 3.78;
-      const needH = narrow ? 2.65 : 2.38;
+      const needW = narrow ? 4.10 : 4.70;
+      const needH = narrow ? 3.65 : 3.22;
       const distW = (needW / 2) / (tanH * aspect);
       const distH = (needH / 2) / tanH;
-      const camY = 0.05 + Math.max(distW, distH);
-      const cx = 4.98;
-      const cz = anchors.bookOpenZ + 1.50;
+      const camY = TABLE_Y + 0.05 + Math.max(distW, distH);
+      const cx = narrow ? 5.18 : 5.14;
+      // Framed so 4 wads (left) + 3D wooden clipboard (right) sit cleanly AND top of Airmail peeks below!
+      const cz = anchors.zBot + (narrow ? 2.18 : 2.34);
       return {
-        pos: [cx, camY, cz + 0.04],
-        target: [cx, 0.04, cz],
+        pos: [cx, camY, cz],
+        target: [cx, TABLE_Y + 0.04, cz],
+        up: UP_OVERHEAD,
         fov,
       };
     }
 
     if (stationId === 'contact') {
-      const fov = narrow ? 44 : 44;
-      const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-      const needW = narrow ? 2.45 : 3.66;
-      const needH = narrow ? 2.60 : 2.28;
-      const distW = (needW / 2) / (tanH * aspect);
-      const distH = (needH / 2) / tanH;
-      const camY = 0.05 + Math.max(distW, distH);
-      const cx = anchors.airmailX + 0.24;
-      const cz = anchors.airmailZ;
+      const m = getAct5ViewportMetrics();
+      const clamped = clampAct5PanOffset(act5PanOffsetX, act5PanOffsetZ);
+      const cx = anchors.airmailX + clamped.x;
+      const cz = anchors.airmailZ + clamped.z;
+      const camY = act5CamYCurrent !== null ? act5CamYCurrent : m.camY;
       return {
-        pos: [cx, camY, cz + 0.04],
-        target: [cx, 0.04, cz],
-        fov,
+        pos: [cx, camY, cz],
+        target: [cx, TABLE_Y + 0.04, cz],
+        up: UP_OVERHEAD,
+        fov: m.fov,
       };
     }
 
-    // Overhead 3D Desk Hub: frames ALL 5 real 3D landmarks simultaneously with top/bottom breathing room
+    // Overhead 3D Desk Hub: centered over bounding box of all 5 real 3D landmarks
+    // with generous 36x34+ walnut table filling 100% of 16:9 viewport edge-to-edge!
     const fov = 42;
     const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    const minX = -2.35;
-    const maxX = 7.15;
-    const minZ = KIOSK_Z - 2.15;
+    const minX = -3.45;
+    const maxX = 8.95;
+    const minZ = KIOSK_Z - 1.65;
     const maxZ = anchors.airmailZ + 2.25;
     const spanX = maxX - minX;
     const spanZ = maxZ - minZ;
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
-    const distW = ((spanX / 2) / (tanH * aspect)) * 1.12;
-    const distH = ((spanZ / 2) / tanH) * 1.18;
-    const camY = Math.max(13.0, distW, distH);
+    const distW = ((spanX / 2) / (tanH * aspect)) * 1.10;
+    const distH = ((spanZ / 2) / tanH) * 1.14;
+    const camY = Math.max(14.0, distW, distH);
     return {
-      pos: [cx, camY, cz + 1.05],
+      pos: [cx, camY, cz],
       target: [cx, 0.0, cz],
+      up: UP_OVERHEAD,
       fov,
     };
   }
 
   // ---- Runtime State ----
-  let disposed = false;
-  let contextLost = false;
-  let rafId = null;
-  let lastFrameMs = 0;
-
   let activeStation = 'kiosk'; // 'kiosk' | 'newspaper' | 'notebook' | 'scrapbook' | 'contact' | 'hub'
   let printMode = 'idle'; // 'idle' | 'printing' | 'done'
   let printStage = 'idle'; // 'idle' | 'ignition' | 'extrude' | 'aerial' | 'done'
   let printStartMs = 0;
+  let printAerialProgress = 0;
   let frozenSample = false;
 
   let scrollTarget = 0;
@@ -1722,14 +1494,15 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   let smoothPY = 0;
   let smoothTwitch = 0;
 
-  // Live camera pose (interpolated smoothly on station flights)
+  // Live camera pose (interpolated smoothly on station flights, including camera.up!)
   const initialPose = getStationCameraPose('kiosk', 0);
   const camPos = new THREE.Vector3(...initialPose.pos);
   const camTarget = new THREE.Vector3(...initialPose.target);
+  const camUp = new THREE.Vector3(...initialPose.up).normalize();
   let camFov = initialPose.fov;
 
-  let cameraFlight = null; // { startMs, duration, fromPos, fromTarget, fromFov, toStation }
-  let pendingBookOpenAfterFlight = false;
+  let cameraFlight = null; // { startMs, duration, fromPos, fromTarget, fromUp, fromFov, toStation, easeMode }
+  let cameraFlightProgress = 1;
 
   const STAGE_IGNITION_END = 0.30;
   const STAGE_EXTRUDE_END = 1.50;
@@ -1738,8 +1511,14 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   function setCameraImmediate(pose) {
     camPos.set(...pose.pos);
     camTarget.set(...pose.target);
+    if (pose.up) {
+      camUp.set(pose.up[0], pose.up[1], pose.up[2]);
+      if (camUp.lengthSq() < 1e-6) camUp.set(0, 0, -1);
+      camUp.normalize();
+    }
     camFov = pose.fov;
     camera.position.copy(camPos);
+    camera.up.copy(camUp);
     camera.lookAt(camTarget);
     if (Math.abs(camera.fov - camFov) > 0.02) {
       camera.fov = camFov;
@@ -1750,6 +1529,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   function startCameraFlight(toStation, durationMs = 780, easeMode = 'inOut') {
     if (isReducedMotion() || durationMs <= 0) {
       cameraFlight = null;
+      cameraFlightProgress = 1;
       const pose = getStationCameraPose(toStation, scrollSmooth);
       setCameraImmediate(pose);
       return;
@@ -1759,10 +1539,21 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       duration: durationMs,
       fromPos: camPos.clone(),
       fromTarget: camTarget.clone(),
+      fromUp: camUp.clone().normalize(),
       fromFov: camFov,
       toStation,
       easeMode,
     };
+    cameraFlightProgress = 0;
+  }
+
+  function needsAct5CameraLoop() {
+    if (activeStation !== 'contact') return false;
+    if (act5GoalOffsetX !== null || act5GoalOffsetZ !== null) return true;
+    if (Math.hypot(act5PanVelX, act5PanVelZ) > 0.004) return true;
+    const targetY = getAct5ViewportMetrics().camY;
+    if (act5CamYCurrent !== null && Math.abs(act5CamYCurrent - targetY) > 0.003) return true;
+    return false;
   }
 
   function needsContinuousLoop() {
@@ -1771,7 +1562,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     if (cameraFlight) return true;
     if (bookOpenAnim) return true;
     if (bookTurnAnim) return true;
-    if (Math.abs(envelopeOpenTarget - envelopeOpenProgress) > 0.002) return true;
+    if (act4Active || act4.isDraggingWad?.()) return true;
+    if (act5Active || needsAct5CameraLoop()) return true;
 
     if (activeStation === 'kiosk' && printMode === 'idle') {
       if (hoverPrint) return true;
@@ -1790,8 +1582,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       return Math.abs(scrollSmooth - scrollTarget) > 0.00025;
     }
 
-    // In Act 3 / Act 4 / Hub with reduced-motion OFF, run lightweight rAF for periodic 1.5-2 deg wad quiver
-    if (!isReducedMotion() && (activeStation === 'notebook' || activeStation === 'scrapbook' || activeStation === 'hub')) {
+    // In Act 3 / Hub (non-reduced motion), allow playful periodic wad quiver in bottom-right
+    if (!isReducedMotion() && (activeStation === 'notebook' || activeStation === 'hub')) {
       return true;
     }
 
@@ -1818,59 +1610,41 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     }
   }
 
-  function updateWadShake(nowSec) {
-    const rm = isReducedMotion();
-    const allowShake = !rm && (activeStation === 'notebook' || activeStation === 'scrapbook' || activeStation === 'hub');
-    for (let i = 0; i < wadRecords.length; i++) {
-      const rec = wadRecords[i];
-      if (!allowShake) {
-        rec.shakeAngleDeg = 0;
-        rec.mesh.rotation.set(0, rec.baseRotY, 0);
-        rec.mesh.position.y = 0.115;
-        continue;
-      }
-      // Periodic gentle quiver every ~2.2s, staggered by 0.55s per wad so subtle organic motion stays alive
-      const cycle = (nowSec + rec.phaseOffset) % 2.2;
-      let angleDeg = 0;
-      let hopY = 0;
-      if (cycle < 0.56) {
-        const u = cycle / 0.56;
-        const env = Math.sin(Math.PI * u);
-        angleDeg = Math.sin(u * Math.PI * 5) * 1.9 * env;
-        hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.008 * env;
-      }
-      rec.shakeAngleDeg = +angleDeg.toFixed(3);
-      const rad = (angleDeg * Math.PI) / 180;
-      rec.mesh.rotation.set(rad * 0.65, rec.baseRotY + rad, rad * 0.85);
-      rec.mesh.position.y = 0.115 + hopY;
-    }
-  }
-
+  // ===========================================================================
+  // Continuous Smoothstep Overlay Projection (ZERO 1-Second Pop-In!)
+  // ===========================================================================
   function updateAllOverlays(kioskOverlayOpacity = 1) {
     camera.updateMatrixWorld(true);
     kioskRig.group.updateMatrixWorld(true);
     book3D.group.updateMatrixWorld(true);
+    act4.group.updateMatrixWorld(true);
+    act5.group.updateMatrixWorld(true);
+
+    const flightAlpha = cameraFlight ? smoothstep(0.45, 0.92, cameraFlightProgress) : 1.0;
 
     // 1. Act 1 CRT Screen Overlay
-    if (activeStation === 'kiosk' && !cameraFlight && kioskOverlayOpacity > 0.02) {
-      const corners = kioskRig.screenCorners.map((obj, idx) => {
-        obj.getWorldPosition(tmpVecs[idx]);
-        return tmpVecs[idx].clone();
-      });
-      projectPlaneOverlay(
+    if (activeStation === 'kiosk' && kioskOverlayOpacity * flightAlpha > 0.02) {
+      const corners = resolveWorldCorners(kioskRig.screenCorners);
+      overlayOpacities.kiosk = projectPlaneOverlay(
         overlays.kioskScreenEl,
         corners,
         cachedDomSizes.kiosk,
-        kioskOverlayOpacity,
-        printMode === 'idle'
+        kioskOverlayOpacity * flightAlpha,
+        printMode === 'idle' && !cameraFlight
       );
     } else {
       hidePlaneOverlay(overlays.kioskScreenEl);
+      overlayOpacities.kiosk = 0;
     }
 
-    // 2. Act 2 Live Projected Newspaper Plane
-    const showNewspaper = activeStation === 'newspaper' && printMode === 'done' && !cameraFlight;
-    if (showNewspaper) {
+    // 2. Act 2 Live Projected Newspaper Plane (continuous crossfade during arrival!)
+    let newsAlpha = 0;
+    if (activeStation === 'newspaper' && printMode === 'done') {
+      newsAlpha = flightAlpha;
+    } else if (printMode === 'printing' && printStage === 'aerial' && printAerialProgress > 0.80) {
+      newsAlpha = smoothstep(0.80, 1.0, printAerialProgress);
+    }
+    if (newsAlpha > 0.015) {
       const y = TABLE_Y + 0.002;
       const corners = [
         new THREE.Vector3(-PAPER_W / 2, y, anchors.zTop),
@@ -1878,89 +1652,169 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         new THREE.Vector3(PAPER_W / 2, y, anchors.zBot),
         new THREE.Vector3(-PAPER_W / 2, y, anchors.zBot),
       ];
-      projectPlaneOverlay(overlays.newspaperEl, corners, cachedDomSizes.newspaper, 1, true);
+      overlayOpacities.newspaper = projectPlaneOverlay(
+        overlays.newspaperEl,
+        corners,
+        cachedDomSizes.newspaper,
+        newsAlpha,
+        printMode === 'done'
+      );
     } else {
       hidePlaneOverlay(overlays.newspaperEl);
+      overlayOpacities.newspaper = 0;
     }
 
-    // 3. Act 2 Book Peek CTA Badge (visible near bottom of newspaper beside angled 3D book)
-    const showBookPeek = showNewspaper && scrollSmooth > 0.62 && bookOpenProgress < 0.05;
+    // 3. Act 2 Book Peek CTA Badge (visible near bottom of newspaper beside giant angled 3D book)
+    const showBookPeek =
+      activeStation === 'newspaper' &&
+      printMode === 'done' &&
+      flightAlpha > 0.65 &&
+      scrollSmooth > 0.60 &&
+      bookOpenProgress < 0.05;
     projectBadge(
       overlays.bookCtaEl,
-      new THREE.Vector3(anchors.bookClosedCenter.x - 0.16, 0.24, anchors.bookClosedCenter.z - 0.22),
+      new THREE.Vector3(anchors.bookPosX + 0.56, 0.34, anchors.bookPosZ + 0.25),
       showBookPeek,
       true
     );
 
-    // 4. Act 3 Live Projected 2-Page Book Spread (STRICTLY hidden during cover swing & 3D turnLeaf!)
+    // 4. Act 3 Live Projected 2-Page Book Spread
+    // Hide ONLY while bookOpenProgress < 0.92 or turnProgress is in [0.04, 0.92];
+    // crossfade smoothly over final 8% (~45ms)!
     const bookState = book3D.getState();
-    const showBookSpread =
-      activeStation === 'notebook' &&
-      !cameraFlight &&
-      !bookOpenAnim &&
-      !bookTurnAnim &&
-      bookOpenProgress >= 0.99 &&
-      !bookState.turning;
-    if (showBookSpread) {
-      const corners = book3D.spreadCorners.map((obj, idx) => {
-        obj.getWorldPosition(tmpVecs[idx]);
-        return tmpVecs[idx].clone();
-      });
-      projectPlaneOverlay(overlays.bookSpreadEl, corners, cachedDomSizes.book, 1, true);
+    let bookAlpha = 0;
+    if (activeStation === 'notebook' && bookOpenProgress >= 0.92) {
+      const openAlpha = smoothstep(0.92, 1.0, bookOpenProgress);
+      let turnAlpha = 1;
+      if (bookState.turning) {
+        if (bookState.turnProgress < 0.04) {
+          turnAlpha = 1 - smoothstep(0.0, 0.04, bookState.turnProgress);
+        } else if (bookState.turnProgress < 0.92) {
+          turnAlpha = 0;
+        } else {
+          turnAlpha = smoothstep(0.92, 1.0, bookState.turnProgress);
+        }
+      }
+      const bookFlightAlpha = cameraFlight ? smoothstep(0.55, 0.92, cameraFlightProgress) : 1.0;
+      bookAlpha = openAlpha * turnAlpha * bookFlightAlpha;
+    }
+    if (bookAlpha > 0.015) {
+      const corners = resolveWorldCorners(book3D.spreadCorners);
+      overlayOpacities.bookSpread = projectPlaneOverlay(
+        overlays.bookSpreadEl,
+        corners,
+        cachedDomSizes.book,
+        bookAlpha,
+        bookAlpha > 0.65
+      );
     } else {
       hidePlaneOverlay(overlays.bookSpreadEl);
+      overlayOpacities.bookSpread = 0;
     }
 
-    // 5. Act 3 Shaking Wads Peek CTA Badge (outside bottom-right of opened book)
-    const showWadsPeek = showBookSpread && width > 768;
+    // 5. Act 3 Shaking Wads Peek CTA Badge (outside bottom-right of stationary opened book)
+    const showWadsPeek =
+      activeStation === 'notebook' && bookAlpha > 0.65 && width > 768;
     projectBadge(
       overlays.wadsCtaEl,
-      new THREE.Vector3(4.46, 0.22, anchors.bookOpenZ + 1.04),
+      new THREE.Vector3(anchors.wadsZone.cx - 0.25, 0.28, anchors.wadsZone.cz - 0.25),
       showWadsPeek,
       true
     );
 
-    // 6. Act 4 Projected Wads + Clipboard Inspection Surface
-    const showAct4 = activeStation === 'scrapbook' && !cameraFlight;
-    if (showAct4) {
-      const cx = 4.98;
-      const cz = anchors.bookOpenZ + 1.38;
-      const hw = 1.66;
-      const hh = 1.00;
-      const y = 0.06;
-      const corners = [
-        new THREE.Vector3(cx - hw, y, cz - hh),
-        new THREE.Vector3(cx + hw, y, cz - hh),
-        new THREE.Vector3(cx + hw, y, cz + hh),
-        new THREE.Vector3(cx - hw, y, cz + hh),
-      ];
-      projectPlaneOverlay(overlays.act4El, corners, cachedDomSizes.act4, 1, true);
+    // 6. Act 4 Inset Projected Surfaces (ZERO HTML over resting wads!)
+    const act4State = act4.getDebugState ? act4.getDebugState() : {};
+    const unfoldP = Number.isFinite(act4State.unfoldProgress)
+      ? act4State.unfoldProgress
+      : act4.isUnfoldedOpen?.() ? 1 : 0;
+
+    // 6a. Unfolded Wad Sheet (ONLY when a wad is unfolded; smoothstep(0.85, 1.0))
+    const wadAlpha =
+      activeStation === 'scrapbook' && unfoldP > 0.85
+        ? smoothstep(0.85, 1.0, unfoldP) * flightAlpha
+        : 0;
+    if (wadAlpha > 0.015 && act4.unfoldedSheetCorners) {
+      const corners = resolveWorldCorners(act4.unfoldedSheetCorners);
+      overlayOpacities.wadUnfolded = projectPlaneOverlay(
+        overlays.wadUnfoldedEl,
+        corners,
+        cachedDomSizes.wadUnfolded,
+        wadAlpha,
+        wadAlpha > 0.65
+      );
     } else {
-      hidePlaneOverlay(overlays.act4El);
+      hidePlaneOverlay(overlays.wadUnfoldedEl);
+      overlayOpacities.wadUnfolded = 0;
     }
 
-    // 7. Act 5 Projected Airmail + Résumé Surface
-    const showAct5 = activeStation === 'contact' && !cameraFlight;
-    if (showAct5) {
-      const cx = anchors.airmailX + 0.24;
-      const cz = anchors.airmailZ;
-      const hw = 1.62;
-      const hh = 1.00;
-      const y = 0.06;
-      const corners = [
-        new THREE.Vector3(cx - hw, y, cz - hh),
-        new THREE.Vector3(cx + hw, y, cz - hh),
-        new THREE.Vector3(cx + hw, y, cz + hh),
-        new THREE.Vector3(cx - hw, y, cz + hh),
-      ];
-      projectPlaneOverlay(overlays.act5El, corners, cachedDomSizes.act5, 1, true);
+    // 6b. Clipboard Sheet strictly below 3D brushed steel spring clip
+    const clipAlpha = activeStation === 'scrapbook' ? flightAlpha : 0;
+    if (clipAlpha > 0.015 && act4.clipboardSheetCorners) {
+      const corners = resolveWorldCorners(act4.clipboardSheetCorners);
+      overlayOpacities.clipboardSheet = projectPlaneOverlay(
+        overlays.clipboardSheetEl,
+        corners,
+        cachedDomSizes.clipboardSheet,
+        clipAlpha,
+        clipAlpha > 0.65
+      );
     } else {
-      hidePlaneOverlay(overlays.act5El);
+      hidePlaneOverlay(overlays.clipboardSheetEl);
+      overlayOpacities.clipboardSheet = 0;
     }
 
-    // 8. Overhead 3D Desk Hub 3D-to-2D Projected Masking-Tape Tags
-    projectHubTags(activeStation === 'hub' && !cameraFlight);
+    // 6c. Peeking Airmail badge at bottom of Act 4
+    const showAct4AirmailBadge =
+      activeStation === 'scrapbook' && flightAlpha > 0.65 && !act4.isUnfoldedOpen?.();
+    projectBadge(
+      overlays.act4AirmailBadgeEl,
+      new THREE.Vector3(anchors.airmailX, 0.14, anchors.airmailZ - 0.48),
+      showAct4AirmailBadge,
+      true
+    );
+
+    // 7. Act 5 Inset Envelope Stationery & Peeking Résumé Badge (ZERO HTML <img> over 3D Résumé!)
+    const act5State = act5.getDebugState ? act5.getDebugState() : {};
+    const envOpenProgress = clamp01(Math.abs(act5State.flapAngleDeg || 0) / 176);
+    const letterAlpha =
+      activeStation === 'contact' && envOpenProgress > 0.75
+        ? smoothstep(0.75, 0.98, envOpenProgress) * flightAlpha
+        : 0;
+    if (letterAlpha > 0.015 && act5.letterCorners) {
+      const corners = resolveWorldCorners(act5.letterCorners);
+      overlayOpacities.act5Letter = projectPlaneOverlay(
+        overlays.act5LetterEl,
+        corners,
+        cachedDomSizes.act5Letter,
+        letterAlpha,
+        letterAlpha > 0.65
+      );
+    } else {
+      hidePlaneOverlay(overlays.act5LetterEl);
+      overlayOpacities.act5Letter = 0;
+    }
+
+    // 7b. "Pull out Résumé" badge projected over peeking 3D folded Résumé packet
+    const showResumePeekBadge =
+      activeStation === 'contact' &&
+      act5State.resumeStage === 'peeking' &&
+      flightAlpha > 0.65;
+    const peekWorldPos = showResumePeekBadge && act5.getResumePeekBadgeWorldPos
+      ? act5.getResumePeekBadgeWorldPos()
+      : null;
+    projectBadge(overlays.resumePeekBadgeEl, peekWorldPos, showResumePeekBadge, true);
+
+    // 8. Overhead 3D Desk Hub 3D-to-2D Projected Side-Offset Masking-Tape Tags
+    const hubAlpha = activeStation === 'hub'
+      ? (cameraFlight ? smoothstep(0.50, 0.92, cameraFlightProgress) : 1.0)
+      : 0;
+    projectHubTags(hubAlpha);
   }
+
+  // ===========================================================================
+  // Render Frame Step
+  // ===========================================================================
+  const tmpUpVec = new THREE.Vector3();
 
   function renderFrame(nowMs, dt) {
     if (disposed || contextLost) return;
@@ -1974,6 +1828,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       const extrudePose = {
         pos: [0, idlePose.pos[1] + 0.42, idlePose.pos[2] - 0.52],
         target: [0, 0.22, KIOSK_Z + 1.15],
+        up: [0, 0.85, -0.526],
         fov: idlePose.fov,
       };
       const aerialPose = getStationCameraPose('newspaper', 0);
@@ -1981,6 +1836,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       kioskRig.setIdleTilt(0, 0);
 
       if (elapsed < STAGE_IGNITION_END) {
+        printAerialProgress = 0;
         if (printStage !== 'ignition') {
           printStage = 'ignition';
           callbacks.onPrintStageChange?.('ignition');
@@ -1994,6 +1850,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         setCameraImmediate(idlePose);
         kioskOverlayOpacity = 1;
       } else if (elapsed < STAGE_EXTRUDE_END) {
+        printAerialProgress = 0;
         if (printStage !== 'extrude') {
           printStage = 'extrude';
           callbacks.onPrintStageChange?.('extrude');
@@ -2005,6 +1862,11 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         kioskRig.setVibration(Math.sin(elapsed * 28) * 0.0018);
         kioskRig.spinRollers(0.26);
         updateNewspaperMesh(lerp(0.14, 1.0, easeOutCubic(t)), 0, 0);
+        tmpUpVec.set(
+          lerp(idlePose.up[0], extrudePose.up[0], camT),
+          lerp(idlePose.up[1], extrudePose.up[1], camT),
+          lerp(idlePose.up[2], extrudePose.up[2], camT)
+        ).normalize();
         setCameraImmediate({
           pos: [
             lerp(idlePose.pos[0], extrudePose.pos[0], camT),
@@ -2016,6 +1878,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
             lerp(idlePose.target[1], extrudePose.target[1], camT),
             lerp(idlePose.target[2], extrudePose.target[2], camT),
           ],
+          up: tmpUpVec.toArray(),
           fov: lerp(idlePose.fov, extrudePose.fov, camT),
         });
         kioskOverlayOpacity = Math.max(0, 1 - t * 2.2);
@@ -2025,6 +1888,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           callbacks.onPrintStageChange?.('aerial');
         }
         const t = clamp01((elapsed - STAGE_EXTRUDE_END) / (STAGE_AERIAL_END - STAGE_EXTRUDE_END));
+        printAerialProgress = t;
         const camT = easeInOutCubic(t);
         const flatT = easeOutCubic(Math.min(1, t / 0.55));
         kioskRig.setButtonPress(0);
@@ -2032,6 +1896,11 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         kioskRig.setVibration(0);
         if (flatT < 1) kioskRig.spinRollers(0.10 * (1 - flatT));
         updateNewspaperMesh(1.0, flatT, 0);
+        tmpUpVec.set(
+          lerp(extrudePose.up[0], aerialPose.up[0], camT),
+          lerp(extrudePose.up[1], aerialPose.up[1], camT),
+          lerp(extrudePose.up[2], aerialPose.up[2], camT)
+        ).normalize();
         setCameraImmediate({
           pos: [
             lerp(extrudePose.pos[0], aerialPose.pos[0], camT),
@@ -2043,6 +1912,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
             lerp(extrudePose.target[1], aerialPose.target[1], camT),
             lerp(extrudePose.target[2], aerialPose.target[2], camT),
           ],
+          up: tmpUpVec.toArray(),
           fov: lerp(extrudePose.fov, aerialPose.fov, camT),
         });
         kioskOverlayOpacity = 0;
@@ -2050,6 +1920,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         // Print finished — seamlessly enter Act 2 Newspaper with zero cut!
         printMode = 'done';
         printStage = 'done';
+        printAerialProgress = 1;
         activeStation = 'newspaper';
         scrollTarget = 0;
         scrollSmooth = 0;
@@ -2082,15 +1953,15 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       updateNewspaperMesh(0.06, 0, smoothTwitch * jitter);
     }
 
-    // ---- 2. Book Open / Close Cover Swing Animation ----
+    // ---- 2. Book Open / Close Cover Swing Animation (Stationary Spine!) ----
     if (bookOpenAnim) {
       const u = clamp01((nowMs - bookOpenAnim.startMs) / bookOpenAnim.duration);
       bookOpenProgress = lerp(bookOpenAnim.from, bookOpenAnim.to, u);
-      applyBookWorldTransform(bookOpenProgress);
+      applyBookOpenProgress(bookOpenProgress);
       callbacks.onBookOpenChange?.(bookOpenProgress, bookOpenProgress >= 0.99);
       if (u >= 1) {
         bookOpenProgress = bookOpenAnim.to;
-        applyBookWorldTransform(bookOpenProgress);
+        applyBookOpenProgress(bookOpenProgress);
         bookOpenAnim = null;
         callbacks.onBookOpenChange?.(bookOpenProgress, bookOpenProgress >= 0.99);
       }
@@ -2103,7 +1974,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       book3D.setTurnState(bookTurnAnim.fromSpread, bookTurnAnim.toSpread, eased);
       callbacks.onBookTurnState?.({
         turning: u < 1,
-        spread: u < 1 ? bookTurnAnim.toSpread : bookTurnAnim.toSpread,
+        spread: bookTurnAnim.toSpread,
         progress: eased,
       });
       if (u >= 1) {
@@ -2114,22 +1985,64 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // ---- 4. Airmail Hinged Flap Smooth Motion ----
-    if (Math.abs(envelopeOpenTarget - envelopeOpenProgress) > 0.001) {
-      envelopeOpenProgress = isReducedMotion()
-        ? envelopeOpenTarget
-        : lerp(envelopeOpenProgress, envelopeOpenTarget, 1 - Math.exp(-8.5 * dt));
-      if (Math.abs(envelopeOpenTarget - envelopeOpenProgress) <= 0.002) {
-        envelopeOpenProgress = envelopeOpenTarget;
+    // ---- 4. Update Act 4 (3D Wads Physics/Shake/Unfold) & Act 5 (3D Envelope/Quarter-Fold) ----
+    const allowWadShake =
+      !isReducedMotion() &&
+      (activeStation === 'notebook' ||
+        activeStation === 'hub' ||
+        (activeStation === 'scrapbook' && !act4SettledAfterInteract && !act4.isUnfoldedOpen?.()));
+    const act4Res = act4.update ? act4.update(dt, nowSec, { activeStation, allowShake: allowWadShake }) : false;
+    act4Active = Boolean(act4Res);
+    emitAct4WadChange(false);
+
+    const act5Res = act5.update ? act5.update(dt, nowMs) : false;
+    act5Active = Boolean(act5Res);
+
+    // ---- 5. Act 5 Camera Pan Glide, Inertia & Zoom Damping ----
+    if (activeStation === 'contact') {
+      const targetCamY = getAct5ViewportMetrics().camY;
+      if (act5CamYCurrent === null || isReducedMotion()) {
+        act5CamYCurrent = targetCamY;
+      } else {
+        act5CamYCurrent = lerp(act5CamYCurrent, targetCamY, 1 - Math.exp(-7.5 * dt));
+        if (Math.abs(act5CamYCurrent - targetCamY) < 0.002) act5CamYCurrent = targetCamY;
+      }
+
+      if (act5GoalOffsetX !== null && act5GoalOffsetZ !== null) {
+        const k = isReducedMotion() ? 1 : 1 - Math.exp(-7.2 * dt);
+        act5PanOffsetX = lerp(act5PanOffsetX, act5GoalOffsetX, k);
+        act5PanOffsetZ = lerp(act5PanOffsetZ, act5GoalOffsetZ, k);
+        if (Math.hypot(act5PanOffsetX - act5GoalOffsetX, act5PanOffsetZ - act5GoalOffsetZ) < 0.003) {
+          act5PanOffsetX = act5GoalOffsetX;
+          act5PanOffsetZ = act5GoalOffsetZ;
+          act5GoalOffsetX = null;
+          act5GoalOffsetZ = null;
+        }
+      } else if (Math.hypot(act5PanVelX, act5PanVelZ) > 0.002) {
+        const next = clampAct5PanOffset(
+          act5PanOffsetX + act5PanVelX * dt,
+          act5PanOffsetZ + act5PanVelZ * dt
+        );
+        // Zero velocity on hitting a soft boundary so camera feels damped and solid
+        if (Math.abs(next.x - (act5PanOffsetX + act5PanVelX * dt)) > 0.0005) act5PanVelX = 0;
+        if (Math.abs(next.z - (act5PanOffsetZ + act5PanVelZ * dt)) > 0.0005) act5PanVelZ = 0;
+        act5PanOffsetX = next.x;
+        act5PanOffsetZ = next.z;
+        const drag = Math.exp(-8.5 * dt);
+        act5PanVelX *= drag;
+        act5PanVelZ *= drag;
+        if (Math.hypot(act5PanVelX, act5PanVelZ) < 0.004) {
+          act5PanVelX = 0;
+          act5PanVelZ = 0;
+        }
       }
     }
-    // Swing flap backward (0 -> -155 deg around local X) so it opens cleanly onto the walnut wood!
-    flapPivot.rotation.x = -envelopeOpenProgress * Math.PI * 0.86;
 
-    // ---- 5. Smooth Camera Flight OR Act 2 Scroll Conductor ----
+    // ---- 6. Smooth Camera Flight OR Act 2 Scroll Conductor ----
     if (printMode !== 'printing') {
       if (cameraFlight) {
         const u = clamp01((nowMs - cameraFlight.startMs) / cameraFlight.duration);
+        cameraFlightProgress = u;
         const e = cameraFlight.easeMode === 'out' ? easeOutCubic(u) : easeInOutCubic(u);
         const destPose = getStationCameraPose(cameraFlight.toStation, scrollSmooth);
         camPos.set(
@@ -2142,17 +2055,28 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           lerp(cameraFlight.fromTarget.y, destPose.target[1], e),
           lerp(cameraFlight.fromTarget.z, destPose.target[2], e)
         );
+        tmpUpVec.set(
+          lerp(cameraFlight.fromUp.x, destPose.up[0], e),
+          lerp(cameraFlight.fromUp.y, destPose.up[1], e),
+          lerp(cameraFlight.fromUp.z, destPose.up[2], e)
+        );
+        if (tmpUpVec.lengthSq() < 1e-6) tmpUpVec.set(0, 0, -1);
+        tmpUpVec.normalize();
         camFov = lerp(cameraFlight.fromFov, destPose.fov, e);
-        setCameraImmediate({ pos: camPos.toArray(), target: camTarget.toArray(), fov: camFov });
+        setCameraImmediate({
+          pos: camPos.toArray(),
+          target: camTarget.toArray(),
+          up: tmpUpVec.toArray(),
+          fov: camFov,
+        });
 
         if (u >= 1) {
           cameraFlight = null;
+          cameraFlightProgress = 1;
           setCameraImmediate(destPose);
-          if (pendingBookOpenAfterFlight) {
-            pendingBookOpenAfterFlight = false;
-          }
         }
       } else if (activeStation === 'newspaper') {
+        cameraFlightProgress = 1;
         if (isReducedMotion()) {
           scrollSmooth = scrollTarget;
         } else {
@@ -2161,19 +2085,17 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         }
         setCameraImmediate(getStationCameraPose('newspaper', scrollSmooth));
       } else {
+        cameraFlightProgress = 1;
         setCameraImmediate(getStationCameraPose(activeStation, scrollSmooth));
       }
     }
 
-    // ---- 6. Track Warm Overhead Brass Lamp Gently Over Focal Table Zone ----
-    deskLamp.position.set(camTarget.x + 0.8, 6.4, camTarget.z - 0.6);
+    // ---- 7. Track Warm Overhead Brass Lamp Gently Over Focal Table Zone ----
+    deskLamp.position.set(camTarget.x + 0.8, 6.8, camTarget.z - 0.6);
     deskLamp.target.position.set(camTarget.x, 0, camTarget.z);
     deskLamp.target.updateMatrixWorld();
 
-    // ---- 7. Shaking Crumpled Wads Micro-Quiver ----
-    updateWadShake(nowSec);
-
-    // ---- 8. Render Scene + Lock Projected DOM Overlays ----
+    // ---- 8. Render Scene + Lock Continuous Projected DOM Overlays ----
     renderer.render(scene, camera);
     updateAllOverlays(kioskOverlayOpacity);
   }
@@ -2190,11 +2112,16 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   }
 
   // ===========================================================================
-  // Pointer Raycasting & Resize / Visibility / Context-Loss Listeners
+  // Unified Pointer Raycasting (Act 4 Wad Drag/Collide + Act 5 Free-Grab Pan + Prop Clicks)
   // ===========================================================================
   const raycaster = new THREE.Raycaster();
   const pointerVec = new THREE.Vector2();
   const cachedRect = { left: 0, top: 0, width: 1, height: 1 };
+
+  let activePointerMode = null; // null | 'act4-wad' | 'act5-pan'
+  let activePointerId = null;
+  let suppressNextCanvasClick = false;
+  let act5Drag = null; // { pointerId, startX, startY, lastX, lastY, lastMs, moved, vx, vz }
 
   function updateCachedCanvasRect() {
     const r = canvas.getBoundingClientRect();
@@ -2202,6 +2129,14 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     cachedRect.top = r.top;
     cachedRect.width = Math.max(1, r.width);
     cachedRect.height = Math.max(1, r.height);
+  }
+
+  function setRaycasterFromEvent(e) {
+    const nx = ((e.clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
+    const ny = -(((e.clientY - cachedRect.top) / cachedRect.height) * 2 - 1);
+    pointerVec.set(nx, ny);
+    raycaster.setFromCamera(pointerVec, camera);
+    return { nx, ny };
   }
 
   function getRaycastTargetsForCurrentStation() {
@@ -2212,40 +2147,189 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       return book3D.clickTargets.map((m) => ({ mesh: m, propId: 'notebook' }));
     }
     if (activeStation === 'notebook') {
-      return wadClickMeshes.map((m) => ({ mesh: m, propId: 'scrapbook', wadId: m.userData.wadId }));
+      return (act4.wadClickMeshes || []).map((m) => ({
+        mesh: m,
+        propId: 'scrapbook',
+        wadId: m.userData?.wadId || null,
+      }));
     }
     if (activeStation === 'scrapbook') {
       return [
-        ...wadClickMeshes.map((m) => ({ mesh: m, propId: 'scrapbook', wadId: m.userData.wadId })),
-        { mesh: envBodyMesh, propId: 'contact' },
-        { mesh: flapMesh, propId: 'contact' },
+        ...(act4.wadClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'scrapbook',
+          wadId: m.userData?.wadId || null,
+        })),
+        ...(act5.envelopeClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'contact',
+          part: 'envelope',
+        })),
       ];
+    }
+    if (activeStation === 'contact') {
+      const a5Stage = act5.getDebugState?.()?.resumeStage || 'hidden';
+      const targets = [];
+      // Only raycast peeking/unfolded résumé meshes once visible outside closed envelope!
+      if (a5Stage !== 'hidden') {
+        (act5.resumeClickMeshes || []).forEach((m) => {
+          targets.push({ mesh: m, propId: 'contact', part: 'resume' });
+        });
+      }
+      (act5.envelopeClickMeshes || []).forEach((m) => {
+        targets.push({ mesh: m, propId: 'contact', part: 'envelope' });
+      });
+      return targets;
     }
     if (activeStation === 'hub') {
       return [
         ...kioskRig.clickTargets.map((m) => ({ mesh: m, propId: 'kiosk' })),
         { mesh: paperMesh, propId: 'newspaper' },
         ...book3D.clickTargets.map((m) => ({ mesh: m, propId: 'notebook' })),
-        ...wadClickMeshes.map((m) => ({ mesh: m, propId: 'scrapbook', wadId: m.userData.wadId })),
-        { mesh: clipBoardMesh, propId: 'scrapbook' },
-        { mesh: topClipSheet, propId: 'scrapbook' },
-        { mesh: envBodyMesh, propId: 'contact' },
-        { mesh: flapMesh, propId: 'contact' },
-        { mesh: resumePacketMesh, propId: 'contact' },
+        ...(act4.wadClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'scrapbook',
+          wadId: m.userData?.wadId || null,
+        })),
+        ...(act4.clipboardClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'scrapbook',
+        })),
+        ...(act5.envelopeClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'contact',
+          part: 'envelope',
+        })),
+        ...(act5.resumeClickMeshes || []).map((m) => ({
+          mesh: m,
+          propId: 'contact',
+          part: 'resume',
+        })),
       ];
     }
     return [];
   }
 
+  function onPointerDown(e) {
+    if (disposed || contextLost || printMode === 'printing') return;
+    if (e.button !== undefined && e.button !== 0) return;
+
+    updateCachedCanvasRect();
+    setRaycasterFromEvent(e);
+
+    // 1. Act 4 3D Wad Raycast Drag / Click
+    if (activeStation === 'scrapbook' && !cameraFlight && act4.onPointerDown) {
+      const res = act4.onPointerDown(raycaster, e.clientX, e.clientY, activeStation);
+      if (res && res.handled) {
+        activePointerMode = 'act4-wad';
+        activePointerId = e.pointerId;
+        act4SettledAfterInteract = true;
+        suppressNextCanvasClick = true;
+        canvas.style.cursor = 'grabbing';
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // Synthetic pointer events in headless tests may skip pointer capture
+        }
+        act4Active = true;
+        startLoop();
+        return;
+      }
+    }
+
+    // 2. Act 5 Free-Grab 3D Camera Panning (drag anywhere on canvas/3D Résumé!)
+    if (activeStation === 'contact' && !cameraFlight) {
+      act5PanVelX = 0;
+      act5PanVelZ = 0;
+      act5GoalOffsetX = null;
+      act5GoalOffsetZ = null;
+      act5Drag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        lastMs: performance.now(),
+        moved: false,
+        vx: 0,
+        vz: 0,
+      };
+      activePointerId = e.pointerId;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic event pointer-capture error
+      }
+    }
+  }
+
   function onPointerMove(e) {
     if (disposed || contextLost) return;
-    const nx = ((e.clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
-    const ny = -(((e.clientY - cachedRect.top) / cachedRect.height) * 2 - 1);
+    const { nx, ny } = setRaycasterFromEvent(e);
 
+    // 1. Active Act 4 Wad Drag
+    if (activePointerMode === 'act4-wad' && act4.onPointerMove) {
+      act4.onPointerMove(raycaster, e.clientX, e.clientY);
+      act4Active = true;
+      startLoop();
+      return;
+    }
+
+    // 2. Active Act 5 Free-Grab Panning
+    if (act5Drag && (activePointerId === null || e.pointerId === act5Drag.pointerId)) {
+      const totalDist = Math.hypot(e.clientX - act5Drag.startX, e.clientY - act5Drag.startY);
+      if (!act5Drag.moved && totalDist >= 6) {
+        act5Drag.moved = true;
+        activePointerMode = 'act5-pan';
+        suppressNextCanvasClick = true;
+        canvas.style.cursor = 'grabbing';
+      }
+      if (act5Drag.moved) {
+        const now = performance.now();
+        const dxPx = e.clientX - act5Drag.lastX;
+        const dyPx = e.clientY - act5Drag.lastY;
+        const dtSec = Math.max(0.008, (now - act5Drag.lastMs) / 1000);
+
+        const m = getAct5ViewportMetrics();
+        const worldPerPxX = m.visW / Math.max(1, width);
+        const worldPerPxZ = m.visH / Math.max(1, height);
+        // Dragging content down/right moves camera up/left (-Z / -X)
+        const dWorldX = -dxPx * worldPerPxX;
+        const dWorldZ = -dyPx * worldPerPxZ;
+
+        const next = clampAct5PanOffset(act5PanOffsetX + dWorldX, act5PanOffsetZ + dWorldZ);
+        act5PanOffsetX = next.x;
+        act5PanOffsetZ = next.z;
+
+        const instVx = clamp(dWorldX / dtSec, -10, 10);
+        const instVz = clamp(dWorldZ / dtSec, -10, 10);
+        act5Drag.vx = lerp(act5Drag.vx, instVx, 0.55);
+        act5Drag.vz = lerp(act5Drag.vz, instVz, 0.55);
+        act5Drag.lastX = e.clientX;
+        act5Drag.lastY = e.clientY;
+        act5Drag.lastMs = now;
+
+        setCameraImmediate(getStationCameraPose('contact', scrollSmooth));
+        renderFrame(now, 0.016);
+        startLoop();
+        return;
+      }
+    }
+
+    // 3. Kiosk Idle Parallax
     if (activeStation === 'kiosk' && printMode === 'idle') {
       pointerNDCX = clamp(nx, -1, 1);
       pointerNDCY = clamp(ny, -1, 1);
       if (!isReducedMotion()) startLoop();
+    }
+
+    // 4. Hover Cursor Feedback
+    if (activeStation === 'contact') {
+      const st = act5.getDebugState ? act5.getDebugState() : {};
+      if (st.resumeStage === 'unfolded') {
+        canvas.style.cursor = 'grab';
+        return;
+      }
     }
 
     const targets = getRaycastTargetsForCurrentStation();
@@ -2253,29 +2337,105 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       canvas.style.cursor = 'default';
       return;
     }
-    pointerVec.set(nx, ny);
-    raycaster.setFromCamera(pointerVec, camera);
+    const hits = intersectVisibleTargets(targets);
+    if (hits.length > 0) {
+      canvas.style.cursor = activeStation === 'scrapbook' ? 'grab' : 'pointer';
+    } else {
+      canvas.style.cursor = 'default';
+    }
+  }
+
+  function finishPointerInteraction(e) {
+    if (disposed || contextLost) return;
+
+    if (activePointerMode === 'act4-wad') {
+      act4.onPointerUp?.(e.clientX, e.clientY);
+      try {
+        if (activePointerId !== null) canvas.releasePointerCapture(activePointerId);
+      } catch {
+        // Ignore
+      }
+      activePointerMode = null;
+      activePointerId = null;
+      canvas.style.cursor = 'default';
+      act4Active = true;
+      startLoop();
+      return;
+    }
+
+    if (act5Drag) {
+      const wasMoved = act5Drag.moved;
+      const stale = performance.now() - act5Drag.lastMs > 80;
+      try {
+        if (activePointerId !== null) canvas.releasePointerCapture(activePointerId);
+      } catch {
+        // Ignore
+      }
+      if (wasMoved && !stale && !isReducedMotion()) {
+        act5PanVelX = clamp(act5Drag.vx, -6.5, 6.5);
+        act5PanVelZ = clamp(act5Drag.vz, -6.5, 6.5);
+        startLoop();
+      } else {
+        act5PanVelX = 0;
+        act5PanVelZ = 0;
+      }
+      act5Drag = null;
+      activePointerMode = null;
+      activePointerId = null;
+      canvas.style.cursor = activeStation === 'contact' ? 'grab' : 'default';
+    }
+  }
+
+  function isObjectChainVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  function intersectVisibleTargets(targets) {
+    if (!targets || targets.length === 0) return [];
     const hits = raycaster.intersectObjects(targets.map((t) => t.mesh), false);
-    canvas.style.cursor = hits.length > 0 ? 'pointer' : 'default';
+    return hits.filter((h) => isObjectChainVisible(h.object));
   }
 
   function onCanvasClick(e) {
     if (disposed || contextLost || printMode === 'printing') return;
-    const nx = ((e.clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
-    const ny = -(((e.clientY - cachedRect.top) / cachedRect.height) * 2 - 1);
+    if (suppressNextCanvasClick) {
+      suppressNextCanvasClick = false;
+      return;
+    }
+
+    updateCachedCanvasRect();
+    setRaycasterFromEvent(e);
+
+    // Clicking dark walnut wood outside an unfolded Act 4 sheet cleanly refolds it!
+    if (activeStation === 'scrapbook' && act4.isUnfoldedOpen?.()) {
+      const targets = getRaycastTargetsForCurrentStation();
+      const hits = intersectVisibleTargets(targets);
+      if (hits.length === 0) {
+        controller.closeWad3D();
+        return;
+      }
+    }
+
     const targets = getRaycastTargetsForCurrentStation();
     if (targets.length === 0) return;
 
-    pointerVec.set(nx, ny);
-    raycaster.setFromCamera(pointerVec, camera);
-    const hits = raycaster.intersectObjects(targets.map((t) => t.mesh), false);
+    const hits = intersectVisibleTargets(targets);
     if (hits.length === 0) return;
 
     const hitMesh = hits[0].object;
     const match = targets.find((t) => t.mesh === hitMesh);
     if (!match) return;
 
-    callbacks.onPropClick?.(match.propId, { wadId: match.wadId || null, fromStation: activeStation });
+    callbacks.onPropClick?.(match.propId, {
+      wadId: match.wadId || null,
+      part: match.part || null,
+      fromStation: activeStation,
+    });
   }
 
   function resize() {
@@ -2297,6 +2457,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         updateNewspaperMesh(currentExtrudeAmt, currentFlattenAmt, 0);
       }
     }
+    act5CamYCurrent = getAct5ViewportMetrics().camY;
     renderFrame(performance.now(), 0.016);
     if (needsContinuousLoop()) startLoop();
   }
@@ -2319,7 +2480,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
   function onReducedMotionChange() {
     if (isReducedMotion()) {
-      updateWadShake(0);
+      act4.update?.(0.016, 0, { activeStation, allowShake: false });
       if (!cameraFlight && !bookOpenAnim && !bookTurnAnim && printMode !== 'printing') {
         stopLoop();
         renderFrame(performance.now(), 0.016);
@@ -2329,7 +2490,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     }
   }
 
+  canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', finishPointerInteraction);
+  canvas.addEventListener('pointercancel', finishPointerInteraction);
   canvas.addEventListener('click', onCanvasClick);
   canvas.addEventListener('webglcontextlost', onContextLost, false);
   window.addEventListener('resize', resize);
@@ -2337,16 +2501,18 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   reducedMotionQuery.addEventListener?.('change', onReducedMotionChange);
 
   // Initial synchronous layout & render (stays asleep at 0 FPS on Act 1 idle!)
+  worldInitialized = true;
   resize();
 
   // ===========================================================================
-  // Public Controller API (Matches Surface-Engineer & QA Contract 1:1)
+  // Public Controller API (Pass 1 + Pass 2 Contracts 1:1)
   // ===========================================================================
   const controller = {
     triggerPrint() {
       if (disposed || contextLost) return false;
       frozenSample = false;
       cameraFlight = null;
+      cameraFlightProgress = 1;
 
       if (isReducedMotion()) {
         this.skipPrintAnimation();
@@ -2359,6 +2525,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
       printMode = 'printing';
       printStage = 'none';
+      printAerialProgress = 0;
       printStartMs = performance.now();
       startLoop();
       return true;
@@ -2368,8 +2535,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       if (disposed || contextLost) return;
       frozenSample = false;
       cameraFlight = null;
+      cameraFlightProgress = 1;
       printMode = 'done';
       printStage = 'done';
+      printAerialProgress = 1;
       activeStation = 'newspaper';
       scrollTarget = 0;
       scrollSmooth = 0;
@@ -2405,7 +2574,6 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     openBook({ instant = false } = {}) {
       if (disposed || contextLost) return;
       frozenSample = false;
-      // Ensure newspaper is flattened on the walnut desk behind us
       if (printMode !== 'done') {
         printMode = 'done';
         printStage = 'done';
@@ -2414,13 +2582,19 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
       const prevStation = activeStation;
       activeStation = 'notebook';
+      act5GoalOffsetX = null;
+      act5GoalOffsetZ = null;
+      act5PanVelX = 0;
+      act5PanVelZ = 0;
       bookOpenTarget = 1;
+      cacheOverlayDimensions();
 
       if (instant || isReducedMotion()) {
         bookOpenAnim = null;
         bookOpenProgress = 1;
-        applyBookWorldTransform(1);
+        applyBookOpenProgress(1);
         cameraFlight = null;
+        cameraFlightProgress = 1;
         setCameraImmediate(getStationCameraPose('notebook', scrollSmooth));
         renderFrame(performance.now(), 0.016);
         callbacks.onBookOpenChange?.(1, true);
@@ -2450,7 +2624,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       if (instant || isReducedMotion()) {
         bookOpenAnim = null;
         bookOpenProgress = 0;
-        applyBookWorldTransform(0);
+        applyBookOpenProgress(0);
         renderFrame(performance.now(), 0.016);
         callbacks.onBookOpenChange?.(0, false);
         return;
@@ -2488,8 +2662,6 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         toSpread: dest,
       };
       callbacks.onBookTurnState?.({ turning: true, spread: dest, progress: 0 });
-      // Immediately hide projected DOM book plane before first curve frame
-      hidePlaneOverlay(overlays.bookSpreadEl);
       startLoop();
     },
 
@@ -2500,11 +2672,20 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       frozenSample = false;
 
       const prevStation = activeStation;
+      cacheOverlayDimensions();
+
+      if (stationId !== 'contact') {
+        act5GoalOffsetX = null;
+        act5GoalOffsetZ = null;
+        act5PanVelX = 0;
+        act5PanVelZ = 0;
+      }
 
       if (stationId === 'kiosk') {
         activeStation = 'kiosk';
         printMode = 'idle';
         printStage = 'idle';
+        printAerialProgress = 0;
         kioskRig.setButtonPress(0);
         kioskRig.setLedState('idle');
         kioskRig.setVibration(0);
@@ -2529,9 +2710,26 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         return;
       }
 
-      // Leaving notebook back to newspaper closes the book cleanly onto its angled rest pose!
+      // Leaving notebook back to newspaper closes the stationary book cover cleanly (-180 -> 0 deg)!
       if (stationId === 'newspaper' && bookOpenProgress > 0.02) {
         this.closeBook({ instant });
+      }
+
+      if (stationId === 'scrapbook' && prevStation !== 'scrapbook') {
+        act4SettledAfterInteract = false;
+      }
+
+      if (stationId === 'contact' && prevStation !== 'contact') {
+        const st = act5.getDebugState ? act5.getDebugState() : {};
+        const focusName = st.resumeStage === 'unfolded' ? 'resume' : 'letter';
+        const dest = getAct5NamedOffset(focusName);
+        act5PanOffsetX = dest.x;
+        act5PanOffsetZ = dest.z;
+        act5GoalOffsetX = null;
+        act5GoalOffsetZ = null;
+        act5PanVelX = 0;
+        act5PanVelZ = 0;
+        act5CamYCurrent = getAct5ViewportMetrics().camY;
       }
 
       activeStation = stationId;
@@ -2539,6 +2737,202 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       callbacks.onStationChange?.(stationId, { prevStation });
       renderFrame(performance.now(), 0.016);
       if (needsContinuousLoop()) startLoop();
+    },
+
+    // ---- Pass 2 Act 4 Methods ----
+    openWad3D(wadId, opts = {}) {
+      if (disposed || contextLost) return;
+      act4.openWadSheet?.(wadId, { instant: Boolean(opts.instant || isReducedMotion()) });
+      cacheOverlayDimensions();
+      emitAct4WadChange(true);
+      act4Active = true;
+      if (opts.instant || isReducedMotion()) {
+        renderFrame(performance.now(), 0.016);
+      } else {
+        startLoop();
+      }
+    },
+
+    closeWad3D(opts = {}) {
+      if (disposed || contextLost) return;
+      act4.closeWadSheet?.({ instant: Boolean(opts.instant || isReducedMotion()) });
+      emitAct4WadChange(true);
+      act4Active = true;
+      if (opts.instant || isReducedMotion()) {
+        renderFrame(performance.now(), 0.016);
+      } else {
+        startLoop();
+      }
+    },
+
+    triggerWadsQuiverBurst() {
+      if (disposed || contextLost || isReducedMotion()) return;
+      act4SettledAfterInteract = false;
+      act4.triggerQuiverBurst?.();
+      act4Active = true;
+      startLoop();
+    },
+
+    isDraggingWad() {
+      return Boolean(act4.isDraggingWad?.());
+    },
+
+    isUnfoldedWadOpen() {
+      return Boolean(act4.isUnfoldedOpen?.());
+    },
+
+    // ---- Pass 2 Act 5 Methods ----
+    nudgeAirmailEnvelope() {
+      if (disposed || contextLost || isReducedMotion()) return;
+      act5.nudgeEnvelope?.();
+      act5Active = true;
+      startLoop();
+    },
+
+    openEnvelope3D(opts = {}) {
+      if (disposed || contextLost) return;
+      cacheOverlayDimensions();
+      act5.openEnvelope?.({ instant: Boolean(opts.instant || isReducedMotion()) });
+      act5Active = true;
+      if (opts.instant || isReducedMotion()) {
+        renderFrame(performance.now(), 0.016);
+      } else {
+        startLoop();
+      }
+    },
+
+    closeEnvelope3D(opts = {}) {
+      if (disposed || contextLost) return;
+      act5.closeEnvelope?.({ instant: Boolean(opts.instant || isReducedMotion()) });
+      act5Active = true;
+      if (opts.instant || isReducedMotion()) {
+        renderFrame(performance.now(), 0.016);
+      } else {
+        startLoop();
+      }
+    },
+
+    unfoldResume3D(opts = {}) {
+      if (disposed || contextLost) return;
+      act5.unfoldResume?.({ instant: Boolean(opts.instant || isReducedMotion()) });
+      act5Active = true;
+      if (opts.instant || isReducedMotion()) {
+        setAct5FocusTargetInternal('resume', { instant: true });
+        renderFrame(performance.now(), 0.016);
+      } else {
+        setAct5FocusTargetInternal('resume', { instant: false });
+        startLoop();
+      }
+    },
+
+    refoldResume3D(opts = {}) {
+      if (disposed || contextLost) return;
+      act5.refoldResume?.({ instant: Boolean(opts.instant || isReducedMotion()) });
+      act5Active = true;
+      if (opts.instant || isReducedMotion()) {
+        setAct5FocusTargetInternal('letter', { instant: true });
+        renderFrame(performance.now(), 0.016);
+      } else {
+        setAct5FocusTargetInternal('letter', { instant: activeStation !== 'contact' });
+        startLoop();
+      }
+    },
+
+    focusAct5Target(targetName = 'letter', opts = {}) {
+      if (disposed || contextLost) return;
+      setAct5FocusTargetInternal(targetName === 'resume' ? 'resume' : 'letter', opts);
+    },
+
+    panAct5Camera(dxWorld, dzWorld) {
+      if (disposed || contextLost) return;
+      act5GoalOffsetX = null;
+      act5GoalOffsetZ = null;
+      act5PanVelX = 0;
+      act5PanVelZ = 0;
+      const next = clampAct5PanOffset(
+        act5PanOffsetX + (Number(dxWorld) || 0),
+        act5PanOffsetZ + (Number(dzWorld) || 0)
+      );
+      act5PanOffsetX = next.x;
+      act5PanOffsetZ = next.z;
+      if (activeStation === 'contact' && !cameraFlight) {
+        setCameraImmediate(getStationCameraPose('contact', scrollSmooth));
+        renderFrame(performance.now(), 0.016);
+      }
+    },
+
+    panAct5ByPixels(dxPx, dyPx) {
+      if (disposed || contextLost) return;
+      const m = getAct5ViewportMetrics();
+      const dWorldX = (Number(dxPx) || 0) * (m.visW / Math.max(1, width));
+      const dWorldZ = (Number(dyPx) || 0) * (m.visH / Math.max(1, height));
+      this.panAct5Camera(dWorldX, dWorldZ);
+    },
+
+    isAct5AtTopEdge() {
+      if (activeStation !== 'contact') return false;
+      const b = getAct5WorldBounds();
+      const currentZ = anchors.airmailZ + act5PanOffsetZ;
+      return currentZ <= b.minZ + 0.04;
+    },
+
+    getAct5ResumeScreenRect() {
+      if (!act5.getResumeProjectedCorners) return null;
+      camera.updateMatrixWorld(true);
+      act5.group.updateMatrixWorld(true);
+      const corners = resolveWorldCorners(act5.getResumeProjectedCorners());
+      if (!corners) return null;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        tmpVecs[i].copy(corners[i]).project(camera);
+        const sx = ((tmpVecs[i].x + 1) * 0.5) * width;
+        const sy = ((-tmpVecs[i].y + 1) * 0.5) * height;
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+        if (sy < minY) minY = sy;
+        if (sy > maxY) maxY = sy;
+      }
+      return {
+        left: +minX.toFixed(1),
+        top: +minY.toFixed(1),
+        right: +maxX.toFixed(1),
+        bottom: +maxY.toFixed(1),
+        width: +(maxX - minX).toFixed(1),
+        height: +(maxY - minY).toFixed(1),
+      };
+    },
+
+    isAnimating() {
+      const bSt = book3D.getState();
+      const inAct5 = activeStation === 'contact';
+      let a5Busy = false;
+      if (inAct5) {
+        const a5 = act5.getDebugState ? act5.getDebugState() : {};
+        const a5StageMoving =
+          a5.resumeStage === 'sliding' ||
+          a5.resumeStage === 'unfoldX' ||
+          a5.resumeStage === 'unfoldY';
+        const a5FlapMoving =
+          Number.isFinite(a5.flapAngleDeg) &&
+          ((a5.envelopeOpen && Math.abs(a5.flapAngleDeg) < 174) ||
+            (!a5.envelopeOpen && Math.abs(a5.flapAngleDeg) > 2));
+        a5Busy = Boolean(
+          a5StageMoving ||
+          a5FlapMoving ||
+          (act5GoalOffsetX !== null && act5GoalOffsetZ !== null)
+        );
+      }
+      return Boolean(
+        printMode === 'printing' ||
+        cameraFlight ||
+        bookOpenAnim ||
+        bookTurnAnim ||
+        bSt.turning ||
+        a5Busy
+      );
     },
 
     setHoverPrint(active) {
@@ -2569,15 +2963,17 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         dirty = true;
       }
       if (typeof snapshot.envelopeOpen === 'boolean') {
-        const nextT = snapshot.envelopeOpen ? 1 : 0;
-        if (nextT !== envelopeOpenTarget) {
-          envelopeOpenTarget = nextT;
+        const curOpen = Boolean(act5.getDebugState?.()?.envelopeOpen);
+        if (snapshot.envelopeOpen !== curOpen) {
+          if (snapshot.envelopeOpen) act5.openEnvelope?.({ instant: isReducedMotion() });
+          else act5.closeEnvelope?.({ instant: isReducedMotion() });
+          act5Active = true;
           dirty = true;
           if (!isReducedMotion()) startLoop();
         }
       }
       if (typeof snapshot.emailCopied === 'boolean') {
-        airmailBundle.paint({ emailCopied: snapshot.emailCopied });
+        act5.setEmailCopied?.(snapshot.emailCopied);
         dirty = true;
       }
       if (snapshot.mobileBookSide === 'left' || snapshot.mobileBookSide === 'right') {
@@ -2632,6 +3028,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       printMode = 'printing';
       printStage = 'none';
       cameraFlight = null;
+      cameraFlightProgress = 1;
       const now = performance.now();
       printStartMs = now - Number(elapsedSec || 0) * 1000;
       renderFrame(now, 0.016);
@@ -2649,15 +3046,21 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       bookOpenAnim = null;
       bookTurnAnim = null;
       cameraFlight = null;
+      cameraFlightProgress = 1;
       bookOpenProgress = p;
       bookOpenTarget = p;
-      applyBookWorldTransform(p, true);
+      // Book NEVER translates or rotates! Only front cover swings and camera + camera.up glide!
+      applyBookOpenProgress(p, true);
 
       const startPose = getStationCameraPose('newspaper', 1.0);
       const endPose = getStationCameraPose('notebook', 1.0);
-      // Lead camera smoothly ahead with easeOutCubic so mid-open (p=0.40) frames the hinged 3D cover & spine prominently!
       const camE = easeOutCubic(p);
-      activeStation = p >= 0.99 ? 'notebook' : 'newspaper';
+      activeStation = p >= 0.92 ? 'notebook' : 'newspaper';
+      tmpUpVec.set(
+        lerp(startPose.up[0], endPose.up[0], camE),
+        lerp(startPose.up[1], endPose.up[1], camE),
+        lerp(startPose.up[2], endPose.up[2], camE)
+      ).normalize();
       setCameraImmediate({
         pos: [
           lerp(startPose.pos[0], endPose.pos[0], camE),
@@ -2669,9 +3072,9 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           lerp(startPose.target[1], endPose.target[1], camE),
           lerp(startPose.target[2], endPose.target[2], camE),
         ],
+        up: tmpUpVec.toArray(),
         fov: lerp(startPose.fov, endPose.fov, camE),
       });
-      if (p < 0.99) hidePlaneOverlay(overlays.bookSpreadEl);
       renderer.render(scene, camera);
       updateAllOverlays(0);
     },
@@ -2689,25 +3092,32 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       bookOpenAnim = null;
       bookTurnAnim = null;
       cameraFlight = null;
+      cameraFlightProgress = 1;
       bookOpenProgress = 1;
       bookOpenTarget = 1;
-      applyBookWorldTransform(1);
+      applyBookOpenProgress(1);
       setCameraImmediate(getStationCameraPose('notebook', 1.0));
       book3D.setTurnState(fromSpread, toSpread, p);
-      hidePlaneOverlay(overlays.bookSpreadEl);
       renderer.render(scene, camera);
       updateAllOverlays(0);
     },
 
     getDebugState() {
       const bookState = book3D.getState();
+      const act4State = act4.getDebugState ? act4.getDebugState() : {};
+      const act5State = act5.getDebugState ? act5.getDebugState() : {};
+      const resumeRect = this.getAct5ResumeScreenRect();
+
       return {
-        rafActive: Boolean(rafId),
         shadowMapEnabled: Boolean(renderer.shadowMap.enabled),
+        rafActive: Boolean(rafId),
         activeStation,
         cameraPos: camera.position.toArray().map((n) => +n.toFixed(4)),
         cameraTarget: camTarget.toArray().map((n) => +n.toFixed(4)),
+        cameraUp: camera.up.toArray().map((n) => +n.toFixed(4)),
         cameraFov: +camera.fov.toFixed(2),
+        cameraFlightProgress: +cameraFlightProgress.toFixed(4),
+        overlayOpacities: { ...overlayOpacities },
         minPaperZ: paperStats.minLocalZ,
         maxPaperZ: paperStats.maxLocalZ,
         extrudeAmt: +currentExtrudeAmt.toFixed(4),
@@ -2715,15 +3125,29 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           target: +scrollTarget.toFixed(4),
           smooth: +scrollSmooth.toFixed(4),
         },
-        book: bookState,
-        wadsShakeAngles: wadRecords.map((r) => r.shakeAngleDeg),
+        book: {
+          ...bookState,
+          worldPosition: book3D.group.position.toArray().map((n) => +n.toFixed(4)),
+          worldRotationY: +book3D.group.rotation.y.toFixed(6),
+        },
+        act4: act4State,
+        act5: {
+          ...act5State,
+          resumeScreenWidthPx: resumeRect ? resumeRect.width : 0,
+          camPanOffset: {
+            x: +act5PanOffsetX.toFixed(4),
+            z: +act5PanOffsetZ.toFixed(4),
+          },
+        },
+        wadsShakeAngles: act4State.shakeAngles || [],
+        hubTagOffsets: { ...hubTagOffsets },
         landmarksPresent: {
           kiosk: Boolean(kioskRig.group.parent),
           newspaper: Boolean(paperMesh.parent),
           book: Boolean(book3D.group.parent),
-          wadsCount: wadRecords.length,
-          clipboard: Boolean(clipboardGroup.parent),
-          airmail: Boolean(airmailGroup.parent),
+          wadsCount: (act4.wadClickMeshes || []).length,
+          clipboard: Boolean((act4.clipboardClickMeshes || []).length > 0),
+          airmail: Boolean(act5.group.parent),
         },
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -2733,7 +3157,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     dispose() {
       disposed = true;
       stopLoop();
+      canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', finishPointerInteraction);
+      canvas.removeEventListener('pointercancel', finishPointerInteraction);
       canvas.removeEventListener('click', onCanvasClick);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('resize', resize);
@@ -2742,6 +3169,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
       kioskRig.dispose();
       book3D.dispose();
+      act4.dispose?.();
+      act5.dispose?.();
 
       const geos = new Set();
       const mats = new Set();

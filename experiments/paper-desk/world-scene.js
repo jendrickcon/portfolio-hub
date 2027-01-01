@@ -194,12 +194,18 @@ function createHubTapeLabelTexture(title, sub, maxAniso) {
 
 // =============================================================================
 // 100% 3D Broadsheet: 2 Seamlessly Stitched 1536x1920 CanvasTextures
-// + 3 Live 3D UV Halftone Scratch-Off Foil Canvases + UV Pill Buttons
+// + 3 Separate 512x128 3D Foil Quad Overlays (Zero getImageData, O(1) 32x8 grid, rAF-coalesced)
+// + Editorial Ink-Printed Press Links + Project Image Rects for 1.5s Hover-Zoom
 // =============================================================================
 
 const NEWS_W = 1536;
 const NEWS_HALF_H = 1920;
 const NEWS_TOTAL_H = NEWS_HALF_H * 2; // 3840
+const FOIL_TEX_W = 512;
+const FOIL_TEX_H = 128;
+const FOIL_GRID_X = 32;
+const FOIL_GRID_Y = 8;
+const FOIL_GRID_TOTAL = FOIL_GRID_X * FOIL_GRID_Y; // 256 cells
 
 function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
   const topBase = document.createElement('canvas');
@@ -247,28 +253,47 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     [0.74, 19], [0.80, 9], [0.87, 17], [0.94, 10], [1.0, 15],
   ];
 
-  // Exact layout rects in 1536 x 3840 space (each foil box stays cleanly on ONE half!)
-  const SECTION_START_Y = [444, 1500, 2560];
+  // Masthead shifted cleanly down past Printer tray exit lip (top rule y=128 vs old 58)
+  const SECTION_START_Y = [516, 1554, 2594];
   const FOIL_RECTS = [
-    { x: 76, y: 1070, w: 1384, h: 340, half: 'top' },
-    { x: 76, y: 2130, w: 1384, h: 340, half: 'bot' },
-    { x: 76, y: 3180, w: 1384, h: 340, half: 'bot' },
+    { x: 76, y: 1126, w: 1384, h: 326, half: 'top' },
+    { x: 76, y: 2166, w: 1384, h: 326, half: 'bot' },
+    { x: 76, y: 3206, w: 1384, h: 326, half: 'bot' },
   ];
 
   const buttonRects = []; // { id, projectId, kind, label, url, x, y, w, h, half }
+  const imageRects = []; // { projectId, title, x, y, w, h, half }
+  let scratchGetImageDataCount = 0;
+
+  // Lightweight 512x128 per-project 3D foil overlay textures + O(1) 32x8 Uint8Array grid
   const foilState = FLAGSHIPS.map((proj, idx) => {
     const rect = FOIL_RECTS[idx];
     const fc = document.createElement('canvas');
-    fc.width = rect.w;
-    fc.height = rect.h;
-    const fctx = fc.getContext('2d', { willReadFrequently: true });
+    fc.width = FOIL_TEX_W;
+    fc.height = FOIL_TEX_H;
+    const fctx = fc.getContext('2d');
+
+    const ftex = new THREE.CanvasTexture(fc);
+    ftex.colorSpace = THREE.SRGBColorSpace;
+    ftex.generateMipmaps = false;
+    ftex.minFilter = THREE.LinearFilter;
+    ftex.magFilter = THREE.LinearFilter;
+    ftex.wrapS = THREE.ClampToEdgeWrapping;
+    ftex.wrapT = THREE.ClampToEdgeWrapping;
+
     return {
       id: proj.id,
       index: idx,
       rect,
       canvas: fc,
       ctx: fctx,
+      tex: ftex,
+      grid: new Uint8Array(FOIL_GRID_TOTAL),
+      clearedCells: 0,
+      dirty: false,
+      dirtyFlushes: 0,
       revealed: false,
+      fadeOpacity: 1.0,
       pct: 0,
       strokeCount: 0,
       lastPt: null,
@@ -278,9 +303,9 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
   });
 
   function paintFoilCanvas(fs) {
-    const { ctx, canvas, id } = fs;
-    const w = canvas.width;
-    const h = canvas.height;
+    const { ctx, id } = fs;
+    const w = FOIL_TEX_W;
+    const h = FOIL_TEX_H;
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, w, h);
 
@@ -293,10 +318,10 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
 
-    // Halftone diagonal scratch lines
-    ctx.strokeStyle = 'rgba(38, 44, 54, 0.12)';
-    ctx.lineWidth = 2.4;
-    for (let sx = -h; sx < w + h; sx += 22) {
+    // Subtle halftone diagonal scratch lines
+    ctx.strokeStyle = 'rgba(38, 44, 54, 0.14)';
+    ctx.lineWidth = 1.4;
+    for (let sx = -h; sx < w + h; sx += 11) {
       ctx.beginPath();
       ctx.moveTo(sx, 0);
       ctx.lineTo(sx + h * 0.72, h);
@@ -305,22 +330,40 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
 
     // Metallic speckles
     const rand = makeSeededRand(3311 + id.length * 91);
-    for (let i = 0; i < 650; i++) {
+    for (let i = 0; i < 240; i++) {
       const px = rand() * w;
       const py = rand() * h;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(28,34,42,0.12)';
-      ctx.fillRect(px, py, 2 + rand() * 3, 2);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(28,34,42,0.13)';
+      ctx.fillRect(px, py, 1.5, 1.2);
     }
+
+    // Crisp ink rule framing the foil strip
+    ctx.strokeStyle = 'rgba(26, 30, 36, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#1C222B';
-    ctx.font = '700 28px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w / 2, h / 2 - 18);
+    ctx.fillStyle = '#1A1E24';
+    ctx.font = '700 13px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText('SCRATCH TO REVEAL HOW IT WAS BUILT', w * 0.44, h * 0.42);
 
-    ctx.fillStyle = '#3B4250';
-    ctx.font = '500 22px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.fillText('Drag across silver foil or click Quick reveal', w / 2, h / 2 + 24);
+    ctx.fillStyle = '#363E4B';
+    ctx.font = '500 10.5px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.fillText('Drag across silver foil or click Quick reveal', w * 0.44, h * 0.62);
+
+    // Printed editorial quick-reveal marker inside top-right corner of foil quad
+    ctx.fillStyle = 'rgba(244, 236, 216, 0.94)';
+    ctx.fillRect(w - 86, 8, 76, 24);
+    ctx.strokeStyle = '#1A1E24';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(w - 86, 8, 76, 24);
+    ctx.fillStyle = '#1A1E24';
+    ctx.font = '600 9px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText('QUICK REVEAL', w - 48, 20.5);
+
+    fs.tex.needsUpdate = true;
+    fs.dirty = false;
   }
 
   foilState.forEach((fs) => paintFoilCanvas(fs));
@@ -373,44 +416,44 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     const cw = NEWS_W - pad * 2;
     const ink = '#1A1E24';
 
-    // Masthead
+    // Masthead shifted cleanly clear of the horizontal tray exit lip (y=128..484)
     ctx.fillStyle = ink;
-    ctx.fillRect(pad, 58, cw, 6);
-    ctx.fillRect(pad, 69, cw, 2.5);
+    ctx.fillRect(pad, 128, cw, 6);
+    ctx.fillRect(pad, 139, cw, 2.5);
 
     ctx.fillStyle = '#2B313A';
     ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText('MANILA · VOL. 04', pad, 102);
+    ctx.fillText('MANILA · VOL. 04', pad, 172);
     ctx.textAlign = 'center';
-    ctx.fillText('INTERACTIVE EDITION', NEWS_W / 2, 102);
+    ctx.fillText('INTERACTIVE EDITION', NEWS_W / 2, 172);
     ctx.textAlign = 'right';
-    ctx.fillText('ENUHRI PRESS', NEWS_W - pad, 102);
+    ctx.fillText('ENUHRI PRESS', NEWS_W - pad, 172);
 
     ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.font = '700 108px "Newsreader", Georgia, serif';
-    ctx.fillText('The Daily Enuhri', NEWS_W / 2, 198);
+    ctx.fillText('The Daily Enuhri', NEWS_W / 2, 268);
 
-    ctx.fillRect(pad, 268, cw, 3);
+    ctx.fillRect(pad, 338, cw, 3);
 
     ctx.fillStyle = '#1A1E24';
-    ctx.font = '400 30px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.font = '400 29px "IBM Plex Sans", system-ui, sans-serif';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
     drawWrappedText(
       ctx,
       `${PROFILE.name} — BSIT developer in Manila completing his 486-hour OJT placement. Building clear UI architecture, resilient front-end systems, QA workflows, and full-stack integrations.`,
       pad + 72,
-      288,
+      358,
       cw - 144,
-      38,
+      37,
       3
     );
 
     ctx.fillStyle = ink;
-    ctx.fillRect(pad, 412, cw, 3.5);
+    ctx.fillRect(pad, 482, cw, 3.5);
 
     // 3 Flagship Articles
     FLAGSHIPS.forEach((proj, idx) => {
@@ -430,10 +473,10 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
       ctx.fillText(proj.title, pad, curY + 30);
 
       ctx.fillStyle = '#2B313A';
-      ctx.font = '400 27.5px "IBM Plex Sans", system-ui, sans-serif';
-      drawWrappedText(ctx, proj.subtitle, pad, curY + 104, lw, 35, 2);
+      ctx.font = '400 27px "IBM Plex Sans", system-ui, sans-serif';
+      drawWrappedText(ctx, proj.subtitle, pad, curY + 104, lw, 34, 2);
 
-      let ry = curY + 182;
+      let ry = curY + 180;
       [
         ['Role', proj.role],
         ['Built', proj.contribution],
@@ -444,18 +487,21 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
         ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
         ctx.fillText(k, pad, ry + 2);
         ctx.fillStyle = ink;
-        ctx.font = '400 24.5px "IBM Plex Sans", system-ui, sans-serif';
-        ry = drawWrappedText(ctx, v, pad + 136, ry, lw - 136, 31, 3) + 6;
+        ctx.font = '400 24px "IBM Plex Sans", system-ui, sans-serif';
+        ry = drawWrappedText(ctx, v, pad + 136, ry, lw - 136, 30, 3) + 5;
       });
 
-      // Right taped photo frame
+      // Right crisp ink-ruled editorial photo plate (ZERO masking tape strips!)
       const imgBoxH = Math.round((rw - 24) * (10 / 16));
-      const cardH = imgBoxH + 64;
-      ctx.fillStyle = '#FFFFFF';
+      const cardH = imgBoxH + 62;
+      ctx.fillStyle = '#FAF5E8';
       ctx.fillRect(rx, curY + 6, rw, cardH);
-      ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(rx + 1, curY + 7, rw - 2, cardH - 2);
+      ctx.strokeStyle = '#1A1E24';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rx + 1.25, curY + 7.25, rw - 2.5, cardH - 2.5);
+      ctx.strokeStyle = 'rgba(26, 30, 36, 0.36)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx + 8, curY + 14, rw - 16, cardH - 16);
 
       const ix = rx + 12;
       const iy = curY + 18;
@@ -480,40 +526,31 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
         ctx.fillText(proj.title.toUpperCase(), ix + iw / 2, iy + imgBoxH / 2);
       }
 
+      ctx.strokeStyle = '#1A1E24';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ix + 0.75, iy + 0.75, iw - 1.5, imgBoxH - 1.5);
+
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#2B313A';
-      ctx.font = '600 20.5px "IBM Plex Mono", Consolas, monospace';
-      drawWrappedText(ctx, `${proj.title} · verified capture`, ix, iy + imgBoxH + 12, iw, 24, 1);
+      ctx.font = '600 19.5px "IBM Plex Mono", Consolas, monospace';
+      drawWrappedText(ctx, `${proj.title} · hold pointer 1.5s to zoom`, ix, iy + imgBoxH + 12, iw, 24, 1);
 
-      // Masking tape strips on photo top corners
-      ctx.save();
-      ctx.fillStyle = 'rgba(232, 217, 174, 0.88)';
-      ctx.translate(rx + 68, curY + 6);
-      ctx.rotate(-0.12);
-      ctx.fillRect(-44, -13, 88, 26);
-      ctx.restore();
-      ctx.save();
-      ctx.fillStyle = 'rgba(232, 217, 174, 0.88)';
-      ctx.translate(rx + rw - 68, curY + 6);
-      ctx.rotate(0.11);
-      ctx.fillRect(-44, -13, 88, 26);
-      ctx.restore();
-
-      // Underneath "How It Was Built" 3-column insight panel inside foil box
+      // Static "How It Was Built" 3-column insight panel painted permanently onto base canvas
+      // (NEVER re-uploaded during coin scratching!)
       const fr = FOIL_RECTS[idx];
-      roundRectPath(ctx, fr.x, fr.y, fr.w, fr.h, 12);
       ctx.fillStyle = '#FAF6EC';
-      ctx.fill();
+      ctx.fillRect(fr.x, fr.y, fr.w, fr.h);
 
       ctx.save();
-      roundRectPath(ctx, fr.x, fr.y, fr.w, fr.h, 12);
+      ctx.beginPath();
+      ctx.rect(fr.x, fr.y, fr.w, fr.h);
       ctx.clip();
       ctx.fillStyle = '#1F4EA3';
       ctx.fillRect(fr.x, fr.y, fr.w, 6);
 
       ctx.fillStyle = '#145C3E';
-      ctx.font = '700 23px "IBM Plex Mono", Consolas, monospace';
+      ctx.font = '700 22px "IBM Plex Mono", Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText('HOW IT WAS BUILT · REVEALED', fr.x + 28, fr.y + 20);
@@ -521,72 +558,109 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
       const colW = (fr.w - 88) / 3;
       (proj.tearNotes || []).slice(0, 3).forEach((note, nIdx) => {
         const cx = fr.x + 28 + nIdx * (colW + 16);
-        const cy = fr.y + 62;
+        const cy = fr.y + 60;
         ctx.fillStyle = '#1B4490';
-        ctx.font = '700 23px "IBM Plex Mono", Consolas, monospace';
+        ctx.font = '700 22px "IBM Plex Mono", Consolas, monospace';
         ctx.fillText(note.label, cx, cy);
 
         ctx.fillStyle = '#1A1E24';
-        ctx.font = '400 22.5px "IBM Plex Sans", system-ui, sans-serif';
-        drawWrappedText(ctx, note.text, cx, cy + 32, colW, 30, 8);
+        ctx.font = '400 22px "IBM Plex Sans", system-ui, sans-serif';
+        drawWrappedText(ctx, note.text, cx, cy + 32, colW, 29, 8);
       });
       ctx.restore();
 
+      ctx.strokeStyle = 'rgba(26, 30, 36, 0.42)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(fr.x + 1.25, fr.y + 1.25, fr.w - 2.5, fr.h - 2.5);
+
       if (idx < FLAGSHIPS.length - 1) {
-        const divY = fr.y + fr.h + 46;
-        ctx.fillStyle = 'rgba(24, 26, 31, 0.24)';
+        const divY = fr.y + fr.h + 40;
+        ctx.fillStyle = 'rgba(24, 26, 31, 0.28)';
         ctx.fillRect(pad, divY, cw, 2.5);
       }
     });
 
     // Bottom Edition Colophon
     ctx.fillStyle = 'rgba(24, 26, 31, 0.24)';
-    ctx.fillRect(pad, 3580, cw, 2.5);
+    ctx.fillRect(pad, 3610, cw, 2.5);
     ctx.fillStyle = '#434A54';
     ctx.font = '600 20px "IBM Plex Mono", Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ENUHRI PRESS · MANILA EDITION · CONTINUE DOWN TO OPEN FIELD NOTEBOOK →', NEWS_W / 2, 3660);
+    ctx.fillText('ENUHRI PRESS · MANILA EDITION · CONTINUE DOWN TO OPEN FIELD NOTEBOOK →', NEWS_W / 2, 3688);
 
     ctx.restore();
   }
 
   function rebuildButtonRects() {
     buttonRects.length = 0;
+    imageRects.length = 0;
     const pad = 76;
+    const cw = NEWS_W - pad * 2;
+    const lw = 768;
+    const rx = pad + lw + 40;
+    const rw = cw - lw - 40;
+
     FLAGSHIPS.forEach((proj, idx) => {
       const curY = SECTION_START_Y[idx];
-      const btnY = curY + 542;
-      buttonRects.push({
-        id: `news-repo-${proj.id}`,
+      const imgBoxH = Math.round((rw - 24) * (10 / 16));
+      imageRects.push({
         projectId: proj.id,
-        kind: 'link',
-        label: `View ${proj.title} repository`,
-        text: 'View repository',
-        url: proj.repoUrl,
-        newTab: true,
-        x: pad,
-        y: btnY,
-        w: 268,
-        h: 64,
-        half: btnY < NEWS_HALF_H ? 'top' : 'bot',
+        title: proj.title,
+        x: rx + 12,
+        y: curY + 18,
+        w: rw - 24,
+        h: imgBoxH,
+        half: curY + 18 < NEWS_HALF_H ? 'top' : 'bot',
       });
+
+      const btnY = curY + 530;
       if (proj.liveUrl) {
         buttonRects.push({
           id: `news-live-${proj.id}`,
           projectId: proj.id,
           kind: 'link',
           label: `${proj.liveLabel} (${proj.title})`,
-          text: proj.liveLabel,
+          text: `■ ${String(proj.liveLabel || 'LAUNCH LIVE APP').toUpperCase()} ↗`,
           url: proj.liveUrl,
           newTab: true,
-          x: pad + 288,
+          x: pad,
           y: btnY,
-          w: 268,
-          h: 64,
+          w: 318,
+          h: 52,
+          half: btnY < NEWS_HALF_H ? 'top' : 'bot',
+        });
+        buttonRects.push({
+          id: `news-repo-${proj.id}`,
+          projectId: proj.id,
+          kind: 'link',
+          label: `View ${proj.title} repository`,
+          text: 'VIEW REPOSITORY ↗',
+          url: proj.repoUrl,
+          newTab: true,
+          x: pad + 354,
+          y: btnY,
+          w: 280,
+          h: 52,
+          half: btnY < NEWS_HALF_H ? 'top' : 'bot',
+        });
+      } else {
+        buttonRects.push({
+          id: `news-repo-${proj.id}`,
+          projectId: proj.id,
+          kind: 'link',
+          label: `View ${proj.title} repository`,
+          text: 'VIEW REPOSITORY ↗',
+          url: proj.repoUrl,
+          newTab: true,
+          x: pad,
+          y: btnY,
+          w: 280,
+          h: 52,
           half: btnY < NEWS_HALF_H ? 'top' : 'bot',
         });
       }
+
       const fs = foilState[idx];
       if (!fs.revealed) {
         buttonRects.push({
@@ -619,76 +693,37 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     ctx.save();
     ctx.translate(0, -offsetY);
 
-    // 1. Composite interactive pill buttons (View repository / Launch Live App)
+    // Authentic ink-printed broadsheet editorial press links (ZERO rounded HTML pill boxes!)
     buttonRects.forEach((b) => {
       if (b.kind !== 'link') return;
       if (b.y + b.h < offsetY || b.y > offsetY + NEWS_HALF_H) return;
       const isLive = b.id.startsWith('news-live-');
       const isHover = hoveredBtnId === b.id;
 
-      roundRectPath(ctx, b.x, b.y, b.w, b.h, 10);
       if (isHover) {
-        ctx.fillStyle = '#1F4EA3';
-        ctx.fill();
-        ctx.strokeStyle = '#1F4EA3';
-      } else if (isLive) {
-        ctx.fillStyle = '#181A1F';
-        ctx.fill();
-        ctx.strokeStyle = '#181A1F';
-      } else {
-        ctx.fillStyle = 'rgba(244, 236, 216, 0.92)';
-        ctx.fill();
-        ctx.strokeStyle = '#181A1F';
+        ctx.fillStyle = isLive ? 'rgba(166, 42, 34, 0.08)' : 'rgba(31, 78, 163, 0.08)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
       }
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
 
-      ctx.fillStyle = isHover || isLive ? '#F4ECD8' : '#181A1F';
-      ctx.font = '600 22px "IBM Plex Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
+      // Crisp double-rule hairline top/bottom editorial ink lines
+      ctx.fillStyle = isHover ? (isLive ? '#A62A22' : '#1F4EA3') : '#1A1E24';
+      ctx.fillRect(b.x, b.y, b.w, isLive ? 2.8 : 1.8);
+      if (isLive) ctx.fillRect(b.x, b.y + 5.5, b.w, 1.2);
+      ctx.fillRect(b.x, b.y + b.h - 2, b.w, isHover ? 3 : 2);
+
+      // Ink text (crimson woodcut square accent on Live App)
+      ctx.font = '700 20.5px "IBM Plex Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(b.text, b.x + b.w / 2, b.y + b.h / 2 + 1);
-    });
-
-    // 2. Composite scratch-off foil canvases + Quick reveal pills + borders
-    foilState.forEach((fs) => {
-      if (fs.rect.half !== half) return;
-      const { x, y, w, h } = fs.rect;
-      if (!fs.revealed) {
-        ctx.save();
-        roundRectPath(ctx, x, y, w, h, 12);
-        ctx.clip();
-        ctx.drawImage(fs.canvas, x, y, w, h);
-
-        // Quick reveal pill + pct counter
-        const pctLabel = `${Math.round(fs.pct)}%`;
-        ctx.fillStyle = 'rgba(24, 26, 31, 0.84)';
-        roundRectPath(ctx, fs.quickBtn.x - 94, fs.quickBtn.y + 6, 82, 46, 8);
-        ctx.fill();
-        ctx.fillStyle = '#F4EEE1';
-        ctx.font = '600 20px "IBM Plex Mono", Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(pctLabel, fs.quickBtn.x - 53, fs.quickBtn.y + 29);
-
-        const qHover = hoveredBtnId === `news-reveal-${fs.id}`;
-        roundRectPath(ctx, fs.quickBtn.x, fs.quickBtn.y, fs.quickBtn.w, fs.quickBtn.h, 8);
-        ctx.fillStyle = qHover ? '#F0DEC0' : '#F4ECD8';
-        ctx.fill();
-        ctx.strokeStyle = '#181A1F';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.fillStyle = '#181A1F';
-        ctx.font = '600 21px "IBM Plex Mono", Consolas, monospace';
-        ctx.fillText('Quick reveal', fs.quickBtn.x + fs.quickBtn.w / 2, fs.quickBtn.y + fs.quickBtn.h / 2 + 1);
-        ctx.restore();
+      if (isLive && b.text.startsWith('■ ')) {
+        ctx.fillStyle = isHover ? '#A62A22' : '#A62A22';
+        ctx.fillText('■', b.x + 8, b.y + b.h * 0.52);
+        ctx.fillStyle = isHover ? '#A62A22' : '#1A1E24';
+        ctx.fillText(b.text.slice(2), b.x + 32, b.y + b.h * 0.52);
+      } else {
+        ctx.fillStyle = isHover ? '#1F4EA3' : '#1A1E24';
+        ctx.fillText(b.text, b.x + 8, b.y + b.h * 0.52);
       }
-
-      roundRectPath(ctx, x, y, w, h, 12);
-      ctx.strokeStyle = 'rgba(24, 26, 31, 0.32)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
     });
 
     ctx.restore();
@@ -706,50 +741,55 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     composeHalf('bot');
   }
 
-  function stampCoinCluster(fs, lx, ly) {
+  // O(1) coin stamp updating 512x128 foil canvas + 32x8 Uint8Array coverage grid (ZERO getImageData!)
+  function stampCoinCluster(fs, fx, fy) {
     const fctx = fs.ctx;
     fctx.globalCompositeOperation = 'destination-out';
-    const coreR = 32 + fs.rand() * 12;
+    const coreR = 14 + fs.rand() * 5;
     fctx.beginPath();
-    fctx.arc(lx, ly, coreR, 0, Math.PI * 2);
+    fctx.arc(fx, fy, coreR, 0, Math.PI * 2);
     fctx.fill();
 
-    for (let i = 0; i < 9; i++) {
-      const ang = (i / 9) * Math.PI * 2 + (fs.rand() - 0.5) * 0.55;
-      const dist = 16 + fs.rand() * 24;
-      const r = 10 + fs.rand() * 14;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + (fs.rand() - 0.5) * 0.55;
+      const dist = 7 + fs.rand() * 9;
+      const r = 5 + fs.rand() * 6;
       fctx.beginPath();
-      fctx.arc(lx + Math.cos(ang) * dist, ly + Math.sin(ang) * dist, r, 0, Math.PI * 2);
+      fctx.arc(fx + Math.cos(ang) * dist, fy + Math.sin(ang) * dist, r, 0, Math.PI * 2);
       fctx.fill();
     }
 
-    fctx.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 6; i++) {
-      const ang = fs.rand() * Math.PI * 2;
-      const dist = 34 + fs.rand() * 22;
-      fctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.58)' : 'rgba(54,62,74,0.34)';
-      fctx.fillRect(lx + Math.cos(ang) * dist, ly + Math.sin(ang) * dist, 3, 3);
-    }
-    fctx.globalCompositeOperation = 'destination-out';
-  }
-
-  function measureClearedPct(fs) {
-    const w = fs.canvas.width;
-    const h = fs.canvas.height;
-    const data = fs.ctx.getImageData(0, 0, w, h).data;
-    const stepX = 16;
-    const stepY = 10;
-    let cleared = 0;
-    let sampled = 0;
-    for (let y = 8; y < h - 8; y += stepY) {
-      for (let x = 8; x < w - 8; x += stepX) {
-        sampled += 1;
-        if (data[(y * w + x) * 4 + 3] < 100) cleared += 1;
+    // O(1) bit-grid update (no getImageData readback ever!)
+    const hitR = coreR + 6;
+    const gx0 = Math.max(0, Math.floor(((fx - hitR) / FOIL_TEX_W) * FOIL_GRID_X));
+    const gx1 = Math.min(FOIL_GRID_X - 1, Math.floor(((fx + hitR) / FOIL_TEX_W) * FOIL_GRID_X));
+    const gy0 = Math.max(0, Math.floor(((fy - hitR) / FOIL_TEX_H) * FOIL_GRID_Y));
+    const gy1 = Math.min(FOIL_GRID_Y - 1, Math.floor(((fy + hitR) / FOIL_TEX_H) * FOIL_GRID_Y));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const rowOff = gy * FOIL_GRID_X;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        if (fs.grid[rowOff + gx] === 0) {
+          fs.grid[rowOff + gx] = 1;
+          fs.clearedCells += 1;
+        }
       }
     }
-    const ratio = sampled ? cleared / sampled : 0;
-    fs.pct = Math.min(100, +(ratio * 100).toFixed(1));
-    return ratio;
+    fs.pct = Math.min(100, +((fs.clearedCells / FOIL_GRID_TOTAL) * 100).toFixed(1));
+    fs.dirty = true;
+  }
+
+  function flushDirtyFoils() {
+    let flushed = false;
+    for (let i = 0; i < foilState.length; i++) {
+      const fs = foilState[i];
+      if (fs.dirty && !fs.revealed) {
+        fs.tex.needsUpdate = true;
+        fs.dirty = false;
+        fs.dirtyFlushes += 1;
+        flushed = true;
+      }
+    }
+    return flushed;
   }
 
   function getSnapshot() {
@@ -767,11 +807,11 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     if (!fs || fs.revealed) return false;
     fs.revealed = true;
     fs.pct = 100;
+    fs.clearedCells = FOIL_GRID_TOTAL;
+    fs.grid.fill(1);
     fs.lastPt = null;
-    fs.ctx.globalCompositeOperation = 'destination-out';
-    fs.ctx.fillRect(0, 0, fs.canvas.width, fs.canvas.height);
+    fs.dirty = false;
     rebuildButtonRects();
-    composeHalf(fs.rect.half);
     const snap = getSnapshot();
     onScratchChange?.({
       id: fs.id,
@@ -788,6 +828,18 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     const px = uv.x * NEWS_W;
     const py = (half === 'bot' ? NEWS_HALF_H : 0) + (1 - uv.y) * NEWS_HALF_H;
     return { px, py };
+  }
+
+  function hitTestImageUV(half, uv) {
+    const pt = uvToGlobalPx(half, uv);
+    if (!pt) return null;
+    for (let i = 0; i < imageRects.length; i++) {
+      const r = imageRects[i];
+      if (pt.px >= r.x && pt.px <= r.x + r.w && pt.py >= r.y && pt.py <= r.y + r.h) {
+        return r;
+      }
+    }
+    return null;
   }
 
   function hitTestUV(half, uv) {
@@ -818,48 +870,47 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     return { type: 'paper', px, py };
   }
 
-  function scratchAtGlobalPx(fs, px, py, resetPath = false) {
-    if (!fs || fs.revealed) return false;
-    const lx = clamp(px - fs.rect.x, 0, fs.rect.w);
-    const ly = clamp(py - fs.rect.y, 0, fs.rect.h);
+  function scratchAtFoilUV(fs, uv, resetPath = false) {
+    if (!fs || fs.revealed || !uv) return false;
+    const fx = clamp(uv.x * FOIL_TEX_W, 0, FOIL_TEX_W);
+    const fy = clamp((1 - uv.y) * FOIL_TEX_H, 0, FOIL_TEX_H);
+
     if (resetPath || !fs.lastPt) {
-      stampCoinCluster(fs, lx, ly);
+      stampCoinCluster(fs, fx, fy);
     } else {
-      const dx = lx - fs.lastPt.x;
-      const dy = ly - fs.lastPt.y;
+      const dx = fx - fs.lastPt.x;
+      const dy = fy - fs.lastPt.y;
       const dist = Math.hypot(dx, dy);
-      const steps = Math.max(1, Math.min(26, Math.ceil(dist / 14)));
+      const steps = Math.max(1, Math.min(18, Math.ceil(dist / 7)));
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
         stampCoinCluster(fs, fs.lastPt.x + dx * t, fs.lastPt.y + dy * t);
       }
     }
-    fs.lastPt = { x: lx, y: ly };
+    fs.lastPt = { x: fx, y: fy };
     fs.strokeCount += 1;
 
     let justRevealed = false;
-    if (fs.strokeCount % 2 === 0 || resetPath) {
-      const ratio = measureClearedPct(fs);
-      if (ratio >= 0.48) {
-        fs.revealed = true;
-        fs.pct = 100;
-        fs.ctx.globalCompositeOperation = 'destination-out';
-        fs.ctx.fillRect(0, 0, fs.canvas.width, fs.canvas.height);
-        rebuildButtonRects();
-        justRevealed = true;
-      }
+    if (fs.pct >= 48) {
+      justRevealed = revealProject(fs.id);
+    } else {
+      const snap = getSnapshot();
+      onScratchChange?.({
+        id: fs.id,
+        pct: fs.pct,
+        revealed: false,
+        scratchedProjects: snap.scratchedProjects,
+        scratchPct: snap.scratchPct,
+      });
     }
-
-    composeHalf(fs.rect.half);
-    const snap = getSnapshot();
-    onScratchChange?.({
-      id: fs.id,
-      pct: fs.pct,
-      revealed: fs.revealed,
-      scratchedProjects: snap.scratchedProjects,
-      scratchPct: snap.scratchPct,
-    });
     return justRevealed;
+  }
+
+  function scratchAtGlobalPx(fs, px, py, resetPath = false) {
+    if (!fs || fs.revealed) return false;
+    const u = clamp((px - fs.rect.x) / fs.rect.w, 0, 1);
+    const v = 1 - clamp((py - fs.rect.y) / fs.rect.h, 0, 1);
+    return scratchAtFoilUV(fs, { x: u, y: v }, resetPath);
   }
 
   function setHoveredButton(btnId) {
@@ -868,8 +919,8 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     const prevBtn = buttonRects.find((b) => b.id === hoveredBtnId);
     const nextBtn = buttonRects.find((b) => b.id === next);
     hoveredBtnId = next;
-    if (prevBtn) composeHalf(prevBtn.half);
-    if (nextBtn && nextBtn.half !== prevBtn?.half) composeHalf(nextBtn.half);
+    if (prevBtn && prevBtn.kind === 'link') composeHalf(prevBtn.half);
+    if (nextBtn && nextBtn.kind === 'link' && nextBtn.half !== prevBtn?.half) composeHalf(nextBtn.half);
     return true;
   }
 
@@ -880,22 +931,22 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     botTex,
     foilState,
     buttonRects,
+    imageRects,
+    getScratchGetImageDataCount: () => scratchGetImageDataCount,
     paintAll,
     hitTestUV,
+    hitTestImageUV,
     uvToGlobalPx,
+    scratchAtFoilUV,
     scratchAtGlobalPx,
+    flushDirtyFoils,
     revealProject,
     setHoveredButton,
     getSnapshot,
     endScratchPaths() {
       foilState.forEach((fs) => {
-        if (fs.lastPt && !fs.revealed) {
-          const ratio = measureClearedPct(fs);
-          if (ratio >= 0.48) {
-            revealProject(fs.id);
-          } else {
-            composeHalf(fs.rect.half);
-          }
+        if (fs.lastPt && !fs.revealed && fs.pct >= 48) {
+          revealProject(fs.id);
         }
         fs.lastPt = null;
       });
@@ -903,6 +954,7 @@ function createNewspaperBroadsheetBundle(maxAniso, onScratchChange) {
     dispose() {
       topTex.dispose();
       botTex.dispose();
+      foilState.forEach((fs) => fs.tex.dispose());
     },
   };
 }
@@ -951,19 +1003,19 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
   const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 80);
 
-  // ---- Lighting: Cozy warm fill + crisp studio key + cool rim (no dynamic shadow maps) ----
-  const hemiLight = new THREE.HemisphereLight(0xf6ebd6, 0x1c1512, 0.92);
+  // ---- Lighting: Moody warm studio key in Act 1, crisp archival desk fill in Acts 2-5/Hub ----
+  const hemiLight = new THREE.HemisphereLight(0xf6ebd6, 0x1c1512, 0.44);
   scene.add(hemiLight);
 
-  const keyDir = new THREE.DirectionalLight(0xfff1d8, 1.48);
+  const keyDir = new THREE.DirectionalLight(0xfff1d8, 0.86);
   keyDir.position.set(1.5, 10.5, 3.2);
   scene.add(keyDir);
 
-  const rimDir = new THREE.DirectionalLight(0x88a8d8, 0.68);
+  const rimDir = new THREE.DirectionalLight(0x88a8d8, 0.36);
   rimDir.position.set(-8.0, 5.2, -5.5);
   scene.add(rimDir);
 
-  const deskLamp = new THREE.SpotLight(0xffe7bd, 1.10, 32, Math.PI * 0.54, 1.0, 0.45);
+  const deskLamp = new THREE.SpotLight(0xffe7bd, 0.35, 32, Math.PI * 0.54, 1.0, 0.45);
   deskLamp.position.set(0.0, 6.8, -1.6);
   deskLamp.target.position.set(0, 0, -1.6);
   scene.add(deskLamp);
@@ -993,8 +1045,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   const SLOT_LOCAL_Y = 0.22;
   const SLOT_LOCAL_Z = 0.46;
 
-  // Newspaper: extrudes -X directly from Printer mouth slot throat (X = 3.35 - 0.46 = +2.89 down to -3.35, zero floating gap!)
-  const PAPER_W = 2.50;
+  // Newspaper: narrower PAPER_W (2.38 vs 2.62 slot aperture) -> zero side bracket clipping!
+  const PAPER_W = 2.38;
   const PAPER_X_TOP = KIOSK_X - SLOT_LOCAL_Z; // 2.89 (meets Printer slot throat cleanly!)
   const PAPER_LEN = 6.24; // 2.89 - 6.24 = -3.35 -> bottom stays anchored under Book!
   const PAPER_Z_CENTER = -2.20;
@@ -1090,10 +1142,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     bookRotY: BOOK_ROT_Y,
     // Placed cleanly outside open Book top-right & Clipboard left edge
     wadsZone: { cx: -1.25, cz: 2.18, halfX: 0.74, halfZ: 0.68, halfW: 0.68, halfH: 0.74 },
-    // Act 3 bottom-right viewport corner, clear outside right cover (2.12) & wooden stamper (-3.65, 1.77)
-    peekWadZone: { cx: -4.25, cz: 1.55, radius: 0.95 },
-    clipboardPos: { x: -1.55, z: 4.48, rotY: (-Math.PI / 2) - 0.09 },
-    airmailPos: { x: 2.35, z: 1.15 },
+    // Pass 4B: Act 3 peek zone strictly ABOVE ink pad (local 2.38, 0.28) & wooden stamper (2.38, -0.20)
+    peekWadZone: { cx: -2.68, cz: 2.25, radius: 0.42 },
+    clipboardPos: { x: -1.78, z: 4.48, rotY: (-Math.PI / 2) - 0.09 },
+    airmailPos: { x: 1.38, z: 1.15 },
   };
 
   // ===========================================================================
@@ -1157,6 +1209,48 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   paperBotMesh.userData = { propId: 'newspaper', half: 'bot' };
 
   scene.add(paperTopMesh, paperBotMesh);
+
+  // 3 Separate Lightweight 3D Foil Overlay Quad Meshes (512x128 each, zero mipmaps, zero getImageData!)
+  const foilMeshes = newspaperBundle.foilState.map((fs) => {
+    const fw = (fs.rect.w / NEWS_W) * PAPER_W;
+    const fl = (fs.rect.h / NEWS_TOTAL_H) * PAPER_LEN;
+    const uCenter = (fs.rect.x + fs.rect.w * 0.5) / NEWS_W;
+    const sCenter = ((fs.rect.y + fs.rect.h * 0.5) / NEWS_TOTAL_H) * PAPER_LEN;
+    const mat = new THREE.MeshBasicMaterial({
+      map: fs.tex,
+      transparent: true,
+      opacity: 1.0,
+      toneMapped: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(fw, fl), mat);
+    mesh.name = `newspaper-foil-quad-${fs.id}`;
+    // Orient matching aerial paper (+X = up/top of box, +Z = right/width of box)
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = -Math.PI / 2;
+    mesh.position.set(
+      PAPER_X_TOP - sCenter,
+      TABLE_Y + 0.004,
+      PAPER_Z_CENTER + (uCenter - 0.5) * PAPER_W
+    );
+    mesh.renderOrder = 4;
+    mesh.userData = { propId: 'newspaper-foil', foilId: fs.id };
+    fs.mesh = mesh;
+    fs.mat = mat;
+    scene.add(mesh);
+    return mesh;
+  });
+
+  function syncFoilMeshVisibility() {
+    const flatReady = currentFlattenAmt >= 0.96 && currentExtrudeAmt >= 0.98;
+    newspaperBundle.foilState.forEach((fs) => {
+      if (!fs.mesh || !fs.mat) return;
+      const shouldShow = flatReady && fs.fadeOpacity > 0.01;
+      fs.mesh.visible = shouldShow;
+      fs.mat.opacity = fs.fadeOpacity;
+    });
+  }
 
   // Baked soft contact shadow underneath flat newspaper
   const paperShadowMat = new THREE.MeshBasicMaterial({
@@ -1287,6 +1381,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     const shadowVis = Math.max(0, currentFlattenAmt * 0.62);
     paperShadowMat.opacity = shadowVis;
     paperShadowMesh.visible = shadowVis > 0.01;
+    syncFoilMeshVisibility();
   }
 
   // Wait for document.fonts.ready + decode flagship captures before finalizing 3D broadsheet
@@ -1402,7 +1497,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     drafts: SCRAPBOOK_DRAFTS,
     clippings: EXPERIMENT_CLIPPINGS,
     wadsZone: anchors.wadsZone,
+    peekZone: anchors.peekWadZone,
     clipboardPos: anchors.clipboardPos,
+    airmailPos: anchors.airmailPos,
+    mailPos: anchors.airmailPos,
     isReducedMotion,
     onWadClick: (wadId) => {
       if (!worldInitialized || disposed || contextLost) return;
@@ -1438,6 +1536,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     },
   });
   scene.add(act4.group);
+  act4.setInspectCamera?.(camera);
 
   // ===========================================================================
   // LANDMARK 05: 3D Striped Hinged Airmail Envelope & Big Quarter-Fold Résumé
@@ -1936,26 +2035,25 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
     if (stationId === 'newspaper') {
       // Aerial up = (+1, 0, 0): Screen UP = +X, Screen RIGHT = +Z
-      // Closer Pass 4A framing: 66.7% of 1440px (960px >= 880px), 72% of 1280px (922px)!
+      // Pass 4B closer framing: ~74% of 1440px (1066px in [1040..1095]) and ~74% of 1280px (947px)
       const fov = 34;
       const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
       let targetPaperPx;
-      if (vw >= 1400) targetPaperPx = 960;
-      else if (vw >= 1200) targetPaperPx = Math.round(vw * 0.72);
-      else if (vw >= 900) targetPaperPx = Math.min(760, vw * 0.72);
-      else targetPaperPx = Math.max(270, vw - 24);
+      if (vw >= 1200) targetPaperPx = Math.round(vw * 0.74);
+      else if (vw >= 900) targetPaperPx = Math.round(vw * 0.75);
+      else targetPaperPx = Math.max(274, vw - 20);
 
       const visW = PAPER_W * (vw / Math.max(220, targetPaperPx));
       const visH = visW / aspect;
       const camY = TABLE_Y + (visH / 2) / tanH;
       const pxPerUnit = vw / visW;
 
-      // Top at scroll=0: Printer mouth & rollers stay connected directly at PAPER_X_TOP (2.89)
-      const xViewTopStart = Math.max(PAPER_X_TOP + 0.34, 3.23);
+      // Top at scroll=0: Printer mouth & rollers stay cleanly connected at PAPER_X_TOP (2.89)
+      const xViewTopStart = Math.max(PAPER_X_TOP + 0.24, 3.13);
       const tgtXStart = xViewTopStart - visH / 2;
 
       // Bottom at scroll=1: stops cleanly below StudyQuest (-3.35) so giant angled 3D Book peeks bottom-right
-      const bottomWoodUnits = (narrow ? 64 : 96) / pxPerUnit;
+      const bottomWoodUnits = (narrow ? 58 : 88) / pxPerUnit;
       const xViewBotEnd = (PAPER_X_TOP - PAPER_LEN) - bottomWoodUnits;
       const tgtXEnd = Math.min(tgtXStart - 0.05, xViewBotEnd + visH / 2);
 
@@ -2020,16 +2118,16 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     }
 
     if (stationId === 'scrapbook') {
-      // Act 4: 4 shaking/colliding wads (left) + BIGGER overhanging 3.05x3.75 empty 3D clipboard w/ 4 larger taped papers (right)
+      // Pass 4B: Slightly closer framing; frames ruler/pen (blue), wads, clipboard, and peeking mail stack corner (red upper-left)!
       const fov = 44;
       const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-      const needW = narrow ? 5.45 : 6.60;
-      const needH = narrow ? 4.65 : 4.48;
+      const needW = narrow ? 5.20 : 6.20;
+      const needH = narrow ? 4.45 : 4.30;
       const distW = (needW / 2) / (tanH * aspect);
       const distH = (needH / 2) / tanH;
       const camY = TABLE_Y + 0.05 + Math.max(distW, distH);
-      const cx = narrow ? -1.62 : -1.72;
-      const cz = narrow ? 3.92 : 3.96;
+      const cx = narrow ? -1.42 : -1.42;
+      const cz = narrow ? 3.74 : 3.78;
       return {
         pos: [cx, camY, cz],
         target: [cx, TABLE_Y + 0.04, cz],
@@ -2052,20 +2150,30 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       };
     }
 
-    // Overhead 3D Desk Hub: camera.up = (0, 0, -1) -> Playground LEFT (-X), 5-act loop CENTER, 1.5x CRT + 1.55x Chair RIGHT (+X)!
+    // Pass 4B Interactive Overhead 3D Desk Hub (~15% closer starting framing + wheel zoom + drag tilt orbit!)
     const fov = 38;
     const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    const spanX = narrow ? 25.4 : 25.4;
-    const spanZ = narrow ? 16.0 : 16.0;
+    const spanX = 21.6;
+    const spanZ = 13.6;
     const cx = 0.0;
-    const cz = 1.05;
-    const distW = ((spanX / 2) / (tanH * aspect)) * 1.04;
-    const distH = ((spanZ / 2) / (tanH)) * 1.06;
-    const camY = Math.max(18.0, distW, distH);
+    const cz = 0.85;
+    const distW = (spanX / 2) / (tanH * aspect);
+    const distH = (spanZ / 2) / tanH;
+    const baseDist = Math.max(14.5, distW, distH);
+    const dist = baseDist * hubZoom;
+    const cosP = Math.cos(hubTiltPitch);
+    const sinP = Math.sin(hubTiltPitch);
+    const sinY = Math.sin(hubTiltYaw);
+    const cosY = Math.cos(hubTiltYaw);
+    const camX = cx + sinY * sinP * dist;
+    const camY = Math.max(4.5, cosP * dist);
+    const camZ = cz + cosY * sinP * dist;
+    // Rotate up vector cleanly with yaw when looking steeply overhead
+    const up = [Math.sin(hubTiltYaw), 0, -Math.cos(hubTiltYaw)];
     return {
-      pos: [cx, camY, cz],
+      pos: [camX, camY, camZ],
       target: [cx, 0.0, cz],
-      up: UP_HUB,
+      up,
       fov,
     };
   }
@@ -2077,6 +2185,110 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
   let printStartMs = 0;
   let printAerialProgress = 0;
   let frozenSample = false;
+  let hasCompletedLoop = false;
+
+  // Interactive Overhead Desk Hub state (scroll-to-zoom & grab-to-tilt with inertia)
+  let hubZoom = 1.0;
+  let hubZoomTarget = 1.0;
+  let hubTiltYaw = 0.0;
+  let hubTiltYawTarget = 0.0;
+  let hubTiltPitch = 0.0;
+  let hubTiltPitchTarget = 0.0;
+  let hubDrag = null;
+
+  // Act 2 1.50s steady hover-to-zoom on Newspaper project image plates
+  let hoverImgId = null;
+  let hoverImgTimer = null;
+  let hoverZoomActive = false;
+  let hoverZoomProjectId = null;
+  let hoverZoomProgress = 0; // 0..1 eased over 420ms
+  let hoverZoomAnim = null; // { startMs, duration, fromPos, fromTarget, fromFov, toPos, toTarget, toFov, closing }
+  let newsBasePoseBeforeZoom = null;
+
+  function clearHoverImgTimer() {
+    if (hoverImgTimer) {
+      clearTimeout(hoverImgTimer);
+      hoverImgTimer = null;
+    }
+  }
+
+  function getImageZoomPose(imgRect) {
+    const u0 = imgRect.x / NEWS_W;
+    const u1 = (imgRect.x + imgRect.w) / NEWS_W;
+    const s0 = (imgRect.y / NEWS_TOTAL_H) * PAPER_LEN;
+    const s1 = ((imgRect.y + imgRect.h) / NEWS_TOTAL_H) * PAPER_LEN;
+    const cx = PAPER_X_TOP - (s0 + s1) * 0.5;
+    const cz = PAPER_Z_CENTER + ((u0 + u1) * 0.5 - 0.5) * PAPER_W;
+    const basePose = getStationCameraPose('newspaper', scrollSmooth);
+    const zoomY = TABLE_Y + (basePose.pos[1] - TABLE_Y) / 1.55;
+    return {
+      pos: [cx, zoomY, cz],
+      target: [cx, TABLE_Y, cz],
+      up: UP_AERIAL,
+      fov: basePose.fov,
+    };
+  }
+
+  function cancelHoverZoom({ immediate = false } = {}) {
+    clearHoverImgTimer();
+    hoverImgId = null;
+    if (!hoverZoomActive && !hoverZoomAnim) return;
+    if (immediate || isReducedMotion() || activeStation !== 'newspaper') {
+      hoverZoomActive = false;
+      hoverZoomProjectId = null;
+      hoverZoomProgress = 0;
+      hoverZoomAnim = null;
+      newsBasePoseBeforeZoom = null;
+      return;
+    }
+    const basePose = newsBasePoseBeforeZoom || getStationCameraPose('newspaper', scrollSmooth);
+    hoverZoomAnim = {
+      startMs: performance.now(),
+      duration: 360,
+      fromPos: camPos.clone(),
+      fromTarget: camTarget.clone(),
+      fromFov: camFov,
+      toPos: new THREE.Vector3(...basePose.pos),
+      toTarget: new THREE.Vector3(...basePose.target),
+      toFov: basePose.fov,
+      closing: true,
+    };
+    hoverZoomActive = false;
+    hoverZoomProjectId = null;
+    startLoop();
+  }
+
+  function startHoverZoomForImage(imgRect) {
+    if (
+      disposed ||
+      contextLost ||
+      !imgRect ||
+      activeStation !== 'newspaper' ||
+      printMode !== 'done' ||
+      activePointerMode === 'newspaper-scratch' ||
+      cameraFlight ||
+      worldScrollAnim
+    ) {
+      return;
+    }
+    const basePose = getStationCameraPose('newspaper', scrollSmooth);
+    newsBasePoseBeforeZoom = basePose;
+    const destPose = getImageZoomPose(imgRect);
+    hoverZoomActive = true;
+    hoverZoomProjectId = imgRect.projectId;
+    hoverZoomAnim = {
+      startMs: performance.now(),
+      duration: 420,
+      fromPos: camPos.clone(),
+      fromTarget: camTarget.clone(),
+      fromFov: camFov,
+      toPos: new THREE.Vector3(...destPose.pos),
+      toTarget: new THREE.Vector3(...destPose.target),
+      toFov: destPose.fov,
+      closing: false,
+    };
+    startLoop();
+  }
 
   let scrollTarget = 0;
   let scrollSmooth = 0;
@@ -2179,14 +2391,30 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     return getStationCameraPose('contact', 1.0);
   }
 
-  function applyWorldTimeline(s, { emit = true, prevS = null } = {}) {
+  function applyWorldTimeline(s, { emit = true, prevS = null, moveCamera = true } = {}) {
     const st = evalTimelineState(s);
     scrollSmooth = st.s < S_NEWS_END ? st.newsT : st.s <= S_ACT4_END ? 1.0 : 1.0;
 
-    // 1. Act 4 -> 3 backward transition guarantee: ensure >=1 wad auto-rolls into Act 3 bottom-right peek corner!
+    // 1. Act 4 -> 3 backward transition: roll ONE wad strictly ABOVE ink pad & stamper
     if (prevS !== null && prevS >= 0.78 && st.s < 0.78) {
       act4.ensurePeekWad?.({ peekZone: anchors.peekWadZone });
       act4Active = true;
+    }
+
+    // 1B. Act 3 -> 4 forward transition: smoothly roll that peek wad back to its recorded preBookPos!
+    if (prevS !== null && prevS < 0.78 && st.s >= 0.78) {
+      act4.returnPeekWadToPreBook?.({ instant: isReducedMotion() });
+      act4Active = true;
+    }
+
+    // 1C. Leaving Act 5 via reverse scroll: trigger smooth 3D Résumé refold instead of hiding instantly!
+    if (prevS !== null && prevS >= 0.92 && st.s < 0.92) {
+      const a5Stage = act5.getDebugState?.()?.resumeStage || 'hidden';
+      if (act5.isResumeOpen || (a5Stage !== 'hidden' && a5Stage !== 'peeking')) {
+        if (typeof act5.refoldSmooth === 'function') act5.refoldSmooth();
+        else act5.refoldResume?.({ instant: false });
+        act5Active = true;
+      }
     }
 
     // 2. Direct scroll-scrubbed 3D Book cover flip (halts cleanly mid-air at S=0.36!)
@@ -2245,8 +2473,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       act5CamYCurrent = getAct5ViewportMetrics().camY;
     }
 
-    // 4. Camera follows exact same timeline scalar S!
-    setCameraImmediate(computeWorldTimelinePose(st.s));
+    // 4. Camera follows exact same timeline scalar S (unless suppressed during Hub dive-in flight!)
+    if (moveCamera) {
+      setCameraImmediate(computeWorldTimelinePose(st.s));
+    }
 
     // 5. Notify listeners cleanly when meaningful state changes occur
     if (emit) {
@@ -2303,16 +2533,38 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     scrollTarget = clamp01(clampedDest / S_NEWS_END);
 
     if (activeStation === 'hub') {
-      // Flying down from Overhead Hub straight onto the timeline bookmark!
+      // Fix snap bug: capture LIVE Hub camera pose BEFORE updating timeline state, then glide 760ms smoothly!
+      const liveFromPos = camPos.clone();
+      const liveFromTarget = camTarget.clone();
+      const liveFromUp = camUp.clone().normalize();
+      const liveFromFov = camFov;
       const destStation = evalTimelineState(clampedDest).derivedStation;
       worldScrollSmooth = clampedDest;
       worldScrollAnim = null;
-      applyWorldTimeline(clampedDest, { emit: true, prevS });
+      applyWorldTimeline(clampedDest, { emit: true, prevS, moveCamera: false });
       activeStation = destStation;
+      // Smoothly reset Hub orbit & zoom as we dive into the target station
+      hubZoomTarget = 1.0;
+      hubTiltYawTarget = 0.0;
+      hubTiltPitchTarget = 0.0;
       if (!instant && !isReducedMotion()) {
-        startCameraFlight(destStation, durationMs, 'inOut');
+        cameraFlight = {
+          startMs: performance.now(),
+          duration: durationMs || 760,
+          fromPos: liveFromPos,
+          fromTarget: liveFromTarget,
+          fromUp: liveFromUp,
+          fromFov: liveFromFov,
+          toStation: destStation,
+          easeMode: 'inOut',
+        };
+        cameraFlightProgress = 0;
         startLoop();
       } else {
+        hubZoom = 1.0;
+        hubTiltYaw = 0.0;
+        hubTiltPitch = 0.0;
+        setCameraImmediate(computeWorldTimelinePose(clampedDest));
         renderFrame(performance.now(), 0.016);
       }
       return;
@@ -2389,21 +2641,28 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     if (rewindAnim) return true;
     if (worldScrollAnim) return true;
     if (cameraFlight) return true;
+    if (hoverZoomAnim) return true;
     if (bookOpenAnim) return true;
     if (bookTurnAnim) return true;
-    if (bookStampActive || book3D.isAnimating?.() || book3D.stampAnimActive) return true;
-    if (act4Active || act4.isDraggingWad?.() || act4.isDraggingTapedPaper?.()) return true;
+    if (bookStampActive || book3D.isAnimating?.() || book3D.stampAnimActive || book3D.getState?.()?.stampAnimActive) return true;
+    if (act4Active || act4.isDraggingWad?.() || act4.isDraggingTapedPaper?.() || act4.isInspectOpen?.()) return true;
     if (act5Active || needsAct5CameraLoop()) return true;
+    if (newspaperBundle.foilState.some((fs) => fs.dirty || (fs.revealed && fs.fadeOpacity > 0.01))) return true;
 
-    if (activeStation === 'kiosk' && printMode === 'idle') {
-      if (hoverPrint) return true;
+    if (activeStation === 'hub') {
       if (
-        Math.abs(smoothPX - pointerNDCX) > 0.0008 ||
-        Math.abs(smoothPY - pointerNDCY) > 0.0008 ||
-        Math.abs(smoothTwitch) > 0.0008
+        hubDrag ||
+        Math.abs(hubZoom - hubZoomTarget) > 0.001 ||
+        Math.abs(hubTiltYaw - hubTiltYawTarget) > 0.001 ||
+        Math.abs(hubTiltPitch - hubTiltPitchTarget) > 0.001
       ) {
         return true;
       }
+      return false;
+    }
+
+    if (activeStation === 'kiosk' && printMode === 'idle') {
+      if (hoverPrint || Math.abs(smoothTwitch) > 0.0008) return true;
       return false;
     }
 
@@ -2411,7 +2670,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       if (Math.abs(worldScrollSmooth - worldScrollTarget) > 0.00025) return true;
     }
 
-    if (!isReducedMotion() && (activeStation === 'notebook' || activeStation === 'hub')) {
+    if (!isReducedMotion() && activeStation === 'notebook') {
       return true;
     }
 
@@ -2454,9 +2713,11 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       const elapsedMs = Math.max(0, nowMs - rewindAnim.startMs);
       const camU = clamp01(elapsedMs / rewindAnim.durationMs);
       const camE = easeInOutCubic(camU);
-      const retractU = clamp01(elapsedMs / rewindAnim.retractMs);
-      const retractE = easeInOutCubic(retractU);
       const liftE = clamp01(elapsedMs / 380);
+      // Allow smooth 3D Résumé refold to finish visibly during first ~560ms before pulling newspaper
+      const retractStartMs = rewindAnim.retractDelayMs || 0;
+      const retractU = clamp01((elapsedMs - retractStartMs) / rewindAnim.retractMs);
+      const retractE = easeInOutCubic(retractU);
 
       const destPose = getStationCameraPose('kiosk', 0);
       const curPose = lerpPose(
@@ -2491,6 +2752,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
       if (camU >= 1) {
         rewindAnim = null;
+        hasCompletedLoop = true;
         printMode = 'idle';
         printStage = 'idle';
         printAerialProgress = 0;
@@ -2650,20 +2912,38 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         }
       }
     } else if (activeStation === 'kiosk' && printMode === 'idle') {
-      const dampK = 1 - Math.exp(-9.0 * dt);
-      smoothPX = lerp(smoothPX, pointerNDCX, dampK);
-      smoothPY = lerp(smoothPY, pointerNDCY, dampK);
+      // Pass 4B: ZERO cursor-follow rotation/tilt — heavy Print Kiosk sits 100% planted & rock-solid!
       const twTarget = hoverPrint ? 1 : 0;
       smoothTwitch = lerp(smoothTwitch, twTarget, 1 - Math.exp(-12.0 * dt));
-
-      if (!hoverPrint && Math.abs(smoothPX - pointerNDCX) < 0.0008) smoothPX = pointerNDCX;
-      if (!hoverPrint && Math.abs(smoothPY - pointerNDCY) < 0.0008) smoothPY = pointerNDCY;
       if (!hoverPrint && Math.abs(smoothTwitch) < 0.0008) smoothTwitch = 0;
 
-      kioskRig.setIdleTilt(-smoothPY * 0.015, smoothPX * 0.032);
+      kioskRig.setIdleTilt(0, 0);
       kioskRig.setLedState(hoverPrint ? 'hover' : 'idle');
       const jitter = hoverPrint && !isReducedMotion() ? Math.sin(nowMs * 0.022) * 0.2 + 0.8 : 0;
       updateNewspaperMesh(0.05, 0, smoothTwitch * jitter);
+    }
+
+    // ---- 1B. Flush dirty 512x128 3D foil overlays AT MOST ONCE per rAF + fade revealed foils ----
+    newspaperBundle.flushDirtyFoils();
+    let anyFoilFading = false;
+    newspaperBundle.foilState.forEach((fs) => {
+      if (fs.revealed && fs.fadeOpacity > 0.005) {
+        fs.fadeOpacity = isReducedMotion() ? 0 : Math.max(0, fs.fadeOpacity - dt * 5.2);
+        if (fs.fadeOpacity <= 0.005) fs.fadeOpacity = 0;
+        anyFoilFading = true;
+      }
+    });
+    if (anyFoilFading) syncFoilMeshVisibility();
+
+    // ---- 1C. Smooth interactive Overhead Desk Hub zoom & grab-to-tilt damping ----
+    if (activeStation === 'hub' && !cameraFlight) {
+      const hubK = isReducedMotion() ? 1 : 1 - Math.exp(-10.5 * dt);
+      hubZoom = lerp(hubZoom, hubZoomTarget, hubK);
+      hubTiltYaw = lerp(hubTiltYaw, hubTiltYawTarget, hubK);
+      hubTiltPitch = lerp(hubTiltPitch, hubTiltPitchTarget, hubK);
+      if (Math.abs(hubZoom - hubZoomTarget) < 0.0008) hubZoom = hubZoomTarget;
+      if (Math.abs(hubTiltYaw - hubTiltYawTarget) < 0.0008) hubTiltYaw = hubTiltYawTarget;
+      if (Math.abs(hubTiltPitch - hubTiltPitchTarget) < 0.0008) hubTiltPitch = hubTiltPitchTarget;
     }
 
     // ---- 2. Book Open / Close Cover Swing Animation (Stationary Spine!) ----
@@ -2698,8 +2978,10 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // ---- 3B. Book Stamp-Slam Animation (~240ms burst then 0 FPS sleep) ----
-    bookStampActive = Boolean(book3D.update?.(dt, nowMs));
+    // ---- 3B. Book Stamp-Slam Animation (continuous update until stampAnimActive === false) ----
+    const bookWasStampActive = Boolean(book3D.stampAnimActive || book3D.getState?.()?.stampAnimActive);
+    const bookUpdateActive = Boolean(book3D.update?.(dt, nowMs));
+    bookStampActive = Boolean(bookUpdateActive || bookWasStampActive && (book3D.stampAnimActive || book3D.getState?.()?.stampAnimActive));
 
     // ---- 4. Update Act 4 (Wads + Stackable Taped Papers) & Act 5 (Envelope + Résumé) ----
     const allowWadShake =
@@ -2707,7 +2989,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       (activeStation === 'notebook' ||
         activeStation === 'hub' ||
         (activeStation === 'scrapbook' && !act4SettledAfterInteract && !act4.isUnfoldedOpen?.()));
-    const act4Res = act4.update ? act4.update(dt, nowSec, { activeStation, allowShake: allowWadShake }) : false;
+    const act4Res = act4.update ? act4.update(dt, nowSec, { activeStation, allowShake: allowWadShake, camera }) : false;
     act4Active = Boolean(act4Res);
     emitAct4WadChange(false);
 
@@ -2793,8 +3075,43 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         if (u >= 1) {
           cameraFlight = null;
           cameraFlightProgress = 1;
+          if (cameraFlight === null && activeStation !== 'hub') {
+            hubZoom = 1.0;
+            hubZoomTarget = 1.0;
+            hubTiltYaw = 0.0;
+            hubTiltYawTarget = 0.0;
+            hubTiltPitch = 0.0;
+            hubTiltPitchTarget = 0.0;
+          }
           setCameraImmediate(destPose);
         }
+      } else if (hoverZoomAnim && activeStation === 'newspaper') {
+        const u = clamp01((nowMs - hoverZoomAnim.startMs) / hoverZoomAnim.duration);
+        const e = easeOutCubic(u);
+        camPos.lerpVectors(hoverZoomAnim.fromPos, hoverZoomAnim.toPos, e);
+        camTarget.lerpVectors(hoverZoomAnim.fromTarget, hoverZoomAnim.toTarget, e);
+        camUp.set(...UP_AERIAL).normalize();
+        camFov = lerp(hoverZoomAnim.fromFov, hoverZoomAnim.toFov, e);
+        setCameraImmediate({
+          pos: camPos.toArray(),
+          target: camTarget.toArray(),
+          up: UP_AERIAL,
+          fov: camFov,
+        });
+        hoverZoomProgress = hoverZoomAnim.closing ? 1 - e : e;
+        if (u >= 1) {
+          const wasClosing = hoverZoomAnim.closing;
+          hoverZoomAnim = null;
+          if (wasClosing) {
+            hoverZoomProgress = 0;
+            newsBasePoseBeforeZoom = null;
+          } else {
+            hoverZoomProgress = 1;
+          }
+        }
+      } else if (hoverZoomActive && activeStation === 'newspaper' && hoverZoomProjectId) {
+        // Hold steady on zoomed project plate while pointer remains inside it
+        cameraFlightProgress = 1;
       } else if (printMode === 'done' && activeStation !== 'hub') {
         cameraFlightProgress = 1;
         const prevS = worldScrollSmooth;
@@ -2821,7 +3138,18 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // ---- 7. Track Warm Overhead Lamp Gently Over Active Desk Focal Zone ----
+    // ---- 7. Dynamic Lighting Mood (Moody Late-Night Printer Focus in Act 1 vs Crisp Desk Reading in Acts 2-5/Hub) ----
+    const moodyAct1 = activeStation === 'kiosk' && !cameraFlight && printMode !== 'done';
+    const tgtHemi = moodyAct1 ? 0.44 : 0.88;
+    const tgtKey = moodyAct1 ? 0.86 : 1.44;
+    const tgtRim = moodyAct1 ? 0.36 : 0.62;
+    const tgtSpot = moodyAct1 ? 0.35 : 1.15;
+    const lK = isReducedMotion() ? 1 : 1 - Math.exp(-5.0 * dt);
+    hemiLight.intensity = lerp(hemiLight.intensity, tgtHemi, lK);
+    keyDir.intensity = lerp(keyDir.intensity, tgtKey, lK);
+    rimDir.intensity = lerp(rimDir.intensity, tgtRim, lK);
+    deskLamp.intensity = lerp(deskLamp.intensity, tgtSpot, lK);
+
     deskLamp.position.set(camTarget.x + 0.6, 6.8, camTarget.z - 0.6);
     deskLamp.target.position.set(camTarget.x, 0, camTarget.z);
     deskLamp.target.updateMatrixWorld();
@@ -2988,24 +3316,47 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     updateCachedCanvasRect();
     setRaycasterFromEvent(e);
 
-    // 1. Act 2 Live 3D UV Scratch-Off Foil
+    // 1. Act 2 Live 3D UV Scratch-Off Foil (dedicated 512x128 3D foil quad meshes — ZERO getImageData!)
     if (activeStation === 'newspaper' && !cameraFlight && fromCanvas) {
-      const hits = raycaster.intersectObjects([paperTopMesh, paperBotMesh], false);
-      if (hits.length > 0 && hits[0].uv) {
-        const half = hits[0].object === paperBotMesh ? 'bot' : 'top';
-        const hitInfo = newspaperBundle.hitTestUV(half, hits[0].uv);
-        if (hitInfo?.type === 'foil') {
+      const visFoils = foilMeshes.filter((m) => m.visible);
+      const foilHits = visFoils.length ? raycaster.intersectObjects(visFoils, false) : [];
+      if (foilHits.length > 0 && foilHits[0].uv) {
+        const foilId = foilHits[0].object.userData?.foilId;
+        const fs = newspaperBundle.foilState.find((item) => item.id === foilId);
+        if (fs && !fs.revealed) {
+          cancelHoverZoom({ immediate: false });
+          // Check Quick Reveal corner button inside foil quad (u >= 0.83 && v >= 0.74)
+          if (foilHits[0].uv.x >= 0.82 && foilHits[0].uv.y >= 0.74) {
+            newspaperBundle.revealProject(fs.id);
+            suppressNextCanvasClick = true;
+            startLoop();
+            return true;
+          }
           activePointerMode = 'newspaper-scratch';
-          activeScratchFoil = hitInfo.foil;
+          activeScratchFoil = fs;
           activePointerId = e.pointerId;
           suppressNextCanvasClick = true;
-          newspaperBundle.scratchAtGlobalPx(activeScratchFoil, hitInfo.px, hitInfo.py, true);
-          requestSingleRender();
+          newspaperBundle.scratchAtFoilUV(activeScratchFoil, foilHits[0].uv, true);
+          startLoop();
           canvas.style.cursor = 'crosshair';
           try { canvas.setPointerCapture(e.pointerId); } catch {}
           return true;
         }
       }
+    }
+
+    // 1B. Interactive Overhead Desk Hub grab-to-tilt orbit (drag >= 7px on wood/room/background)
+    if (activeStation === 'hub' && !cameraFlight && fromCanvas) {
+      hubDrag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        moved: false,
+      };
+      activePointerId = e.pointerId;
+      return false;
     }
 
     // 2. Act 4 3D Wad & Stackable Taped Paper Drag / Click
@@ -3066,18 +3417,43 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     updateCachedCanvasRect();
     const { nx, ny } = setRaycasterFromEvent(e);
 
-    // 1. Active Act 2 UV Scratching
-    if (activePointerMode === 'newspaper-scratch' && activeScratchFoil) {
-      const mesh = activeScratchFoil.rect.half === 'bot' ? paperBotMesh : paperTopMesh;
-      const hits = raycaster.intersectObject(mesh, false);
+    // 1. Active Act 2 UV Scratching on dedicated 512x128 3D foil quad (coalesced to 1 upload/rAF!)
+    if (activePointerMode === 'newspaper-scratch' && activeScratchFoil && activeScratchFoil.mesh) {
+      const hits = raycaster.intersectObject(activeScratchFoil.mesh, false);
       if (hits.length > 0 && hits[0].uv) {
-        const pt = newspaperBundle.uvToGlobalPx(activeScratchFoil.rect.half, hits[0].uv);
-        if (pt) {
-          newspaperBundle.scratchAtGlobalPx(activeScratchFoil, pt.px, pt.py, false);
-          requestSingleRender();
-        }
+        newspaperBundle.scratchAtFoilUV(activeScratchFoil, hits[0].uv, false);
+        if (!rafId) startLoop();
       }
       return;
+    }
+
+    // 1B. Active Act 4 Center-Screen 3D Paper Inspect Mode cursor-following +-7 deg spring tilt
+    if (activeStation === 'scrapbook' && act4.isInspectOpen?.()) {
+      act4.setInspectPointer?.(clamp(nx, -1, 1), clamp(ny, -1, 1));
+      act4Active = true;
+      startLoop();
+    }
+
+    // 1C. Active Interactive Overhead Desk Hub grab-to-tilt orbit (>= 7px)
+    if (hubDrag && activeStation === 'hub' && (activePointerId === null || e.pointerId === hubDrag.pointerId)) {
+      const totalDist = Math.hypot(e.clientX - hubDrag.startX, e.clientY - hubDrag.startY);
+      if (!hubDrag.moved && totalDist >= 7) {
+        hubDrag.moved = true;
+        activePointerMode = 'hub-orbit';
+        suppressNextCanvasClick = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        canvas.style.cursor = 'grabbing';
+      }
+      if (hubDrag.moved) {
+        const dx = e.clientX - hubDrag.lastX;
+        const dy = e.clientY - hubDrag.lastY;
+        hubDrag.lastX = e.clientX;
+        hubDrag.lastY = e.clientY;
+        hubTiltYawTarget = clamp(hubTiltYawTarget - dx * 0.0042, -0.45, 0.45);
+        hubTiltPitchTarget = clamp(hubTiltPitchTarget + dy * 0.0042, 0.0, 0.58);
+        startLoop();
+        return;
+      }
     }
 
     // 2. Active Act 4 Wad / Taped Paper Drag
@@ -3138,12 +3514,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // 4. Kiosk Idle Parallax + UV Button Hover Highlight + CRT Hover
+    // 4. Kiosk Idle UV Button Hover Highlight + CRT Hover (ZERO cursor-follow camera/kiosk rotation!)
     if (activeStation === 'kiosk' && printMode === 'idle') {
-      pointerNDCX = clamp(nx, -1, 1);
-      pointerNDCY = clamp(ny, -1, 1);
-      if (!isReducedMotion()) startLoop();
-
       const kHits = raycaster.intersectObjects([kioskRig.glassMesh, kioskRig.pressButton], false);
       let nextHover = null;
       if (kHits.length > 0) {
@@ -3158,6 +3530,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         hoverKioskBtn = btnHover;
         kioskRig.setScreenState({ stage: 'idle', hoverTarget: btnHover });
         hoverPrint = btnHover === 'print';
+        if (!isReducedMotion()) startLoop();
       }
 
       const crtHits = raycaster.intersectObjects(room3D.clickTargets.crtPc, false);
@@ -3168,18 +3541,46 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // 5. Newspaper UV Pill Hover
+    // 5. Newspaper Editorial Link Hover + 1.50s Steady Hover-to-Zoom on Project Images
     if (activeStation === 'newspaper' && printMode === 'done') {
+      const visFoils = foilMeshes.filter((m) => m.visible);
+      const foilHits = visFoils.length ? raycaster.intersectObjects(visFoils, false) : [];
+      if (foilHits.length > 0) {
+        if (hoverImgId || hoverZoomActive) cancelHoverZoom({ immediate: false });
+        if (newspaperBundle.setHoveredButton(null)) requestSingleRender();
+        canvas.style.cursor = 'crosshair';
+        return;
+      }
+
       const hits = raycaster.intersectObjects([paperTopMesh, paperBotMesh], false);
       if (hits.length > 0 && hits[0].uv) {
         const half = hits[0].object === paperBotMesh ? 'bot' : 'top';
         const hitInfo = newspaperBundle.hitTestUV(half, hits[0].uv);
-        const nextBtn = hitInfo?.type === 'button' ? hitInfo.button.id : null;
+        const nextBtn = hitInfo?.type === 'button' && hitInfo.button.kind === 'link' ? hitInfo.button.id : null;
         if (newspaperBundle.setHoveredButton(nextBtn)) requestSingleRender();
-        canvas.style.cursor =
-          hitInfo?.type === 'button' ? 'pointer' : hitInfo?.type === 'foil' ? 'crosshair' : 'default';
+
+        const imgHit = newspaperBundle.hitTestImageUV(half, hits[0].uv);
+        if (imgHit && !cameraFlight && !worldScrollAnim) {
+          if (hoverImgId !== imgHit.projectId) {
+            cancelHoverZoom({ immediate: false });
+            hoverImgId = imgHit.projectId;
+            if (!isReducedMotion()) {
+              hoverImgTimer = setTimeout(() => {
+                hoverImgTimer = null;
+                if (hoverImgId === imgHit.projectId) {
+                  startHoverZoomForImage(imgHit);
+                }
+              }, 1500);
+            }
+          }
+          canvas.style.cursor = 'zoom-in';
+          return;
+        }
+        if (hoverImgId || hoverZoomActive) cancelHoverZoom({ immediate: false });
+        canvas.style.cursor = nextBtn ? 'pointer' : 'default';
         return;
       }
+      if (hoverImgId || hoverZoomActive) cancelHoverZoom({ immediate: false });
       if (newspaperBundle.setHoveredButton(null)) requestSingleRender();
     }
 
@@ -3216,13 +3617,28 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
     if (activePointerMode === 'newspaper-scratch') {
       newspaperBundle.endScratchPaths();
+      newspaperBundle.flushDirtyFoils();
       activeScratchFoil = null;
       activePointerMode = null;
       try { if (activePointerId !== null) canvas.releasePointerCapture(activePointerId); } catch {}
       activePointerId = null;
       activePointerFromOverlay = false;
       canvas.style.cursor = 'default';
-      requestSingleRender();
+      startLoop();
+      return;
+    }
+
+    if (hubDrag) {
+      hubDrag = null;
+      if (activePointerMode === 'hub-orbit') {
+        try { if (activePointerId !== null) canvas.releasePointerCapture(activePointerId); } catch {}
+        activePointerMode = null;
+        activePointerId = null;
+        canvas.style.cursor = 'grab';
+        startLoop();
+      } else {
+        activePointerId = null;
+      }
       return;
     }
 
@@ -3337,8 +3753,29 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       }
     }
 
-    // 4. Act 4 Unfolded Sheet / Taped Paper / Empty Desk Click
+    // 4. Act 4 Center-Screen 3D Paper Inspect Mode / Unfolded Sheet / Taped Paper / Empty Desk Click
     if (activeStation === 'scrapbook' && !cameraFlight) {
+      if (act4.isInspectOpen?.()) {
+        const inspectTargets = [
+          ...(act4.unfoldedSheetMesh ? [act4.unfoldedSheetMesh] : []),
+          ...(act4.tapedPaperCardMeshes || []),
+        ];
+        const iHits = raycaster
+          .intersectObjects(inspectTargets, false)
+          .filter((h) => isObjectChainVisible(h.object));
+        if (iHits.length > 0 && act4.handleRaycastClick) {
+          const handled = act4.handleRaycastClick(iHits[0]);
+          if (handled) {
+            act4Active = true;
+            startLoop();
+            return;
+          }
+        }
+        act4.dismissInspect?.();
+        act4Active = true;
+        startLoop();
+        return;
+      }
       if (act4.isUnfoldedOpen?.()) {
         const sTargets = act4.unfoldedSheetMesh ? [act4.unfoldedSheetMesh] : [];
         const sHits = raycaster
@@ -3346,7 +3783,8 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           .filter((h) => isObjectChainVisible(h.object));
         if (sHits.length > 0 && act4.handleRaycastClick) {
           act4.handleRaycastClick(sHits[0]);
-          requestSingleRender();
+          act4Active = true;
+          startLoop();
           return;
         }
         controller.closeWad3D();
@@ -3440,10 +3878,26 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
     }
   }
 
+  function onCanvasWheel(e) {
+    if (disposed || contextLost) return;
+    if (activeStation === 'hub') {
+      e.preventDefault();
+      e.stopPropagation();
+      const zoomFactor = e.deltaY > 0 ? 1.08 : 0.925;
+      hubZoomTarget = clamp(hubZoomTarget * zoomFactor, 0.58, 1.25);
+      startLoop();
+      return;
+    }
+    if (activeStation === 'newspaper' && (hoverImgId || hoverZoomActive || hoverZoomAnim)) {
+      cancelHoverZoom({ immediate: false });
+    }
+  }
+
   window.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finishPointerInteraction);
   window.addEventListener('pointercancel', finishPointerInteraction);
+  canvas.addEventListener('wheel', onCanvasWheel, { passive: false });
   canvas.addEventListener('click', onCanvasClick);
   canvas.addEventListener('webglcontextlost', onContextLost, false);
   window.addEventListener('resize', resize);
@@ -3496,16 +3950,31 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       act5PanVelX = 0;
       act5PanVelZ = 0;
 
-      if (act5.isResumeOpen || (act5.getDebugState?.()?.resumeStage || 'hidden') !== 'hidden') {
-        act5.refoldResume?.({ instant: true });
+      // Pass 4B: Smooth 3D Résumé refold (NEVER hide/snap-delete!) paired with the glide back to Printer!
+      let retractDelayMs = 0;
+      const a5StageNow = act5.getDebugState?.()?.resumeStage || 'hidden';
+      if (act5.isResumeOpen || (a5StageNow !== 'hidden' && a5StageNow !== 'peeking')) {
+        if (instant || isReducedMotion()) {
+          act5.refoldResume?.({ instant: true });
+        } else {
+          if (typeof act5.refoldSmooth === 'function') act5.refoldSmooth();
+          else act5.refoldResume?.({ instant: false });
+          act5Active = true;
+          retractDelayMs = 460;
+        }
+      }
+      if (act4.isInspectOpen?.()) {
+        act4.dismissInspect?.({ instant: true });
       }
       if (act4.isUnfoldedOpen?.()) {
         act4.closeWadSheet?.({ instant: true });
         emitAct4WadChange(true);
       }
+      cancelHoverZoom({ immediate: true });
 
       if (instant || isReducedMotion()) {
         rewindAnim = null;
+        hasCompletedLoop = true;
         printMode = 'idle';
         printStage = 'idle';
         printAerialProgress = 0;
@@ -3545,8 +4014,9 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
 
       rewindAnim = {
         startMs: performance.now(),
-        durationMs: REWIND_GLIDE_MS,
+        durationMs: REWIND_GLIDE_MS + retractDelayMs,
         retractMs: REWIND_RETRACT_MS,
+        retractDelayMs,
         fromPos: camPos.clone(),
         fromTarget: camTarget.clone(),
         fromUp: camUp.clone().normalize(),
@@ -3572,6 +4042,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       frozenSample = false;
       cameraFlight = null;
       cameraFlightProgress = 1;
+      cancelHoverZoom({ immediate: false });
 
       if (printMode !== 'done') {
         printMode = 'done';
@@ -3735,6 +4206,23 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         act5GoalOffsetZ = null;
         act5PanVelX = 0;
         act5PanVelZ = 0;
+        // Pass 4B: Smoothly refold 3D Résumé whenever leaving Act 5 (Hub, pills 01-04, etc.)!
+        if (prevStation === 'contact') {
+          const a5Stage = act5.getDebugState?.()?.resumeStage || 'hidden';
+          if (act5.isResumeOpen || (a5Stage !== 'hidden' && a5Stage !== 'peeking')) {
+            if (typeof act5.refoldSmooth === 'function' && !instant && !isReducedMotion()) {
+              act5.refoldSmooth();
+            } else {
+              act5.refoldResume?.({ instant: Boolean(instant || isReducedMotion()) });
+            }
+            act5Active = true;
+          }
+        }
+      }
+
+      cancelHoverZoom({ immediate: true });
+      if (stationId !== 'scrapbook' && act4.isInspectOpen?.()) {
+        act4.dismissInspect?.({ instant: true });
       }
 
       if (stationId === 'kiosk') {
@@ -3742,6 +4230,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           this.triggerReturnToPrinter({ instant: false });
           return;
         }
+        hasCompletedLoop = true;
         this.triggerReturnToPrinter({ instant: true });
         return;
       }
@@ -3754,8 +4243,35 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         }
         worldScrollAnim = null;
         rewindAnim = null;
+        // Always start from exact live camera pose -> smooth 760ms cubic ease-in-out flight up to Hub!
+        const liveFromPos = camPos.clone();
+        const liveFromTarget = camTarget.clone();
+        const liveFromUp = camUp.clone().normalize();
+        const liveFromFov = camFov;
+        hubZoom = 1.0;
+        hubZoomTarget = 1.0;
+        hubTiltYaw = 0.0;
+        hubTiltYawTarget = 0.0;
+        hubTiltPitch = 0.0;
+        hubTiltPitchTarget = 0.0;
         activeStation = 'hub';
-        startCameraFlight('hub', instant ? 0 : 800);
+        if (isReducedMotion() || instant) {
+          cameraFlight = null;
+          cameraFlightProgress = 1;
+          setCameraImmediate(getStationCameraPose('hub', 0));
+        } else {
+          cameraFlight = {
+            startMs: performance.now(),
+            duration: 760,
+            fromPos: liveFromPos,
+            fromTarget: liveFromTarget,
+            fromUp: liveFromUp,
+            fromFov: liveFromFov,
+            toStation: 'hub',
+            easeMode: 'inOut',
+          };
+          cameraFlightProgress = 0;
+        }
         callbacks.onStationChange?.('hub', { prevStation });
         renderFrame(performance.now(), 0.016);
         if (needsContinuousLoop()) startLoop();
@@ -3767,12 +4283,106 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         act4Active = true;
       }
 
+      if (stationId === 'scrapbook' && prevStation === 'notebook') {
+        act4.returnPeekWadToPreBook?.({ instant: Boolean(instant || isReducedMotion()) });
+        act4Active = true;
+      }
+
       if (stationId === 'scrapbook' && prevStation !== 'scrapbook') {
         act4SettledAfterInteract = false;
       }
 
       const destS = WORLD_BOOKMARKS[stationId] ?? 0;
-      animateWorldScrollTo(destS, { durationMs: instant ? 0 : 780, instant });
+      animateWorldScrollTo(destS, { durationMs: instant ? 0 : 760, instant });
+    },
+
+    // Pass 4B: Bidirectional reverse loop from Act 1 Printer straight backward into Act 5 Mail!
+    triggerReverseLoopToAct5({ instant = false } = {}) {
+      if (disposed || contextLost) return false;
+      frozenSample = false;
+      worldScrollAnim = null;
+      rewindAnim = null;
+      cancelHoverZoom({ immediate: true });
+
+      const liveFromPos = camPos.clone();
+      const liveFromTarget = camTarget.clone();
+      const liveFromUp = camUp.clone().normalize();
+      const liveFromFov = camFov;
+
+      // Restore printed Newspaper cleanly on desk & opened Book settled at Spread 3
+      printMode = 'done';
+      printStage = 'done';
+      printAerialProgress = 1;
+      updateNewspaperMesh(1.0, 1.0, 0);
+      bookOpenProgress = 1;
+      lastAppliedOpenProgress = 1;
+      applyBookOpenProgress(1, true);
+      book3D.setSpread(3);
+      lastAppliedLeafKey = 'spread:3';
+
+      worldScrollTarget = 0.985;
+      worldScrollSmooth = 0.985;
+      scrollTarget = 1.0;
+      scrollSmooth = 1.0;
+      activeStation = 'contact';
+      setAct5FocusTargetInternal('letter', { instant: true });
+      lastTimelineEmitStation = 'contact';
+
+      if (instant || isReducedMotion()) {
+        cameraFlight = null;
+        cameraFlightProgress = 1;
+        setCameraImmediate(getStationCameraPose('contact', 1.0));
+      } else {
+        cameraFlight = {
+          startMs: performance.now(),
+          duration: 760,
+          fromPos: liveFromPos,
+          fromTarget: liveFromTarget,
+          fromUp: liveFromUp,
+          fromFov: liveFromFov,
+          toStation: 'contact',
+          easeMode: 'inOut',
+        };
+        cameraFlightProgress = 0;
+      }
+      callbacks.onStationChange?.('contact', { fromReverseLoop: true });
+      callbacks.onWorldScrollChange?.({
+        target: 0.985,
+        smooth: 0.985,
+        station: 'contact',
+        spread: 3,
+        segment: 'act5',
+        openProgress: 1,
+        leaf1T: 1,
+        leaf2T: 1,
+      });
+      renderFrame(performance.now(), 0.016);
+      if (needsContinuousLoop()) startLoop();
+      return true;
+    },
+
+    get hasCompletedLoop() {
+      return hasCompletedLoop;
+    },
+
+    zoomHubBy(deltaY) {
+      if (activeStation !== 'hub') return hubZoom;
+      const factor = deltaY > 0 ? 1.08 : 0.925;
+      hubZoomTarget = clamp(hubZoomTarget * factor, 0.58, 1.25);
+      startLoop();
+      return hubZoomTarget;
+    },
+
+    isInspectOpen() {
+      return Boolean(act4.isInspectOpen?.());
+    },
+
+    dismissInspect(opts = {}) {
+      if (!act4.isInspectOpen?.()) return false;
+      act4.dismissInspect?.(opts);
+      act4Active = true;
+      startLoop();
+      return true;
     },
 
     // ---- Pass 3 Act 4 Methods ----
@@ -4305,8 +4915,49 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         (typeof act5.getEnvelopeCenterWorld === 'function' && act5.getEnvelopeCenterWorld()) ||
         new THREE.Vector3(anchors.airmailPos.x, TABLE_Y + 0.05, anchors.airmailPos.z);
       const envelopeScreenCenter = projectPointToScreen(envWorld);
+      // Dynamic check: does Act 5 mail stack peek into Act 4 upper-left viewport?
+      const a4Pose = getStationCameraPose('scrapbook', 1.0);
+      const a4Cam = new THREE.PerspectiveCamera(a4Pose.fov, Math.max(0.35, width / Math.max(1, height)), 0.1, 80);
+      a4Cam.position.set(...a4Pose.pos);
+      a4Cam.up.set(...a4Pose.up).normalize();
+      a4Cam.lookAt(...a4Pose.target);
+      a4Cam.updateMatrixWorld(true);
+      const mailCorners = [
+        new THREE.Vector3(anchors.airmailPos.x - 0.72, TABLE_Y + 0.04, anchors.airmailPos.z - 0.96),
+        new THREE.Vector3(anchors.airmailPos.x - 0.72, TABLE_Y + 0.04, anchors.airmailPos.z + 0.96),
+        new THREE.Vector3(anchors.airmailPos.x + 0.62, TABLE_Y + 0.04, anchors.airmailPos.z - 0.96),
+        new THREE.Vector3(anchors.airmailPos.x + 0.62, TABLE_Y + 0.04, anchors.airmailPos.z + 0.96),
+      ];
+      let mailPeekInAct4 = false;
+      const mcTmp = new THREE.Vector3();
+      for (let i = 0; i < mailCorners.length; i++) {
+        mcTmp.copy(mailCorners[i]).project(a4Cam);
+        if (mcTmp.z >= -1 && mcTmp.z <= 1 && mcTmp.x >= -1.0 && mcTmp.x <= 1.0 && mcTmp.y >= -1.0 && mcTmp.y <= 1.0) {
+          mailPeekInAct4 = true;
+          break;
+        }
+      }
+
       const tlState = evalTimelineState(worldScrollSmooth);
       const resumePan = this.getAct5ResumePanState();
+      const foilQuadInfo = newspaperBundle.foilState.map((fs) => ({
+        id: fs.id,
+        width: FOIL_TEX_W,
+        height: FOIL_TEX_H,
+        generateMipmaps: fs.tex.generateMipmaps,
+        pct: fs.revealed ? 100 : fs.pct,
+        revealed: fs.revealed,
+        visible: Boolean(fs.mesh?.visible),
+        dirtyFlushes: fs.dirtyFlushes,
+      }));
+      const kioskRot = {
+        x: +kioskRig.machineGroup.rotation.x.toFixed(6),
+        y: +kioskRig.machineGroup.rotation.y.toFixed(6),
+        z: +kioskRig.machineGroup.rotation.z.toFixed(6),
+      };
+      const inspectMode = act4State.inspectMode || { active: Boolean(act4.isInspectOpen?.()) };
+      const stampAnimActiveNow = Boolean(bookStampActive || bookState.stampAnimActive || book3D.stampAnimActive);
+      const bookmarkTabsCountNow = bookState.bookmarkTabCount ?? (book3D.bookmarkTabMeshes?.length ?? 0);
 
       return {
         shadowMapEnabled: Boolean(renderer.shadowMap.enabled),
@@ -4316,8 +4967,24 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
         printMode,
         printStage,
         kioskScreenStage: kioskRig.getScreenStage?.() || 'idle',
+        kioskRot,
         rewinding: Boolean(rewindAnim),
         isRewinding: Boolean(rewindAnim),
+        hasCompletedLoop,
+        flightActive: Boolean(cameraFlight || worldScrollAnim || rewindAnim),
+        hubZoom: +hubZoom.toFixed(4),
+        hubTiltYaw: +hubTiltYaw.toFixed(4),
+        hubTiltPitch: +hubTiltPitch.toFixed(4),
+        hoverZoomActive: Boolean(hoverZoomActive),
+        hoverZoomProjectId,
+        scratchGetImageDataCount: newspaperBundle.getScratchGetImageDataCount(),
+        foilQuadInfo,
+        bookmarkTabsCount: bookmarkTabsCountNow,
+        stampAnimActive: stampAnimActiveNow,
+        inspectMode,
+        mailPeekInAct4,
+        resumeStage: act5State.resumeStage || 'hidden',
+        lightingInfo: room3D.lampInfo || null,
         worldScroll: {
           target: +worldScrollTarget.toFixed(4),
           smooth: +worldScrollSmooth.toFixed(4),
@@ -4369,7 +5036,7 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
           worldRotationY: +book3D.group.rotation.y.toFixed(6),
           positionDelta: +posDelta.toFixed(6),
           rotationDelta: +rotDelta.toFixed(6),
-          bookmarkTabsCount: bookState.bookmarkTabCount ?? (book3D.bookmarkTabMeshes?.length || 3),
+          bookmarkTabsCount: bookmarkTabsCountNow,
           tabMeshesCount: (book3D.bookmarkTabMeshes || []).length,
           stamperPresent: Boolean(book3D.stamperMesh),
           stamperProjected,
@@ -4439,7 +5106,9 @@ export function createPaperDeskWorld({ canvas, overlays = {}, callbacks = {}, in
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finishPointerInteraction);
       window.removeEventListener('pointercancel', finishPointerInteraction);
+      canvas.removeEventListener('wheel', onCanvasWheel);
       canvas.removeEventListener('click', onCanvasClick);
+      clearHoverImgTimer();
       canvas.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('resize', resize);
       resizeObs?.disconnect();

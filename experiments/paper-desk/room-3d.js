@@ -890,8 +890,8 @@ export function createRoom3D(THREE, opts = {}) {
     variant: 'botanical',
   });
 
-  // Soft warm ambient bounce near the right-wall gallery corner (illuminates posters, pegboard & CRT side)
-  const wallBounceLight = new THREE.PointLight(0xffe0b8, 10.5, 19.0, 1.35);
+  // Soft warm ambient bounce near the right-wall gallery corner (dialed down ~70% for moody late-night CRT side!)
+  const wallBounceLight = new THREE.PointLight(0xffe0b8, 3.2, 13.0, 1.75);
   wallBounceLight.position.set(9.4, 3.25, -1.55);
   wallDecorGroup.add(wallBounceLight);
 
@@ -1022,6 +1022,7 @@ export function createRoom3D(THREE, opts = {}) {
 
   // ---------------------------------------------------------------------------
   // 5. Articulated Brass / Matte-Black Studio Desk Lamp (X = +4.6, Z = -4.6)
+  //    Aimed directly toward front of Print Kiosk & slightly toward camera!
   // ---------------------------------------------------------------------------
   const lampGroup = new THREE.Group();
   lampGroup.name = 'studio-desk-lamp';
@@ -1030,7 +1031,7 @@ export function createRoom3D(THREE, opts = {}) {
 
   const lampShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.76, 0.76),
-    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.65, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
   );
   lampShadow.rotation.x = -Math.PI / 2;
   lampShadow.position.y = 0.002;
@@ -1042,51 +1043,81 @@ export function createRoom3D(THREE, opts = {}) {
   lampBaseRing.position.y = 0.12;
   lampGroup.add(lampBase, lampBaseRing);
 
-  const armLower = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 1.38, 10), darkSteelMat);
-  armLower.position.set(-0.12, 0.78, 0.18);
-  armLower.rotation.set(0.26, 0, 0.17);
+  function buildArmSegment(fromPt, toPt, rTop, rBot) {
+    const dir = new THREE.Vector3().subVectors(toPt, fromPt);
+    const len = dir.length();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 10), darkSteelMat);
+    mesh.position.copy(fromPt).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return mesh;
+  }
+
+  const basePivotPt = new THREE.Vector3(0, 0.14, 0);
+  const elbowPt = new THREE.Vector3(-0.48, 1.50, 0.52);
+  const swivelPt = new THREE.Vector3(-1.58, 2.04, 1.32); // world (3.02, 2.04, -3.28)
+  const lampTargetLocal = new THREE.Vector3(-1.98, 0.58, 2.40); // world (2.62, 0.58, -2.20) — front of Kiosk & lip
+
+  const armLower = buildArmSegment(basePivotPt, elbowPt, 0.032, 0.036);
   const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), brassMat);
-  elbowJoint.position.set(-0.24, 1.42, 0.36);
-  const armUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 1.05, 10), darkSteelMat);
-  armUpper.position.set(-0.56, 1.76, 0.74);
-  armUpper.rotation.set(0.86, 0, 0.56);
-  const headSwivel = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), brassMat);
-  headSwivel.position.set(-0.88, 2.08, 1.10);
+  elbowJoint.position.copy(elbowPt);
+  const armUpper = buildArmSegment(elbowPt, swivelPt, 0.028, 0.032);
+  const headSwivel = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), brassMat);
+  headSwivel.position.copy(swivelPt);
   lampGroup.add(armLower, elbowJoint, armUpper, headSwivel);
 
+  // Aim shade opening (+Z of inner container) directly toward Print Kiosk front & slightly toward camera
   const shadeGroup = new THREE.Group();
-  shadeGroup.position.set(-0.92, 1.98, 1.24);
-  shadeGroup.rotation.set(0.45, -0.35, 0.25);
+  shadeGroup.position.copy(swivelPt);
+  shadeGroup.lookAt(
+    lampGroup.position.x + lampTargetLocal.x,
+    lampGroup.position.y + lampTargetLocal.y,
+    lampGroup.position.z + lampTargetLocal.z
+  );
   lampGroup.add(shadeGroup);
+
+  const shadeInner = new THREE.Group();
+  shadeInner.rotation.x = -Math.PI / 2; // Maps cone open mouth (-Y) onto shadeGroup +Z aim axis
+  shadeGroup.add(shadeInner);
 
   const shadeMat = new THREE.MeshStandardMaterial({
     color: 0x1b1e24,
-    roughness: 0.42,
-    metalness: 0.55,
+    roughness: 0.40,
+    metalness: 0.58,
     side: THREE.DoubleSide,
   });
-  const shadeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.16, 18), brassMat);
-  shadeCap.position.y = 0.16;
-  const shadeCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.38, 20, 1, true), shadeMat);
-  shadeCone.position.y = -0.02;
+  const shadeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.145, 0.16, 18), brassMat);
+  shadeCap.position.y = 0.14;
+  const shadeCone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.40, 22, 1, true), shadeMat);
+  shadeCone.position.y = -0.05;
   const bulbMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.09, 12, 10),
+    new THREE.SphereGeometry(0.095, 12, 10),
     new THREE.MeshBasicMaterial({ color: 0xffd79e, toneMapped: false })
   );
-  bulbMesh.position.y = -0.10;
-  shadeGroup.add(shadeCap, shadeCone, bulbMesh);
+  bulbMesh.position.y = -0.14;
+  shadeInner.add(shadeCap, shadeCone, bulbMesh);
 
-  // Warm #FFB86B non-shadow PointLight + baked wood-sheen glow decal on walnut wood
-  const lampPointLight = new THREE.PointLight(0xffb86b, 14.0, 16.0, 1.5);
-  lampPointLight.position.set(3.72, 1.88, -3.32);
+  // Focused warm amber pool on Print Kiosk face, deckled paper lip & nearby walnut wood
+  const lampTargetWorld = new THREE.Vector3(
+    lampGroup.position.x + lampTargetLocal.x,
+    lampGroup.position.y + lampTargetLocal.y,
+    lampGroup.position.z + lampTargetLocal.z
+  );
+  const lampPointLight = new THREE.PointLight(0xffb86b, 17.5, 10.5, 1.7);
+  lampPointLight.position.set(2.74, 1.56, -2.86);
   root.add(lampPointLight);
 
+  const lampSpotLight = new THREE.SpotLight(0xffb462, 24.0, 9.5, 0.68, 0.85, 1.45);
+  lampSpotLight.position.set(2.86, 1.94, -3.14);
+  lampSpotLight.target.position.copy(lampTargetWorld);
+  root.add(lampSpotLight);
+  root.add(lampSpotLight.target);
+
   const lampGlowDecal = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 5.2),
-    new THREE.MeshBasicMaterial({ map: lampPoolTex, transparent: true, opacity: 0.85, depthWrite: false })
+    new THREE.PlaneGeometry(4.6, 4.2),
+    new THREE.MeshBasicMaterial({ map: lampPoolTex, transparent: true, opacity: 0.96, depthWrite: false })
   );
   lampGlowDecal.rotation.x = -Math.PI / 2;
-  lampGlowDecal.position.set(3.85, 0.003, -3.35);
+  lampGlowDecal.position.set(2.60, 0.003, -2.28);
   lampGlowDecal.renderOrder = 1;
   root.add(lampGlowDecal);
 
@@ -1110,10 +1141,11 @@ export function createRoom3D(THREE, opts = {}) {
   crtWoodShadow.renderOrder = 1;
   crtPcGroup.add(crtWoodShadow);
 
-  const puttyMat = new THREE.MeshStandardMaterial({ color: 0xd9ceba, roughness: 0.84, metalness: 0.05 });
-  const puttyDarkMat = new THREE.MeshStandardMaterial({ color: 0xbfb39d, roughness: 0.88, metalness: 0.05 });
-  const crtBezelMat = new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.56, metalness: 0.14 });
-  const crtScreenMat = new THREE.MeshBasicMaterial({ map: crtBundle.tex, toneMapped: false });
+  // Muted late-night CRT cabinet tones so beige body doesn't steal focus from the warm Printer
+  const puttyMat = new THREE.MeshStandardMaterial({ color: 0x8e8679, roughness: 0.90, metalness: 0.04 });
+  const puttyDarkMat = new THREE.MeshStandardMaterial({ color: 0x746d62, roughness: 0.94, metalness: 0.04 });
+  const crtBezelMat = new THREE.MeshStandardMaterial({ color: 0x1a1e25, roughness: 0.62, metalness: 0.12 });
+  const crtScreenMat = new THREE.MeshBasicMaterial({ map: crtBundle.tex, color: 0xc8d8d0, toneMapped: false });
 
   // Swivel base plate & pedestal neck (Y = 0..0.34)
   const crtBasePlate = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.12, 1.80), puttyDarkMat);
@@ -1188,10 +1220,10 @@ export function createRoom3D(THREE, opts = {}) {
   crtSwitch.position.set(1.08, 0.56, 1.27);
   crtPcGroup.add(crtLed, crtSwitch);
 
-  // Wider soft baked emerald phosphor spill decal on walnut wood & keyboard
+  // Subtle baked emerald phosphor spill decal on walnut wood & keyboard
   const crtPhosphorSpill = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.75, 2.50),
-    new THREE.MeshBasicMaterial({ map: crtSpillTex, transparent: true, opacity: 0.84, depthWrite: false })
+    new THREE.PlaneGeometry(3.45, 2.30),
+    new THREE.MeshBasicMaterial({ map: crtSpillTex, transparent: true, opacity: 0.52, depthWrite: false })
   );
   crtPhosphorSpill.rotation.x = -Math.PI / 2;
   crtPhosphorSpill.position.set(0, 0.0026, 1.98);
@@ -1427,7 +1459,7 @@ export function createRoom3D(THREE, opts = {}) {
     if (next === crtHovered) return;
     crtHovered = next;
     crtBundle.paint(crtHovered);
-    crtPhosphorSpill.material.opacity = crtHovered ? 1.0 : 0.78;
+    crtPhosphorSpill.material.opacity = crtHovered ? 0.78 : 0.52;
     opts.onTextureUpdated?.();
   }
 
@@ -1465,7 +1497,14 @@ export function createRoom3D(THREE, opts = {}) {
       tableY: TABLE_Y,
       floorY: FLOOR_Y,
     },
-    lampPosition: new THREE.Vector3(4.60, 2.0, -4.60),
+    lampPosition: new THREE.Vector3(3.02, 2.04, -3.28),
+    lampInfo: {
+      shadePos: [3.02, 2.04, -3.28],
+      targetWorld: [2.62, 0.58, -2.20],
+      wallBounceIntensity: wallBounceLight.intensity,
+      lampPointIntensity: lampPointLight.intensity,
+      lampSpotIntensity: lampSpotLight.intensity,
+    },
     setCrtHover,
     dispose() {
       const geos = new Set();

@@ -1092,7 +1092,10 @@ export function setupUnifiedScrollRail({
   getTotalTravelPx,
   triggerPrint,
   triggerReturnToPrinter,
+  hasCompletedLoop,
+  triggerReverseLoopToAct5,
   isScratchingFoil,
+  isInspectOpen,
   isAct4Busy,
   isResumeOpen,
   getResumePanState,
@@ -1303,6 +1306,7 @@ export function setupUnifiedScrollRail({
 
   const handleScrollDelta = (dx, dy, target) => {
     if (isFallbackActive?.()) return false;
+    if (isInspectOpen?.()) return true;
     if (isInteractingWith3D()) return false;
     if (Math.abs(dy) < 0.25 && Math.abs(dx) < 0.25) return false;
 
@@ -1311,10 +1315,15 @@ export function setupUnifiedScrollRail({
 
     if (isPrintOrRewindBusy?.()) return true;
 
-    // 1. Act 1 Idle: downward scroll triggers print
+    // 1. Act 1 Idle: downward scroll triggers print; upward scroll after loop glides back to Act 5 Mail
     if (isAct1Idle?.()) {
       if (dy > 24 && performance.now() >= cooldownUntilMs) {
         triggerPrint?.();
+        startCooldown();
+        return true;
+      }
+      if (dy < -24 && hasCompletedLoop?.() && performance.now() >= cooldownUntilMs) {
+        triggerReverseLoopToAct5?.({ instant: Boolean(isReducedMotion?.()) });
         startCooldown();
         return true;
       }

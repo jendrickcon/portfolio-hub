@@ -1,7 +1,7 @@
 // Paper Desk 3D World — Pass 4A Main Surface & Accessibility Controller
 // Connects ONE persistent Three.js warm dark walnut studio & desk world (world-scene.js)
 // with ZERO visible DOM slabs/cards/paper over WebGL:
-// - 100% 3D texture-native Kiosk, Newspaper (live UV foil), Field Notebook (3D tabs, raised Passport & live stamp slam),
+// - 100% 3D texture-native Kiosk, Newspaper (live UV foil), Field Notebook (raised Passport & live stamp slam),
 //   Act 4 (4 colliding/pre-printed wads w/ origami unfold + bigger overhanging wooden clipboard w/ 4 taped papers),
 //   Act 5 (tilted 3D Airmail envelope + inline Copy SVG icon + quarter-fold Résumé), and enlarged 3D CRT workstation.
 // - Invisible (opacity: 0) accessible <button> / <a> hit-targets synced over exact 3D projected coordinates,
@@ -378,19 +378,7 @@ function buildHitTargets() {
     onClick: () => openBook(),
   });
 
-  // Act 3: 3 Physical 3D Bookmark Tabs, Passport Seals, Diary Rows, Corner Curls, Peeking Wads
-  [
-    { spread: 1, label: 'Spread 1: Passport and Diary' },
-    { spread: 2, label: 'Spread 2: UI and Front-End' },
-    { spread: 3, label: 'Spread 3: QA and Systems' },
-  ].forEach((tab) => {
-    registerHitTarget({
-      id: `book-tab-${tab.spread}`,
-      label: tab.label,
-      onClick: () => turnBookSpread(tab.spread),
-    });
-  });
-
+  // Act 3: Passport Seals, Diary Rows, Corner Curls, Peeking Wads
   PASSPORT_STAMPS.forEach((st) => {
     registerHitTarget({
       id: `stamp-${st.id}`,
@@ -1093,6 +1081,35 @@ function triggerReturnToPrinter(opts = {}) {
   return true;
 }
 
+function triggerReverseLoopToAct5(opts = {}) {
+  if (state.fallbackActive) return false;
+  if (world?.triggerReverseLoopToAct5) {
+    world.triggerReverseLoopToAct5({ instant: isReducedMotion(), ...opts });
+  } else {
+    goToStation('contact', opts);
+  }
+  syncScrollRail();
+  announce('Returning backward to Airmail and Résumé');
+  return true;
+}
+
+function hasCompletedLoop() {
+  return Boolean(world?.hasCompletedLoop || world?.getDebugState?.()?.hasCompletedLoop);
+}
+
+function isInspectOpen() {
+  return Boolean(world?.isInspectOpen?.());
+}
+
+function dismissInspect(opts = {}) {
+  if (!world?.dismissInspect) return false;
+  const closed = world.dismissInspect(opts);
+  if (closed !== false) {
+    announce('Closed paper inspect view');
+  }
+  return Boolean(closed);
+}
+
 function setNewspaperScroll(t, opts = {}) {
   const clamped = Math.max(0, Math.min(1, Number(t) || 0));
   state.newspaperScroll = clamped;
@@ -1197,10 +1214,14 @@ function bindGlobalControls() {
     getTotalTravelPx: () => WORLD_TOTAL_TRAVEL_PX,
     triggerPrint: () => triggerPrint(),
     triggerReturnToPrinter: ({ instant }) => triggerReturnToPrinter({ instant }),
+    hasCompletedLoop,
+    triggerReverseLoopToAct5: ({ instant }) => triggerReverseLoopToAct5({ instant }),
     isScratchingFoil: () => Boolean(world?.isScratchingFoil?.()),
+    isInspectOpen,
     isAct4Busy: () =>
       Boolean(
         world?.isAct4Busy?.() ||
+        world?.isInspectOpen?.() ||
         world?.isDraggingWad?.() ||
         world?.isDraggingTapedPaper?.() ||
         state.openWadId ||
@@ -1243,6 +1264,11 @@ function bindGlobalControls() {
       if (state.crtToastOpen) {
         e.preventDefault();
         closeCrtToast();
+        return;
+      }
+      if (isInspectOpen()) {
+        e.preventDefault();
+        dismissInspect();
         return;
       }
       if (state.activeStation === 'scrapbook' && state.openWadId) {
@@ -1339,6 +1365,10 @@ function exposeQaDebugHook() {
     goToStation,
     triggerPrint,
     triggerReturnToPrinter,
+    triggerReverseLoopToAct5,
+    hasCompletedLoop,
+    isInspectOpen,
+    dismissInspect,
     setWorldScroll,
     getWorldScroll: getWorldScrollSnapshot,
     setNewspaperScroll,
@@ -1357,7 +1387,7 @@ function exposeQaDebugHook() {
     copyEmail,
     openCrtToast,
     closeCrtToast,
-    isAct4Busy: () => Boolean(world?.isAct4Busy?.() || state.openWadId),
+    isAct4Busy: () => Boolean(world?.isAct4Busy?.() || isInspectOpen() || state.openWadId),
     getAct5ResumePanState: getResumePanSnapshot,
     panAct5ResumeBy: (dyPx) => world?.panAct5ResumeBy?.(dyPx) ?? null,
     getDetentState: () =>

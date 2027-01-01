@@ -6,9 +6,10 @@
 import { PROFILE } from './desk-data.js';
 
 const TABLE_Y = 0.012;
-const DEFAULT_ANCHOR = { x: 2.35, z: 1.15 };
+const DEFAULT_ANCHOR = { x: 1.38, z: 1.15 };
 const DEFAULT_ROT_Y = -Math.PI / 2; // Aerial screen UP = +X, screen RIGHT = +Z -> flap hinges toward +X!
-const ENV_ROT_Y = -0.12; // Natural tabletop tilt (~-6.9 deg) on the Airmail envelope
+const ENV_ROT_Y = -0.18; // Tactile tabletop tilt peeking bottom striped corner into Act 4 top-left red zone!
+const STACK_BASE_ELEV = 0.036; // Height of 2 slightly askew vintage sealed envelopes underneath Airmail
 const DEFAULT_RESUME_PAN_SPAN_PX = 640;
 
 // Striped airmail envelope dimensions
@@ -18,7 +19,7 @@ const ENV_T = 0.032;
 const FLAP_LEN = 0.56;
 const FLAP_MAX_OPEN_DEG = 176;
 
-// True nested 4-quadrant quarter-fold big readable Résumé (world target: +2.05, +3.65)
+// True nested 4-quadrant quarter-fold big readable Résumé (shifted +X clear of Clipboard top X >= +0.18!)
 const RESUME_W = 2.28;
 const RESUME_H = 2.96;
 const QW = RESUME_W / 2; // 1.14
@@ -26,10 +27,10 @@ const QH = RESUME_H / 2; // 1.48
 const RESUME_GAP_RIGHT = 0.435;
 const RESUME_LEFT_LOCAL_X = ENV_W / 2 + RESUME_GAP_RIGHT; // +1.36
 const RESUME_CENTER_LOCAL_X = RESUME_LEFT_LOCAL_X + QW;   // +2.50 -> world Z = 1.15 + 2.50 = +3.65
-const RESUME_TOP_LOCAL_Z = -1.18;
-const RESUME_CENTER_LOCAL_Z = RESUME_TOP_LOCAL_Z + QH;    // +0.30 -> world X = 2.35 - 0.30 = +2.05
+const RESUME_TOP_LOCAL_Z = -1.80;                         // bottom localZ = +1.16 -> world X = 1.38 - 1.16 = +0.22!
+const RESUME_CENTER_LOCAL_Z = RESUME_TOP_LOCAL_Z + QH;    // -0.32 -> world X = 1.38 + 0.32 = +1.70
 
-// Choreographed timings (ms)
+// Choreographed timings (ms) — smooth refold totals ~580ms (520..620ms band)
 const FLAP_OPEN_MS = 480;
 const FLAP_CLOSE_MS = 420;
 const PEEK_DELAY_AFTER_90_MS = 260;
@@ -37,9 +38,9 @@ const PEEK_SLIDE_MS = 340;
 const SLIDE_OUT_MS = 360;
 const UNFOLD_X_MS = 480;
 const UNFOLD_Y_MS = 540;
-const REFOLD_Y_MS = 380;
-const REFOLD_X_MS = 360;
-const REFOLD_SLIDE_MS = 320;
+const REFOLD_Y_MS = 210;
+const REFOLD_X_MS = 200;
+const REFOLD_SLIDE_MS = 170;
 const NUDGE_MS = 260;
 
 const FOLD_MAX_DEG = 178;
@@ -519,6 +520,74 @@ function createFlapInnerTexture(THREE) {
   return tex;
 }
 
+function createUnderEnvelopeTexture(THREE, variant = 'kraft') {
+  const W = 512;
+  const H = 344;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  const isKraft = variant === 'kraft';
+  ctx.fillStyle = isKraft ? '#C3A278' : '#E9DFC9';
+  ctx.fillRect(0, 0, W, H);
+
+  let seed = isKraft ? 19231 : 78113;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = i % 2 === 0
+      ? (isKraft ? 'rgba(72, 46, 20, 0.08)' : 'rgba(98, 78, 52, 0.04)')
+      : 'rgba(255, 250, 238, 0.08)';
+    ctx.fillRect(rand() * W, rand() * H, 1.5 + rand() * 3.5, 1.4);
+  }
+
+  // Folded triangular flap crease seams
+  ctx.strokeStyle = isKraft ? 'rgba(66, 44, 22, 0.36)' : 'rgba(84, 68, 48, 0.24)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W / 2, H * 0.54);
+  ctx.lineTo(W, 0);
+  ctx.stroke();
+
+  // Inner subtle edge vignette
+  ctx.strokeStyle = isKraft ? 'rgba(54, 34, 14, 0.28)' : 'rgba(74, 58, 38, 0.18)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
+
+  if (isKraft) {
+    // Classic wax seal & faint string stamp
+    ctx.fillStyle = '#8A2A24';
+    ctx.beginPath();
+    ctx.arc(W / 2, H * 0.54, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 236, 214, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(W / 2, H * 0.54, 15, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // Vintage cream postage border + cobalt cancellation stripe
+    ctx.strokeStyle = 'rgba(31, 75, 143, 0.42)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(W - 92, 24, 66, 80);
+    ctx.fillStyle = 'rgba(184, 50, 42, 0.72)';
+    ctx.fillRect(W - 82, 34, 46, 60);
+    ctx.fillStyle = 'rgba(31, 75, 143, 0.65)';
+    ctx.font = '700 18px "IBM Plex Mono", Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('MANILA · ARCHIVE', 28, H - 28);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function createCottonPaperBackTexture(THREE) {
   const s = 256;
   const c = document.createElement('canvas');
@@ -770,10 +839,67 @@ export function createAct5Props3D(THREE, opts = {}) {
   root.rotation.y = opts.rotationY ?? DEFAULT_ROT_Y;
 
   // ---------------------------------------------------------------------------
-  // 1. Real 3D Striped Hinged Airmail Envelope (tilted ENV_ROT_Y = -0.12 rad!)
+  // 1. Messy Tactile 3-Envelope Stack (2 askew vintage kraft/cream sealed letters
+  //    underneath + main striped hinged Airmail Envelope right on top!)
   // ---------------------------------------------------------------------------
+  const mailStackGroup = new THREE.Group();
+  mailStackGroup.name = 'act5-mail-stack-under-group';
+  root.add(mailStackGroup);
+
+  const kraftTex = createUnderEnvelopeTexture(THREE, 'kraft');
+  const creamTex = createUnderEnvelopeTexture(THREE, 'cream');
+  ownedTextures.push(kraftTex, creamTex);
+
+  const underShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTex,
+    color: 0x090604,
+    transparent: true,
+    opacity: 0.76,
+    depthWrite: false,
+  });
+
+  // Envelope #1 (Bottom): vintage sealed kraft letter, tilted +0.21 rad
+  const kraftGroup = new THREE.Group();
+  kraftGroup.name = 'act5-under-envelope-kraft';
+  kraftGroup.position.set(0.16, TABLE_Y, -0.10);
+  kraftGroup.rotation.y = 0.21;
+  const kraftShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 1.54), underShadowMat);
+  kraftShadow.rotation.x = -Math.PI / 2;
+  kraftShadow.position.set(0.02, -0.008, 0.025);
+  kraftShadow.renderOrder = 0;
+  const kraftSideMat = new THREE.MeshStandardMaterial({ color: 0xA8885F, roughness: 0.94, metalness: 0.0 });
+  const kraftTopMat = new THREE.MeshStandardMaterial({ map: kraftTex, roughness: 0.92, metalness: 0.0 });
+  const kraftMesh = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.018, 1.32), [
+    kraftSideMat, kraftSideMat, kraftTopMat, kraftSideMat, kraftSideMat, kraftSideMat,
+  ]);
+  kraftMesh.position.set(0, 0.009, 0);
+  kraftMesh.userData = { propId: 'contact', part: 'envelope', layer: 'kraft' };
+  kraftGroup.add(kraftShadow, kraftMesh);
+  mailStackGroup.add(kraftGroup);
+
+  // Envelope #2 (Middle): slightly askew vintage cream archive letter, tilted -0.32 rad
+  const creamGroup = new THREE.Group();
+  creamGroup.name = 'act5-under-envelope-cream';
+  creamGroup.position.set(-0.14, TABLE_Y + 0.018, 0.16);
+  creamGroup.rotation.y = -0.32;
+  const creamShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.06, 1.48), underShadowMat);
+  creamShadow.rotation.x = -Math.PI / 2;
+  creamShadow.position.set(0.02, -0.006, 0.022);
+  creamShadow.renderOrder = 1;
+  const creamSideMat = new THREE.MeshStandardMaterial({ color: 0xD2C6AE, roughness: 0.92, metalness: 0.0 });
+  const creamTopMat = new THREE.MeshStandardMaterial({ map: creamTex, roughness: 0.90, metalness: 0.0 });
+  const creamMesh = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.018, 1.26), [
+    creamSideMat, creamSideMat, creamTopMat, creamSideMat, creamSideMat, creamSideMat,
+  ]);
+  creamMesh.position.set(0, 0.009, 0);
+  creamMesh.userData = { propId: 'contact', part: 'envelope', layer: 'cream' };
+  creamGroup.add(creamShadow, creamMesh);
+  mailStackGroup.add(creamGroup);
+
+  // Envelope #3 (Top): Main Striped Hinged Airmail Envelope (tilted ENV_ROT_Y = -0.18 rad!)
   const envTiltGroup = new THREE.Group();
   envTiltGroup.name = 'act5-envelope-tilt-group';
+  envTiltGroup.position.y = STACK_BASE_ELEV;
   envTiltGroup.rotation.y = envRotY;
   root.add(envTiltGroup);
 
@@ -785,16 +911,16 @@ export function createAct5Props3D(THREE, opts = {}) {
     map: contactShadowTex,
     color: 0x090604,
     transparent: true,
-    opacity: 0.74,
+    opacity: 0.56,
     depthWrite: false,
   });
   const envShadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(ENV_W + 0.30, ENV_D + 0.30),
+    new THREE.PlaneGeometry(ENV_W + 0.24, ENV_D + 0.24),
     envShadowMat
   );
   envShadowMesh.rotation.x = -Math.PI / 2;
-  envShadowMesh.position.set(0.02, TABLE_Y - 0.009, 0.022);
-  envShadowMesh.renderOrder = 1;
+  envShadowMesh.position.set(0.02, TABLE_Y - 0.004, 0.022);
+  envShadowMesh.renderOrder = 2;
   nudgeGroup.add(envShadowMesh);
 
   const envBackMat = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.92, metalness: 0.0 });
@@ -875,7 +1001,7 @@ export function createAct5Props3D(THREE, opts = {}) {
 
   flapPivot.add(flapMesh, flapInnerMesh);
 
-  const envelopeClickMeshes = [envBodyMesh, flapMesh, flapInnerMesh, envBackMesh];
+  const envelopeClickMeshes = [envBodyMesh, flapMesh, flapInnerMesh, envBackMesh, kraftMesh, creamMesh];
 
   // ---------------------------------------------------------------------------
   // 2. True Nested 3D 4-Quadrant Quarter-Fold Big Readable Résumé (2.28 x 2.96)
@@ -1017,6 +1143,14 @@ export function createAct5Props3D(THREE, opts = {}) {
   let resumePanProgress = 0;
   let textureVersion = 1;
   let nudgeElapsedMs = -1;
+  let refoldResolvers = [];
+
+  function resolveRefoldWaiters() {
+    if (refoldResolvers.length === 0) return;
+    const list = refoldResolvers;
+    refoldResolvers = [];
+    list.forEach((fn) => fn());
+  }
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     document.fonts.ready
@@ -1072,7 +1206,7 @@ export function createAct5Props3D(THREE, opts = {}) {
     const curPacketCenterX = lerp(pocketCenterX, unfoldPacketCenterX, slideT);
     const curPacketCenterZ = lerp(pocketCenterZ, unfoldPacketCenterZ, slideT);
 
-    const pocketY = TABLE_Y + 0.010;
+    const pocketY = TABLE_Y + STACK_BASE_ELEV + 0.010;
     const tableY = TABLE_Y + 0.004;
     const slideArcLift = Math.sin(Math.PI * slideT) * 0.085;
     const curY = lerp(pocketY, tableY, slideT) + slideArcLift;
@@ -1332,6 +1466,7 @@ export function createAct5Props3D(THREE, opts = {}) {
   }
 
   function unfoldResume({ instant = false } = {}) {
+    resolveRefoldWaiters();
     envelopeOpen = true;
     flapTarget = 1;
     resumeTarget = 'unfolded';
@@ -1386,15 +1521,39 @@ export function createAct5Props3D(THREE, opts = {}) {
       applyFlapPose();
       applyResumePose();
       emitStateChange();
+      resolveRefoldWaiters();
       onDirty?.();
       return;
     }
 
-    if (resumeStage === 'unfolded') {
-      resumeStage = 'unfoldY';
+    if (resumeStage === 'unfolded' || resumeStage === 'unfoldY') {
+      resumeStage = 'refoldY';
+    } else if (resumeStage === 'unfoldX') {
+      resumeStage = 'refoldX';
+    } else if (resumeStage === 'sliding') {
+      resumeStage = 'refoldSlide';
     }
     emitStateChange();
     onDirty?.();
+  }
+
+  function refoldSmooth() {
+    resumePanProgress = 0;
+    if (
+      isReducedMotion() ||
+      resumeStage === 'hidden' ||
+      resumeStage === 'peeking' ||
+      (unfoldYProgress <= 0 && unfoldXProgress <= 0 && slideProgress <= 0)
+    ) {
+      if (isReducedMotion() && resumeStage !== 'hidden' && resumeStage !== 'peeking') {
+        refoldResume({ instant: true });
+      }
+      return Promise.resolve(resumeStage);
+    }
+    refoldResume({ instant: false });
+    return new Promise((resolve) => {
+      refoldResolvers.push(() => resolve(resumeStage));
+    });
   }
 
   function isResumeOpenFn() {
@@ -1562,29 +1721,41 @@ export function createAct5Props3D(THREE, opts = {}) {
           }
         }
       } else if (resumeTarget === 'peeking') {
-        if (resumeStage === 'unfolded' || resumeStage === 'unfoldY') {
-          resumeStage = 'unfoldY';
+        if (resumeStage === 'unfolded' || resumeStage === 'unfoldY' || resumeStage === 'refoldY') {
+          if (resumeStage !== 'refoldY') {
+            resumeStage = 'refoldY';
+            stageChanged = true;
+          }
           unfoldYProgress = rm ? 0 : Math.max(0, unfoldYProgress - dtMs / REFOLD_Y_MS);
           if (unfoldYProgress <= 0) {
             unfoldYProgress = 0;
-            resumeStage = 'unfoldX';
+            resumeStage = unfoldXProgress > 0 ? 'refoldX' : slideProgress > 0 ? 'refoldSlide' : 'peeking';
             stageChanged = true;
           }
           anyActive = true;
-        } else if (resumeStage === 'unfoldX') {
+        } else if (resumeStage === 'unfoldX' || resumeStage === 'refoldX') {
+          if (resumeStage !== 'refoldX') {
+            resumeStage = 'refoldX';
+            stageChanged = true;
+          }
           unfoldXProgress = rm ? 0 : Math.max(0, unfoldXProgress - dtMs / REFOLD_X_MS);
           if (unfoldXProgress <= 0) {
             unfoldXProgress = 0;
-            resumeStage = 'sliding';
+            resumeStage = slideProgress > 0 ? 'refoldSlide' : 'peeking';
             stageChanged = true;
           }
           anyActive = true;
-        } else if (resumeStage === 'sliding') {
+        } else if (resumeStage === 'sliding' || resumeStage === 'refoldSlide') {
+          if (resumeStage !== 'refoldSlide') {
+            resumeStage = 'refoldSlide';
+            stageChanged = true;
+          }
           slideProgress = rm ? 0 : Math.max(0, slideProgress - dtMs / REFOLD_SLIDE_MS);
           if (slideProgress <= 0) {
             slideProgress = 0;
             resumeStage = 'peeking';
             stageChanged = true;
+            resolveRefoldWaiters();
           } else {
             anyActive = true;
           }
@@ -1593,15 +1764,18 @@ export function createAct5Props3D(THREE, opts = {}) {
     } else if (resumeTarget === 'hidden') {
       if (unfoldYProgress > 0) {
         unfoldYProgress = rm ? 0 : Math.max(0, unfoldYProgress - dtMs / REFOLD_Y_MS);
-        resumeStage = 'unfoldY';
+        if (resumeStage !== 'refoldY') stageChanged = true;
+        resumeStage = 'refoldY';
         anyActive = true;
       } else if (unfoldXProgress > 0) {
         unfoldXProgress = rm ? 0 : Math.max(0, unfoldXProgress - dtMs / REFOLD_X_MS);
-        resumeStage = 'unfoldX';
+        if (resumeStage !== 'refoldX') stageChanged = true;
+        resumeStage = 'refoldX';
         anyActive = true;
       } else if (slideProgress > 0) {
         slideProgress = rm ? 0 : Math.max(0, slideProgress - dtMs / REFOLD_SLIDE_MS);
-        resumeStage = 'sliding';
+        if (resumeStage !== 'refoldSlide') stageChanged = true;
+        resumeStage = 'refoldSlide';
         anyActive = true;
       } else if (resumePeekProgress > 0) {
         resumePeekProgress = rm ? 0 : Math.max(0, resumePeekProgress - dtMs / PEEK_SLIDE_MS);
@@ -1611,11 +1785,13 @@ export function createAct5Props3D(THREE, opts = {}) {
           flapPassed90 = false;
           peekDelayElapsedMs = 0;
           stageChanged = true;
+          resolveRefoldWaiters();
         }
         anyActive = true;
       } else if (resumeStage !== 'hidden') {
         resumeStage = 'hidden';
         stageChanged = true;
+        resolveRefoldWaiters();
       }
     }
 
@@ -1702,6 +1878,8 @@ export function createAct5Props3D(THREE, opts = {}) {
       envelopeOpen,
       envRotY,
       envelopeRotY: envRotY,
+      envelopeStackCount: 3,
+      mailStackLayers: ['kraft', 'cream', 'airmail'],
       flapAngleDeg,
       resumeStage,
       isResumeOpen: isResumeOpenFn(),
@@ -1779,8 +1957,17 @@ export function createAct5Props3D(THREE, opts = {}) {
     closeEnvelope,
     unfoldResume,
     refoldResume,
+    refoldSmooth,
     setEmailCopied,
     nudgeEnvelope,
+    mailStackMeshes: [kraftMesh, creamMesh, envBodyMesh],
+    getMailStackObb: () => ({
+      cx: anchorX,
+      cz: anchorZ,
+      halfX: 0.78, // along world X (~ENV_D/2 + askew slack)
+      halfZ: 1.08, // along world Z (~ENV_W/2 + askew slack)
+      rotY: envRotY,
+    }),
     update,
     getDebugState,
     dispose,

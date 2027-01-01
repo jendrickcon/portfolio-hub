@@ -510,9 +510,9 @@ export function buildKioskRig(THREE, opts = {}) {
   collarMesh.position.set(0, 0.442, 0.0);
   machineGroup.add(collarMesh);
 
-  // Wide front broadsheet print mouth
-  const mouthFrameShape = roundedRectShape(THREE, 2.66, 0.184, 0.024);
-  mouthFrameShape.holes.push(roundedRectShape(THREE, 2.56, 0.110, 0.012));
+  // Wide front broadsheet print mouth (generously clears PAPER_W = 2.38 with zero bracket clipping!)
+  const mouthFrameShape = roundedRectShape(THREE, 2.74, 0.196, 0.024);
+  mouthFrameShape.holes.push(roundedRectShape(THREE, 2.62, 0.124, 0.012));
   const mouthFrameGeo = new THREE.ExtrudeGeometry(mouthFrameShape, {
     depth: 0.040,
     bevelEnabled: true,
@@ -526,30 +526,30 @@ export function buildKioskRig(THREE, opts = {}) {
   machineGroup.add(mouthFrame);
 
   // Recessed throat cavity
-  const throatMesh = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.106, 0.14), cavityMat);
+  const throatMesh = new THREE.Mesh(new THREE.BoxGeometry(2.61, 0.120, 0.14), cavityMat);
   throatMesh.position.set(0, 0.22, 0.375);
   machineGroup.add(throatMesh);
 
   // Ribbed feed rollers
-  const rollerGeo = new THREE.CylinderGeometry(0.029, 0.029, 2.52, 18);
+  const rollerGeo = new THREE.CylinderGeometry(0.027, 0.027, 2.58, 18);
   rollerGeo.rotateZ(Math.PI / 2);
   const topRoller = new THREE.Mesh(rollerGeo, rollerMat);
-  topRoller.position.set(0, 0.252, 0.454);
+  topRoller.position.set(0, 0.258, 0.454);
   machineGroup.add(topRoller);
 
   const botRoller = new THREE.Mesh(rollerGeo, rollerMat);
-  botRoller.position.set(0, 0.186, 0.450);
+  botRoller.position.set(0, 0.180, 0.450);
   machineGroup.add(botRoller);
 
-  // Brushed metallic tear bar & angled lower tray lip
-  const tearBarMesh = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.015, 0.046), tearBarMat);
-  tearBarMesh.position.set(0, 0.278, 0.474);
+  // Brushed metallic tear bar & angled lower tray lip (clears emerging top of broadsheet cleanly)
+  const tearBarMesh = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.014, 0.046), tearBarMat);
+  tearBarMesh.position.set(0, 0.286, 0.474);
   tearBarMesh.rotation.x = 0.24;
   machineGroup.add(tearBarMesh);
 
-  const trayLip = new THREE.Mesh(new THREE.BoxGeometry(2.60, 0.016, 0.155), puttyMat);
-  trayLip.position.set(0, 0.145, 0.505);
-  trayLip.rotation.x = 0.12;
+  const trayLip = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.014, 0.150), puttyMat);
+  trayLip.position.set(0, 0.138, 0.506);
+  trayLip.rotation.x = 0.14;
   machineGroup.add(trayLip);
 
   const slotShadeMat = new THREE.MeshBasicMaterial({
@@ -558,8 +558,8 @@ export function buildKioskRig(THREE, opts = {}) {
     opacity: 0.42,
     depthWrite: false,
   });
-  const slotShade = new THREE.Mesh(new THREE.PlaneGeometry(2.52, 0.024), slotShadeMat);
-  slotShade.position.set(0, 0.260, 0.464);
+  const slotShade = new THREE.Mesh(new THREE.PlaneGeometry(2.58, 0.022), slotShadeMat);
+  slotShade.position.set(0, 0.264, 0.464);
   machineGroup.add(slotShade);
 
   // Right-cheek hardware control cluster: chamfered collar, beveled red press button, status LED
@@ -867,9 +867,10 @@ export function buildKioskRig(THREE, opts = {}) {
       botRoller.rotation.x -= deltaRad;
       rollerTex.offset.y += deltaRad * 0.14;
     },
-    setIdleTilt(rx, ry) {
-      machineGroup.rotation.x = rx;
-      machineGroup.rotation.y = ry;
+    setIdleTilt() {
+      // Pass 4B: Heavy Print Kiosk sits 100% planted and rock-solid — zero cursor-follow tilt!
+      machineGroup.rotation.x = 0;
+      machineGroup.rotation.y = 0;
     },
     setVibration(yOffset) {
       machineGroup.position.y = yOffset;

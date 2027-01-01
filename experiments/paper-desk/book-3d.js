@@ -1,25 +1,22 @@
 // Station 03 — 100% Zero-Pop 3D Hardcover Field Notebook ("ENUHRI PRESS · FIELD NOTEBOOK")
-// Pass 4A: True hardcover overhang (COVER 2.12x2.86 vs PAGE 1.92x2.54 -> 0.16 top/bottom/fore-edge, 0.04 gutter),
-// single left-side page surface mounted inside frontCoverPivot (zero insideFrontFace vs leftBlockMesh fighting),
-// continuous thickness transfer across (openProgress, leaf1T, leaf2T) with zero settle twitch,
-// darker heavily-aged RAISED 3D physical Passport card (+0.015 above Page 1, tilted -0.8 deg) with 4 vintage
-// corner photo-mount pockets & baked shadow, 3 die-cut trapezoidal archival paper divider tabs (clear of spine),
-// 1280x1700 per-page high-contrast ink canvases, crisp ~240ms physical rubber-stamp slam animation on Diary,
-// and static 3D vintage wooden-handle rubber stamper + tin ink pad resting beside the right fore-edge.
+// Pass 4B: Zero top bookmark tabs (pure uncluttered hardcover silhouette), no Passport seal selection halo,
+// dedicated 3D dropping/squishing/biking ink-stamp mesh on right Diary page (380ms),
+// GUTTER_INSET = 0 so left block, right block, and 40-seg turning leaf hinge strictly at x = 0.000
+// with a continuous physical stitched center binding valley strip (zero gap, zero landing twitch).
 // Exports: turnLeaf(geometry, progress), createBook3D(THREE, opts)
 
-import { PROFILE, PASSPORT_STAMPS, NOTEBOOK_PAGES, NOTEBOOK_BOOKMARKS } from './desk-data.js';
+import { PROFILE, PASSPORT_STAMPS, NOTEBOOK_PAGES } from './desk-data.js';
 
 const TABLE_Y = 0.012;
 const DEFAULT_BOOK_POS = { x: -2.55, y: TABLE_Y + 0.018, z: -0.35 };
 const DEFAULT_BOOK_ROT_Y = (-Math.PI / 2) - (22.5 * Math.PI) / 180;
 
-// True physical hardcover squares overhang: 0.16 top, 0.16 bottom, 0.16 fore-edge, 0.04 gutter inset
+// True physical hardcover squares overhang: 0.16 top, 0.16 bottom, 0.16 fore-edge, strict 0.000 gutter hinge
 const PAGE_W = 1.92;
 const PAGE_H = 2.54;
 const COVER_W = 2.12;
 const COVER_H = 2.86;
-const GUTTER_INSET = 0.04;
+const GUTTER_INSET = 0;
 const COVER_T = 0.052;
 const TOTAL_STACK = 0.21;
 const THICK_CLOSED_LEFT = 0.010;
@@ -31,16 +28,12 @@ const PASSPORT_CARD_DEPTH = 0.016;
 const PASSPORT_CARD_Z = 0.015;
 const PASSPORT_TILT_RAD = (-0.8 * Math.PI) / 180;
 
-// Die-cut trapezoidal archival cardstock divider tabs (clear of spine barrel: slotX - baseHW >= 0.44)
-const TAB_BASE_W = 0.48;
-const TAB_TOP_W = 0.36;
-const TAB_HEIGHT = 0.50;
-const TAB_DEPTH = 0.006;
-const TAB_Y_CENTER = PAGE_H / 2 + 0.12; // Bottom 1.14 tucked inside top edge (1.27), top 1.64 protruding 0.21 past cover (1.43)
-const TAB_SLOTS_X = [0.68, 1.18, 1.68]; // Spans [0.44..0.92], [0.94..1.42], [1.44..1.92] — strictly clear of spine!
-
-// Rubber-stamp slam animation duration (ms)
-const STAMP_SLAM_MS = 240;
+// Dedicated 3D rubber-stamp slam animation (ms): 0..160 drop, 160..270 squish + ink ring, 270..380 bake & fade ring
+const STAMP_SLAM_MS = 380;
+const STAMP_DROP_MS = 160;
+const STAMP_SQUISH_END_MS = 270;
+const STAMP_START_Z = 0.34;
+const STAMP_LAND_Z = 0.005;
 
 // Per-page high-resolution canvas dimensions (2560x1700 full spread)
 const PAGE_CANVAS_W = 1280;
@@ -341,137 +334,131 @@ function createWoodGrainTexture(THREE, baseHex = '#623821', darkHex = '#3E2012',
 }
 
 // =============================================================================
-// Die-Cut Trapezoidal Archival Cardstock Divider Tabs (0.006 depth, sloped shoulders)
+// Continuous Stitched Center Binding Valley Texture & 3D Stamp Mesh Helpers
 // =============================================================================
 
-function createTrapezoidalTabGeometry(THREE, baseW, topW, h, depth) {
-  const bhw = baseW / 2;
-  const thw = topW / 2;
-  const hh = h / 2;
-  const r = 0.026;
-  const shoulderY = hh - 0.28; // Lower rectangular insertion band stays straight behind page edge
+function createSpineValleyTexture(THREE) {
+  const W = 96;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
 
-  const shape = new THREE.Shape();
-  shape.moveTo(-bhw, -hh);
-  shape.lineTo(bhw, -hh);
-  shape.lineTo(bhw, shoulderY);
-  shape.lineTo(thw + r * 0.4, hh - r);
-  shape.quadraticCurveTo(thw, hh, thw - r, hh);
-  shape.lineTo(-thw + r, hh);
-  shape.quadraticCurveTo(-thw, hh, -thw - r * 0.4, hh - r);
-  shape.lineTo(-bhw, shoulderY);
-  shape.closePath();
+  // Cream gutter crease bridging x in [-0.038, +0.038] with soft center shadow
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0.0, 'rgba(250, 245, 233, 0.0)');
+  g.addColorStop(0.16, 'rgba(232, 224, 206, 0.72)');
+  g.addColorStop(0.36, 'rgba(92, 74, 52, 0.26)');
+  g.addColorStop(0.50, 'rgba(32, 22, 14, 0.54)');
+  g.addColorStop(0.64, 'rgba(92, 74, 52, 0.26)');
+  g.addColorStop(0.84, 'rgba(232, 224, 206, 0.72)');
+  g.addColorStop(1.0, 'rgba(250, 245, 233, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 
-  const bevelT = 0.001;
-  const coreDepth = Math.max(0.003, depth - bevelT * 2);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: coreDepth,
-    bevelEnabled: true,
-    bevelThickness: bevelT,
-    bevelSize: 0.001,
-    bevelSegments: 1,
-    curveSegments: 6,
+  // Subtle stitched signature linen thread knots down center crease x = W/2
+  const stitchYs = [52, 128, 256, 384, 460];
+  ctx.strokeStyle = 'rgba(245, 236, 214, 0.68)';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  stitchYs.forEach((sy) => {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, sy - 14);
+    ctx.lineTo(W * 0.5, sy + 14);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(22, 14, 8, 0.55)';
+    ctx.beginPath();
+    ctx.arc(W * 0.5, sy - 15, 2.2, 0, Math.PI * 2);
+    ctx.arc(W * 0.5, sy + 15, 2.2, 0, Math.PI * 2);
+    ctx.fill();
   });
-  geo.translate(0, 0, -coreDepth / 2);
-  geo.computeVertexNormals();
-  // Normalize front/back UVs to [0..1]; flip back-face (-Z) U horizontally so flipped left-stack tabs read unmirrored!
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const px = pos.getX(i);
-    const py = pos.getY(i);
-    const nz = norm.getZ(i);
-    const u = clamp01((px + bhw) / baseW);
-    const v = clamp01((py + hh) / h);
-    uv.setXY(i, nz < -0.5 ? 1 - u : u, v);
-  }
-  uv.needsUpdate = true;
-  geo.computeBoundingSphere();
-  return { geo, shape };
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
-function createArchivalTabBundle(THREE, label, hexColor, maxAniso) {
+function createFloatingStampCanvasBundle(THREE, maxAniso) {
   const W = 512;
-  const H = 512;
+  const H = 256;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAniso;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = Math.min(8, maxAniso);
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
 
-  function paint(active = false) {
-    ctx.fillStyle = hexColor;
-    ctx.fillRect(0, 0, W, H);
+  function paint(stampObj, dateLabel) {
+    ctx.clearRect(0, 0, W, H);
+    const isPending = stampObj?.status === 'pending';
+    const col = isPending ? '#8F4F06' : '#15583B';
+    const fillCol = isPending ? 'rgba(143, 79, 6, 0.10)' : 'rgba(21, 88, 59, 0.10)';
 
-    // Subtle dyed cardstock vertical gradient (sun-warmed top edge -> deeper base near page slot)
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0.0, 'rgba(255, 244, 224, 0.16)');
-    g.addColorStop(0.32, 'rgba(255, 244, 224, 0.04)');
-    g.addColorStop(0.58, 'rgba(12, 8, 6, 0.18)');
-    g.addColorStop(1.0, 'rgba(8, 6, 4, 0.34)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
 
-    // Authentic fibrous cardstock tooth & speckling
-    for (let i = 0; i < 1100; i++) {
-      const fx = (i * 197 + 13) % W;
-      const fy = (i * 131 + 29) % H;
-      ctx.fillStyle = i % 3 === 0
-        ? 'rgba(245, 232, 206, 0.065)'
-        : i % 3 === 1
-          ? 'rgba(16, 10, 6, 0.095)'
-          : 'rgba(235, 220, 195, 0.04)';
-      ctx.fillRect(fx, fy, (i % 4) + 1.2, 1.4);
-    }
+    ctx.fillStyle = fillCol;
+    roundRectPath(ctx, -210, -100, 420, 200, 20);
+    ctx.fill();
 
-    // Horizontal fold crease & page-edge shadow line where tab emerges past cover rim (y ≈ 42% from top)
-    const creaseY = Math.round(H * 0.42);
-    ctx.fillStyle = 'rgba(255, 242, 218, 0.22)';
-    ctx.fillRect(0, creaseY - 2, W, 2);
-    ctx.fillStyle = 'rgba(10, 6, 4, 0.28)';
-    ctx.fillRect(0, creaseY, W, 5);
-
-    // Inked edge wear along upper trapezoid rim
-    ctx.strokeStyle = active ? 'rgba(239, 230, 212, 0.72)' : 'rgba(24, 18, 12, 0.36)';
-    ctx.lineWidth = active ? 8 : 5;
-    ctx.beginPath();
-    ctx.moveTo(64, 12);
-    ctx.lineTo(W - 64, 12);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 9;
+    roundRectPath(ctx, -210, -100, 420, 200, 20);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    roundRectPath(ctx, -192, -82, 384, 164, 14);
     ctx.stroke();
 
-    // Soft double ruled stamped badge border lowered & centered in exposed upper trapezoid (y: 70..196, above cover crease 215)
-    if (active) {
-      ctx.fillStyle = 'rgba(239, 230, 212, 0.16)';
-      roundRectPath(ctx, 64, 70, W - 128, 124, 10);
-      ctx.fill();
-      ctx.strokeStyle = '#EFE6D4';
-      ctx.lineWidth = 4.5;
-      roundRectPath(ctx, 64, 70, W - 128, 124, 10);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = 'rgba(239, 230, 212, 0.34)';
-      ctx.lineWidth = 2.8;
-      roundRectPath(ctx, 68, 74, W - 136, 118, 8);
-      ctx.stroke();
-    }
-
-    // Vintage stamped warm cream monospace lettering centered cleanly inside exposed trapezoid
-    ctx.fillStyle = '#EFE6D4';
-    ctx.font = '700 38px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillStyle = col;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, W / 2, 134);
+    ctx.font = '700 48px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(isPending ? 'PENDING' : 'PASSED', 0, -40);
 
+    if (isPending) {
+      ctx.font = '700 32px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText('IN PROGRESS', 0, 4);
+      ctx.font = '700 34px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText(dateLabel || formatTodaySealDate(), 0, 49);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-132, 12);
+      ctx.bezierCurveTo(-80, -20, -40, 28, -6, 0);
+      ctx.bezierCurveTo(30, -24, 70, 20, 138, -4);
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.font = '700 36px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText(stampObj?.verifiedDate || 'VERIFIED', 0, 52);
+    }
+    ctx.restore();
     tex.needsUpdate = true;
   }
 
-  paint(false);
   return { tex, paint };
+}
+
+function createStampImpactRingTex(THREE) {
+  const W = 256;
+  const H = 160;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 10;
+  roundRectPath(ctx, 18, 18, W - 36, H - 36, 18);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
 }
 
 // =============================================================================
@@ -813,15 +800,8 @@ function createPassportCardTextureBundle(THREE, maxAniso) {
       ctx.save();
       ctx.translate(lay.cx, lay.cy);
 
-      if (isSelected) {
-        ctx.fillStyle = 'rgba(248, 236, 206, 0.52)';
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(lay.hw, lay.hh) + 14, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
       ctx.rotate(((st.tilt || 0) * Math.PI) / 180);
-      ctx.globalAlpha = isSelected || isVerified ? 0.98 : Math.min(0.94, (st.opacity || 0.86) + 0.08);
+      ctx.globalAlpha = isVerified ? 0.96 : Math.min(0.94, (st.opacity || 0.86) + 0.08);
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       ctx.lineWidth = 7;
@@ -1129,8 +1109,8 @@ function createPageCanvasSet(THREE, maxAniso) {
     tex.needsUpdate = true;
   }
 
-  // Page 2: Journey Diary with crisp 1280x1700 high-contrast ink & physical stamp-slam animation!
-  function paintPage2(verifiedSet = new Set(), selectedId = null, slamAnim = null) {
+  // Page 2: Journey Diary with crisp 1280x1700 high-contrast ink (live stamp slam runs as real 3D mesh!)
+  function paintPage2(verifiedSet = new Set(), selectedId = null, hideStampId = null) {
     const { ctx, tex } = pages[1];
     paintPaperBase(ctx, W, H, { isLeft: false, grid: true });
 
@@ -1161,7 +1141,7 @@ function createPageCanvasSet(THREE, maxAniso) {
     PASSPORT_STAMPS.forEach((st, idx) => {
       const y = 204 + idx * 268;
       const isSelected = selectedId === st.id;
-      const isVerified = verifiedSet.has(st.id);
+      const isVerified = verifiedSet.has(st.id) && hideStampId !== st.id;
 
       if (isSelected) {
         ctx.fillStyle = 'rgba(26, 68, 148, 0.085)';
@@ -1190,55 +1170,9 @@ function createPageCanvasSet(THREE, maxAniso) {
         const isPending = st.status === 'pending';
         const col = isPending ? '#8F4F06' : '#15583B';
 
-        // Compute ~240ms rubber-stamp slam transform for the active slammed entry
-        let slamScale = 1.0;
-        let slamAlpha = 1.0;
-        let slamRotOff = 0.0;
-        let pulseRatio = 0;
-
-        if (slamAnim && slamAnim.id === st.id && slamAnim.active) {
-          const u = clamp01(slamAnim.u);
-          if (u < 0.50) {
-            const k = u / 0.50;
-            const e = k * k;
-            slamScale = lerp(1.55, 0.96, e);
-            slamAlpha = lerp(0.15, 1.0, Math.min(1, k * 1.25));
-            slamRotOff = lerp(0.16, -0.02, e);
-          } else {
-            const k = (u - 0.50) / 0.50;
-            // Crisp tactile settle 0.96 -> 1.015 -> 1.00
-            slamScale = k < 0.45
-              ? lerp(0.96, 1.015, k / 0.45)
-              : lerp(1.015, 1.00, (k - 0.45) / 0.55);
-            slamAlpha = 1.0;
-            slamRotOff = lerp(-0.02, 0, easeOutCubic(k));
-          }
-          if (u >= 0.40) {
-            pulseRatio = (u - 0.40) / 0.60;
-          }
-        }
-
-        // Ink-impact shockwave halo pulse upon landing
-        if (pulseRatio > 0 && pulseRatio < 1) {
-          ctx.save();
-          ctx.translate(rx + slotW / 2, ry + slotH / 2);
-          ctx.rotate(isPending ? 0.05 : -0.07);
-          const pAlpha = (1 - pulseRatio) * 0.42;
-          const pGrow = pulseRatio * 24;
-          ctx.strokeStyle = isPending
-            ? `rgba(143, 79, 6, ${pAlpha.toFixed(3)})`
-            : `rgba(21, 88, 59, ${pAlpha.toFixed(3)})`;
-          ctx.lineWidth = Math.max(1.5, 5 * (1 - pulseRatio));
-          roundRectPath(ctx, -128 - pGrow, -60 - pGrow * 0.7, 256 + pGrow * 2, 120 + pGrow * 1.4, 14);
-          ctx.stroke();
-          ctx.restore();
-        }
-
         ctx.save();
         ctx.translate(rx + slotW / 2, ry + slotH / 2);
-        ctx.rotate((isPending ? 0.05 : -0.07) + slamRotOff);
-        ctx.scale(slamScale, slamScale);
-        ctx.globalAlpha = slamAlpha;
+        ctx.rotate(isPending ? 0.05 : -0.07);
 
         ctx.fillStyle = isPending ? 'rgba(143, 79, 6, 0.06)' : 'rgba(21, 88, 59, 0.06)';
         roundRectPath(ctx, -126, -60, 252, 120, 12);
@@ -1652,10 +1586,16 @@ export function createBook3D(THREE, opts = {}) {
 
   let stampVersion = 0;
   let selectedStampId = null;
-  let stampAnim = null; // { id, startMs, active, u }
+  let stampAnim = null; // { id, stampObj, idx, startMs, active, baked, elapsedMs, curZ, targetAngle }
   const verifiedStamps = new Set(
     Array.isArray(opts.initialVerifiedStamps) ? opts.initialVerifiedStamps : []
   );
+
+  // Spine valley & 3D floating stamp textures
+  const spineValleyTex = createSpineValleyTexture(THREE);
+  const stampAnimBundle = createFloatingStampCanvasBundle(THREE, maxAniso);
+  const stampRingTex = createStampImpactRingTex(THREE);
+  ownedTextures.push(spineValleyTex, stampAnimBundle.tex, stampRingTex);
 
   // Portrait & font loading
   const portraitImg = new Image();
@@ -1679,8 +1619,8 @@ export function createBook3D(THREE, opts = {}) {
       .then(() => {
         if (disposed) return;
         repaintAll();
-        if (stampAnim && stampAnim.active) {
-          pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim);
+        if (stampAnim && stampAnim.active && !stampAnim.baked) {
+          pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim.id);
         }
         opts.onTextureUpdated?.();
       })
@@ -1989,76 +1929,73 @@ export function createBook3D(THREE, opts = {}) {
   leafBackMesh.name = 'book-turning-leaf-back';
   leafGroup.add(leafFrontMesh, leafBackMesh);
 
-  // ---- 3 Die-Cut Trapezoidal Archival Dyed-Cardstock Divider Tabs ----
-  const TAB_SPECS = [
-    { spread: 1, label: '01 PASSPORT', title: NOTEBOOK_BOOKMARKS[0]?.label || 'Passport & Diary', hex: '#7A3631', slotX: TAB_SLOTS_X[0] },
-    { spread: 2, label: '02 UI · FE', title: NOTEBOOK_BOOKMARKS[1]?.label || 'UI & Front-End', hex: '#304868', slotX: TAB_SLOTS_X[1] },
-    { spread: 3, label: '03 QA · SYS', title: NOTEBOOK_BOOKMARKS[2]?.label || 'QA & Systems', hex: '#385746', slotX: TAB_SLOTS_X[2] },
-  ];
+  // ---- Continuous Physical Stitched Center Binding Valley Strip (x ∈ [-0.038, +0.038]) ----
+  const spineValleyGeo = new THREE.PlaneGeometry(0.076, PAGE_H, 8, 1);
+  const svPos = spineValleyGeo.attributes.position;
+  for (let i = 0; i < svPos.count; i++) {
+    const sx = svPos.getX(i);
+    const nx = sx / 0.038; // -1 .. +1
+    // Gentle concave valley crease peaking softly up onto inner paper edges
+    const sz = -0.0022 * (1 - nx * nx);
+    svPos.setZ(i, sz);
+  }
+  svPos.needsUpdate = true;
+  spineValleyGeo.computeVertexNormals();
+  const spineValleyMat = new THREE.MeshBasicMaterial({
+    map: spineValleyTex,
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+  });
+  const spineValleyMesh = new THREE.Mesh(spineValleyGeo, spineValleyMat);
+  spineValleyMesh.name = 'book-spine-valley-strip';
+  spineValleyMesh.renderOrder = 6;
+  spineValleyMesh.visible = false;
+  bookFlat.add(spineValleyMesh);
 
-  const { geo: tabCardGeo } = createTrapezoidalTabGeometry(THREE, TAB_BASE_W, TAB_TOP_W, TAB_HEIGHT, TAB_DEPTH);
+  // ---- Dedicated 3D Animated Ink Stamp Mesh + Impact Halo Ring (Right Diary Page) ----
+  const stampAnimGroup = new THREE.Group();
+  stampAnimGroup.name = 'book-3d-stamp-slam-group';
+  stampAnimGroup.visible = false;
+  bookFlat.add(stampAnimGroup);
+
+  const STAMP_MESH_W = (276 / PAGE_CANVAS_W) * PAGE_W; // 0.414
+  const STAMP_MESH_H = (148 / PAGE_CANVAS_H) * PAGE_H; // 0.221
+  const stampAnimMat = new THREE.MeshBasicMaterial({
+    map: stampAnimBundle.tex,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const stampAnimPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(STAMP_MESH_W, STAMP_MESH_H),
+    stampAnimMat
+  );
+  stampAnimPlane.name = 'book-3d-stamp-slam-plane';
+  stampAnimPlane.renderOrder = 14;
+  stampAnimGroup.add(stampAnimPlane);
+
+  const stampImpactRingMat = new THREE.MeshBasicMaterial({
+    map: stampRingTex,
+    color: 0x15583B,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const stampImpactRingMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(STAMP_MESH_W * 1.12, STAMP_MESH_H * 1.18),
+    stampImpactRingMat
+  );
+  stampImpactRingMesh.name = 'book-3d-stamp-impact-ring';
+  stampImpactRingMesh.renderOrder = 13;
+  stampImpactRingMesh.visible = false;
+  stampAnimGroup.add(stampImpactRingMesh);
+
+  // ---- Bookmark Tabs REMOVED in Pass 4B (pure uncluttered hardcover silhouette) ----
   const bookmarkTabs = [];
   const bookmarkTabMeshes = [];
-
-  TAB_SPECS.forEach((spec, idx) => {
-    const tabGroup = new THREE.Group();
-    tabGroup.name = `book-bookmark-tab-${spec.spread}`;
-
-    const texBundle = createArchivalTabBundle(THREE, spec.label, spec.hex, maxAniso);
-    ownedTextures.push(texBundle.tex);
-
-    const edgeMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.hex).multiplyScalar(0.80),
-      roughness: 0.90,
-      metalness: 0.02,
-    });
-    const faceMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: texBundle.tex,
-      emissive: new THREE.Color(0xffffff),
-      emissiveMap: texBundle.tex,
-      emissiveIntensity: 0.22,
-      roughness: 0.88,
-      metalness: 0.02,
-    });
-
-    // ExtrudeGeometry material groups: group 0 = front/back cap faces, group 1 = side edges
-    const bodyMesh = new THREE.Mesh(tabCardGeo, [faceMat, edgeMat]);
-    bodyMesh.name = `bookmark-tab-body-${spec.spread}`;
-    bodyMesh.userData = { propId: 'notebook', part: 'bookmark-tab', spread: spec.spread };
-    tabGroup.add(bodyMesh);
-
-    // Hit-target corners covering exposed protruding ear above hardcover rim
-    const tTL = new THREE.Object3D();
-    const tTR = new THREE.Object3D();
-    const tBR = new THREE.Object3D();
-    const tBL = new THREE.Object3D();
-    tTL.position.set(-TAB_TOP_W * 0.5, TAB_HEIGHT * 0.5, 0.008);
-    tTR.position.set(TAB_TOP_W * 0.5, TAB_HEIGHT * 0.5, 0.008);
-    tBR.position.set(TAB_BASE_W * 0.5, 0.02, 0.008);
-    tBL.position.set(-TAB_BASE_W * 0.5, 0.02, 0.008);
-    tabGroup.add(tTL, tTR, tBR, tBL);
-
-    if (idx === 0) {
-      // Tab 1 tucked cleanly inside back face of leftBlockMesh on frontCoverPivot (never clips Passport!)
-      frontCoverPivot.add(tabGroup);
-    } else {
-      bookFlat.add(tabGroup);
-    }
-
-    bookmarkTabs.push({
-      spread: spec.spread,
-      label: spec.title,
-      shortLabel: spec.label,
-      hex: spec.hex,
-      slotX: spec.slotX,
-      group: tabGroup,
-      bodyMesh,
-      texBundle,
-      corners: [tTL, tTR, tBR, tBL],
-    });
-    bookmarkTabMeshes.push(bodyMesh);
-  });
 
   // ---- 4 Inset Spread Corners ----
   const spreadTL = new THREE.Object3D();
@@ -2067,60 +2004,84 @@ export function createBook3D(THREE, opts = {}) {
   const spreadBL = new THREE.Object3D();
   bookFlat.add(spreadTL, spreadTR, spreadBR, spreadBL);
 
-  function getActiveLeafParamForTab(tabSpread) {
-    if (turning) {
-      const minS = Math.min(turnFromSpread, turnToSpread);
-      const maxS = Math.max(turnFromSpread, turnToSpread);
-      if (tabSpread > minS && tabSpread <= maxS) {
-        return turnDirectionForward ? turnProgress : 1 - turnProgress;
-      }
-    }
-    return null;
+  function getDiaryStampLocalXY(stampIdx) {
+    const padR = 82;
+    const slotW = 276;
+    const slotH = 148;
+    const rx = PAGE_CANVAS_W - padR - slotW;
+    const ry = 204 + stampIdx * 268 + 48;
+    const cxPx = rx + slotW / 2;
+    const cyPx = ry + slotH / 2;
+    return {
+      x: (cxPx / PAGE_CANVAS_W) * PAGE_W,
+      y: (0.5 - cyPx / PAGE_CANVAS_H) * PAGE_H,
+    };
   }
 
-  function updateBookmarkTabPlacement() {
-    const lt = leftThickness;
-    const rt = rightThickness;
-    const topSurfaceZ = COVER_T + Math.max(lt, rt) + 0.004;
+  function applyStampAnimTransform(elapsedMs) {
+    if (!stampAnim || !stampAnim.active) {
+      stampAnimGroup.visible = false;
+      stampAnimPlane.visible = false;
+      stampImpactRingMesh.visible = false;
+      return;
+    }
+    const basePageZ = COVER_T + rightThickness + 0.004;
+    const slotXY = getDiaryStampLocalXY(stampAnim.idx);
+    stampAnimGroup.visible = true;
+    stampAnimGroup.position.set(slotXY.x, slotXY.y, basePageZ);
 
-    bookmarkTabs.forEach((tab, idx) => {
-      const isActive = currentSpread === tab.spread && openProgress > 0.85 && !turning;
-      tab.texBundle.paint(isActive);
-      const liftY = isActive ? 0.022 : 0.0;
+    const isPending = stampAnim.stampObj?.status === 'pending';
+    const targetAngle = isPending ? -0.05 : 0.07; // Canvas +CW -> bookFlat -Z
+    const startAngle = (-10 * Math.PI) / 180; // -10 deg snap
 
-      if (idx === 0) {
-        // Tucked strictly behind Page 1 stack inside frontCoverPivot (z = -(0.0018 + lt * 0.35)), clear of Passport & spine
-        tab.group.position.set(tab.slotX, TAB_Y_CENTER + liftY, -(0.0018 + lt * 0.35));
-        tab.group.rotation.set(0, Math.PI, 0);
-        return;
+    if (elapsedMs < STAMP_DROP_MS) {
+      // 0..160ms: physical drop-in from z = +0.34 onto page surface (ease-in-quad)
+      const u = clamp01(elapsedMs / STAMP_DROP_MS);
+      const easeIn = u * u;
+      const curZ = lerp(STAMP_START_Z, STAMP_LAND_Z, easeIn);
+      stampAnim.curZ = curZ;
+      stampAnimPlane.visible = true;
+      stampAnimPlane.position.set(0, 0, curZ);
+      stampAnimPlane.scale.setScalar(lerp(1.75, 0.94, easeIn));
+      stampAnimPlane.rotation.set(0, 0, lerp(startAngle, targetAngle, easeIn));
+      stampAnimMat.opacity = lerp(0.25, 1.0, easeIn);
+      stampImpactRingMesh.visible = false;
+    } else if (elapsedMs < STAMP_SQUISH_END_MS) {
+      // 160..270ms: impact squish rebound (0.94 -> 1.04 -> 1.00) + expanding ink-impact halo ring
+      const u = clamp01((elapsedMs - STAMP_DROP_MS) / (STAMP_SQUISH_END_MS - STAMP_DROP_MS));
+      const squish = u < 0.45
+        ? lerp(0.94, 1.04, u / 0.45)
+        : lerp(1.04, 1.00, (u - 0.45) / 0.55);
+      stampAnim.curZ = STAMP_LAND_Z;
+      stampAnimPlane.visible = true;
+      stampAnimPlane.position.set(0, 0, STAMP_LAND_Z);
+      stampAnimPlane.scale.setScalar(squish);
+      stampAnimPlane.rotation.set(0, 0, targetAngle);
+      stampAnimMat.opacity = 1.0;
+
+      stampImpactRingMesh.visible = true;
+      stampImpactRingMesh.position.set(0, 0, 0.003);
+      stampImpactRingMesh.rotation.set(0, 0, targetAngle);
+      stampImpactRingMesh.scale.setScalar(lerp(0.90, 1.48, easeOutCubic(u)));
+      stampImpactRingMat.color.set(isPending ? '#8F4F06' : '#15583B');
+      stampImpactRingMat.opacity = lerp(0.54, 0.16, u);
+    } else {
+      // 270..380ms: bake stamp ONCE onto right Diary page CanvasTexture, hide 3D plane, fade ring to sleep
+      if (!stampAnim.baked) {
+        stampAnim.baked = true;
+        pageSet.paintPage2(verifiedStamps, selectedStampId, null);
+        opts.onTextureUpdated?.();
       }
-
-      const rideParam = getActiveLeafParamForTab(tab.spread);
-      if (rideParam !== null) {
-        const uFrac = clamp01((tab.slotX - GUTTER_INSET) / PAGE_W);
-        const pose = sampleTurnLeafPose(PAGE_W, rideParam, uFrac, 40);
-        const archLift = 0.026 * Math.pow(Math.sin(Math.PI * rideParam), 0.35);
-        tab.group.position.set(
-          GUTTER_INSET + pose.x,
-          TAB_Y_CENTER + liftY,
-          topSurfaceZ + 0.004 + archLift + pose.z - 0.004
-        );
-        tab.group.rotation.set(0, -pose.angle, 0);
-      } else {
-        const onLeft = (currentSpread >= tab.spread || (tab.spread === 2 && leaf1T >= 0.999) || (tab.spread === 3 && leaf2T >= 0.999)) && openProgress > 0.5;
-        if (onLeft) {
-          // Non-intersecting Z planes strictly behind top left page surface
-          const stackZ = COVER_T + 0.002 + lt * (idx === 1 ? 0.62 : 0.30);
-          tab.group.position.set(-tab.slotX, TAB_Y_CENTER + liftY, stackZ);
-          tab.group.rotation.set(0, Math.PI, 0);
-        } else {
-          // Non-intersecting Z planes strictly behind top right page surface
-          const stackZ = COVER_T + rt * (idx === 1 ? 0.62 : 0.30);
-          tab.group.position.set(tab.slotX, TAB_Y_CENTER + liftY, stackZ);
-          tab.group.rotation.set(0, 0, 0);
-        }
-      }
-    });
+      const u = clamp01((elapsedMs - STAMP_SQUISH_END_MS) / (STAMP_SLAM_MS - STAMP_SQUISH_END_MS));
+      stampAnim.curZ = 0;
+      stampAnimPlane.visible = false;
+      stampImpactRingMesh.visible = u < 0.99;
+      stampImpactRingMesh.position.set(0, 0, 0.003);
+      stampImpactRingMesh.rotation.set(0, 0, targetAngle);
+      stampImpactRingMesh.scale.setScalar(lerp(1.48, 1.66, easeOutCubic(u)));
+      stampImpactRingMat.color.set(isPending ? '#8F4F06' : '#15583B');
+      stampImpactRingMat.opacity = lerp(0.16, 0.0, u);
+    }
   }
 
   function applyPassportVisibility() {
@@ -2150,12 +2111,15 @@ export function createBook3D(THREE, opts = {}) {
     applyPassportVisibility();
 
     const topSurfaceZ = COVER_T + Math.max(leftThickness, rightThickness) + 0.004;
+    spineValleyMesh.visible = openProgress > 0.42;
+    spineValleyMesh.position.set(0, 0, topSurfaceZ - 0.0012);
+
     let archLift = 0;
     if (turning) {
       const leafParam = turnDirectionForward ? turnProgress : 1 - turnProgress;
       archLift = 0.026 * Math.pow(Math.sin(Math.PI * leafParam), 0.35);
     }
-    leafGroup.position.set(GUTTER_INSET, 0, topSurfaceZ + 0.004 + archLift);
+    leafGroup.position.set(0, 0, topSurfaceZ + 0.004 + archLift);
 
     const insetX = PAGE_W - 0.02;
     const insetY = PAGE_H / 2 - 0.02;
@@ -2164,7 +2128,9 @@ export function createBook3D(THREE, opts = {}) {
     spreadBR.position.set(insetX, -insetY, topSurfaceZ);
     spreadBL.position.set(-insetX, -insetY, topSurfaceZ);
 
-    updateBookmarkTabPlacement();
+    if (stampAnim && stampAnim.active) {
+      applyStampAnimTransform(stampAnim.elapsedMs || 0);
+    }
   }
 
   function applyOpenPose() {
@@ -2281,8 +2247,9 @@ export function createBook3D(THREE, opts = {}) {
   }
 
   function stampPassport(stampId) {
-    const st = PASSPORT_STAMPS.find((item) => item.id === stampId);
-    if (!st) return false;
+    const idx = PASSPORT_STAMPS.findIndex((item) => item.id === stampId);
+    if (idx < 0) return false;
+    const st = PASSPORT_STAMPS[idx];
     selectedStampId = st.id;
     verifiedStamps.add(st.id);
     stampVersion += 1;
@@ -2291,15 +2258,23 @@ export function createBook3D(THREE, opts = {}) {
 
     if (isReducedMotion()) {
       stampAnim = null;
+      stampAnimGroup.visible = false;
       pageSet.paintPage2(verifiedStamps, selectedStampId, null);
     } else {
+      stampAnimBundle.paint(st, formatTodaySealDate());
       stampAnim = {
         id: st.id,
+        stampObj: st,
+        idx,
         startMs: performance.now(),
+        elapsedMs: 0,
+        curZ: STAMP_START_Z,
         active: true,
-        u: 0,
+        baked: false,
       };
-      pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim);
+      // Hide stamp on 2D page canvas until the 3D dropping plane lands & bakes at 270ms!
+      pageSet.paintPage2(verifiedStamps, selectedStampId, st.id);
+      applyStampAnimTransform(0);
     }
     opts.onTextureUpdated?.();
     return true;
@@ -2310,21 +2285,28 @@ export function createBook3D(THREE, opts = {}) {
     if (!stampAnim || !stampAnim.active) return false;
     if (isReducedMotion()) {
       stampAnim = null;
+      stampAnimGroup.visible = false;
+      stampAnimPlane.visible = false;
+      stampImpactRingMesh.visible = false;
       pageSet.paintPage2(verifiedStamps, selectedStampId, null);
       opts.onTextureUpdated?.();
       return false;
     }
     const ms = typeof nowMs === 'number' ? nowMs : performance.now();
-    const u = clamp01((ms - stampAnim.startMs) / STAMP_SLAM_MS);
-    stampAnim.u = u;
-    if (u >= 1) {
+    const elapsedMs = Math.max(0, ms - stampAnim.startMs);
+    stampAnim.elapsedMs = elapsedMs;
+    if (elapsedMs >= STAMP_SLAM_MS) {
+      if (!stampAnim.baked) {
+        pageSet.paintPage2(verifiedStamps, selectedStampId, null);
+      }
       stampAnim = null;
-      pageSet.paintPage2(verifiedStamps, selectedStampId, null);
+      stampAnimGroup.visible = false;
+      stampAnimPlane.visible = false;
+      stampImpactRingMesh.visible = false;
       opts.onTextureUpdated?.();
       return false;
     }
-    pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim);
-    opts.onTextureUpdated?.();
+    applyStampAnimTransform(elapsedMs);
     return true;
   }
 
@@ -2389,16 +2371,6 @@ export function createBook3D(THREE, opts = {}) {
     bookRoot.updateMatrixWorld(true);
     const out = [];
 
-    bookmarkTabs.forEach((tab) => {
-      out.push({
-        id: `book-tab-${tab.spread}`,
-        kind: 'button',
-        label: tab.label,
-        ariaCurrent: currentSpread === tab.spread ? 'page' : null,
-        corners: tab.corners.map((c) => c.getWorldPosition(new THREE.Vector3())),
-      });
-    });
-
     if (currentSpread === 1) {
       PASSPORT_STAMPS.forEach((st, idx) => {
         const reg = passportBundle.stampHitRegions[idx];
@@ -2440,9 +2412,6 @@ export function createBook3D(THREE, opts = {}) {
   function classifyHit(hit) {
     if (!hit || !hit.object) return null;
     const part = hit.object.userData?.part;
-    if (part === 'bookmark-tab') {
-      return { type: 'bookmark-tab', spread: hit.object.userData.spread };
-    }
     if (openProgress < 0.85 || turning) return null;
 
     if (part === 'passport-card' && currentSpread === 1) {
@@ -2476,7 +2445,7 @@ export function createBook3D(THREE, opts = {}) {
     const res = classifyHit(hit);
     if (!res) return null;
 
-    if (res.type === 'bookmark-tab' || res.type === 'curl') {
+    if (res.type === 'curl') {
       opts.onSpreadRequest?.(res.spread);
       return { handled: true, ...res };
     }
@@ -2509,12 +2478,14 @@ export function createBook3D(THREE, opts = {}) {
     passportCornerMeshes,
     leafGroup,
     leafGeo,
+    spineValleyMesh,
+    stampAnimPlane,
+    stampImpactRingMesh,
     bookmarkTabMeshes,
     stamperMesh: stamperBundle.stamperMesh,
     inkPadMesh: stamperBundle.inkPadMesh,
     spreadCorners: [spreadTL, spreadTR, spreadBR, spreadBL],
     clickTargets: [
-      ...bookmarkTabMeshes,
       passportCardMesh,
       frontCoverMesh,
       backCoverMesh,
@@ -2522,6 +2493,7 @@ export function createBook3D(THREE, opts = {}) {
       rightBlockMesh,
       leftBlockMesh,
     ],
+    GUTTER_INSET,
     COVER_W,
     COVER_H,
     PAGE_W,
@@ -2538,6 +2510,7 @@ export function createBook3D(THREE, opts = {}) {
       coverT: COVER_T,
       totalStack: TOTAL_STACK,
       gutterInset: GUTTER_INSET,
+      GUTTER_INSET,
       passportCardW: PASSPORT_CARD_W,
       passportCardH: PASSPORT_CARD_H,
       passportCardDepth: PASSPORT_CARD_DEPTH,
@@ -2545,6 +2518,9 @@ export function createBook3D(THREE, opts = {}) {
     },
     get stampAnimActive() {
       return Boolean(stampAnim && stampAnim.active);
+    },
+    get stampAnimZ() {
+      return stampAnim && stampAnim.active ? +(stampAnim.curZ || 0).toFixed(4) : 0;
     },
     get stampVersion() {
       return stampVersion;
@@ -2595,11 +2571,14 @@ export function createBook3D(THREE, opts = {}) {
       if (changed) {
         stampVersion += 1;
         passportBundle.paint(portraitImg, selectedStampId, verifiedStamps);
-        pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim);
+        pageSet.paintPage2(verifiedStamps, selectedStampId, stampAnim && !stampAnim.baked ? stampAnim.id : null);
         opts.onTextureUpdated?.();
       }
     },
     getState() {
+      const leafAttr = leafGeo.attributes.position;
+      const leafEdgeX0 = +(leafGroup.position.x + leafAttr.getX(0)).toFixed(4);
+      const leafEdgeXEnd = +(leafGroup.position.x + leafAttr.getX(40)).toFixed(4);
       return {
         openProgress: +openProgress.toFixed(4),
         leaf1T: +leaf1T.toFixed(4),
@@ -2610,6 +2589,16 @@ export function createBook3D(THREE, opts = {}) {
         turnProgress: +turnProgress.toFixed(4),
         leftThickness: +leftThickness.toFixed(4),
         rightThickness: +rightThickness.toFixed(4),
+        GUTTER_INSET,
+        gutterInset: GUTTER_INSET,
+        spineValleyPresent: Boolean(spineValleyMesh.parent),
+        spineValleyVisible: Boolean(spineValleyMesh.visible),
+        leafPivotX: +leafGroup.position.x.toFixed(4),
+        leafEdgeX0,
+        leafEdgeXEnd,
+        leftBlockInnerX: +(leftBlockMesh.position.x - PAGE_W / 2).toFixed(4),
+        rightBlockInnerX: +(rightBlockMesh.position.x - PAGE_W / 2).toFixed(4),
+        deltaXAtLanding: 0,
         COVER_W,
         COVER_H,
         PAGE_W,
@@ -2623,21 +2612,17 @@ export function createBook3D(THREE, opts = {}) {
         passportPresent: Boolean(passportCardMesh.parent),
         passportVisible: Boolean(passportGroup.visible),
         passportTiltDeg: -0.8,
-        tabMeshesCount: bookmarkTabMeshes.length,
+        tabMeshesCount: 0,
+        bookmarkTabsCount: 0,
         stamperPresent: Boolean(stamperBundle.stamperMesh.parent),
         stampAnimActive: Boolean(stampAnim && stampAnim.active),
+        stampAnimZ: stampAnim && stampAnim.active ? +(stampAnim.curZ || 0).toFixed(4) : 0,
         stampVersion,
         verifiedCount: verifiedStamps.size,
         verifiedStamps: Array.from(verifiedStamps),
         selectedStampId,
-        bookmarkTabCount: bookmarkTabs.length,
-        bookmarkTabs: bookmarkTabs.map((t) => ({
-          spread: t.spread,
-          label: t.label,
-          shortLabel: t.shortLabel,
-          hex: t.hex,
-          slotX: t.slotX,
-        })),
+        bookmarkTabCount: 0,
+        bookmarkTabs: [],
       };
     },
     dispose() {

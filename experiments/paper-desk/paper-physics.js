@@ -1,12 +1,12 @@
-// Tactile paper interaction & continuous scroll-detent rail controllers for Paper Desk 3D World (Pass 2).
+// Tactile paper interaction & continuous scroll-detent rail controllers for Paper Desk 3D World (Pass 3).
 // - Pre-baked 128x128 static canvas paper grain data-URI (generated ONCE at init; zero SVG feTurbulence)
-// - HiDPI coin-stipple metallic scratch-off foil (0px layout reflow, touch-scroll friendly)
+// - HiDPI coin-stipple metallic scratch-off foil (0px layout reflow, touch-scroll friendly; fallback/utility)
 // - Ceiling-anchored kraft pull-ribbon (>= 52px pull threshold or click)
-// - Continuous Scroll-Detent Rail across Acts 1-5 (Section 5B):
+// - Continuous Scroll-Detent Rail across closed 5-act desk loop:
 //   * Detent buffer in [-1, 1] with ~260ms inactivity decay (0 FPS sleep when idle at 0)
 //   * ~480ms post-crossing cooldown + world.isAnimating() guard preventing accidental multi-skips
 //   * Seamless Act 5 unfolded 3D camera wheel/arrow panning with top-edge upward return detent
-//   * Immunity for .scratch-box horizontal touch gestures & Act 4 wad dragging
+//   * Strict immunity while scratching 3D foil, dragging 3D wads, or dragging 3D taped papers
 
 /**
  * 0. Pre-Baked 128x128 Paper Fiber & Tooth Grain Data-URI (Generated ONCE at init)
@@ -486,7 +486,9 @@ export function setupScrollDetentRail({
   triggerWadsQuiverBurst,
   flyBookToAct4,
   flyAct4ToBook,
+  isScratchingFoil,
   isDraggingWad,
+  isDraggingTapedPaper,
   isUnfoldedWadOpen,
   nudgeAirmailEnvelope,
   flyAct4ToAct5,
@@ -620,27 +622,27 @@ export function setupScrollDetentRail({
     }
 
     if (station === 'newspaper') {
-      if (stationLabelEl) stationLabelEl.textContent = '02 NEWS';
-      if (nextCapEl) nextCapEl.textContent = 'BOOK';
+      if (stationLabelEl) stationLabelEl.textContent = '02 News';
+      if (nextCapEl) nextCapEl.textContent = 'Book';
       syncRailVisual(scrollProgress);
     } else if (station === 'notebook') {
       const s = clamp(Number(spread) || 1, 1, 3);
-      if (stationLabelEl) stationLabelEl.textContent = `03 BOOK S${s}`;
-      if (nextCapEl) nextCapEl.textContent = s < 3 ? `S${s + 1}` : 'DRAFTS';
+      if (stationLabelEl) stationLabelEl.textContent = `03 Book S${s}`;
+      if (nextCapEl) nextCapEl.textContent = s < 3 ? `S${s + 1}` : 'Drafts';
       syncRailVisual(s === 1 ? 0.12 : s === 2 ? 0.5 : 0.88);
     } else if (station === 'scrapbook') {
-      if (stationLabelEl) stationLabelEl.textContent = '04 DRAFTS';
-      if (nextCapEl) nextCapEl.textContent = 'AIRMAIL';
+      if (stationLabelEl) stationLabelEl.textContent = '04 Drafts';
+      if (nextCapEl) nextCapEl.textContent = 'Airmail';
       syncRailVisual(0.5);
     } else if (station === 'contact') {
-      if (stationLabelEl) stationLabelEl.textContent = '05 AIRMAIL';
+      if (stationLabelEl) stationLabelEl.textContent = '05 Airmail';
       if (nextCapEl) {
         nextCapEl.textContent =
           resumeStage === 'unfolded'
-            ? 'PAN'
+            ? 'Pan'
             : envelopeOpen
-              ? 'UNFOLD'
-              : 'OPEN';
+              ? 'Unfold'
+              : 'Open';
       }
       syncRailVisual(resumeStage === 'unfolded' ? 1 : envelopeOpen ? 0.55 : 0.15);
     }
@@ -688,11 +690,15 @@ export function setupScrollDetentRail({
     return false;
   };
 
+  const isInteractingWith3D = () =>
+    Boolean(isScratchingFoil?.() || isDraggingWad?.() || isDraggingTapedPaper?.());
+
   /**
    * Process a vertical/horizontal scroll delta from wheel or touch across Acts 1-5.
    */
   const handleScrollDelta = (dx, dy, target) => {
     if (isFallbackActive?.()) return false;
+    if (isInteractingWith3D()) return false;
     if (Math.abs(dy) < 0.25 && Math.abs(dx) < 0.25) return false;
 
     // 1. Act 1 Idle: downward scroll (> 24px) triggers print
@@ -766,9 +772,9 @@ export function setupScrollDetentRail({
       return true;
     }
 
-    // 4. Act 4 Crumpled Wads & Clipboard: immune during wad drag / unfolded sheet / inner scroll
+    // 4. Act 4 Crumpled Wads & Clipboard: immune during wad/taped-paper drag / unfolded sheet / inner scroll
     if (station === 'scrapbook') {
-      if (isDraggingWad?.() || isUnfoldedWadOpen?.()) return false;
+      if (isDraggingWad?.() || isDraggingTapedPaper?.() || isUnfoldedWadOpen?.()) return false;
       if (hasInnerScrollRoom(target, dy)) return false;
       if (isInCooldownOrBusy()) return true;
 
@@ -883,7 +889,7 @@ export function setupScrollDetentRail({
       if (isFallbackActive?.() || e.pointerType === 'mouse') return;
       const station = getActiveStation?.();
       if (station !== 'newspaper' && station !== 'notebook' && station !== 'scrapbook' && station !== 'contact') return;
-      if (isDraggingWad?.()) return;
+      if (isInteractingWith3D()) return;
       // Let Act 5 unfolded canvas drag handle 2D camera pan directly in world-scene.js
       if (station === 'contact' && getAct5State?.()?.resumeStage === 'unfolded') return;
       if (
@@ -908,7 +914,7 @@ export function setupScrollDetentRail({
     'pointermove',
     (e) => {
       if (touchId === null || e.pointerId !== touchId || touchMode === 'ignore') return;
-      if (isDraggingWad?.()) {
+      if (isInteractingWith3D()) {
         touchMode = 'ignore';
         return;
       }

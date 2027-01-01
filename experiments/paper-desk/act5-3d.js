@@ -1,28 +1,31 @@
-// Station 05 — Real 3D Striped Hinged Airmail Envelope + True Nested 3D 4-Quadrant Quarter-Fold Big Résumé.
+// Station 05 — 100% 3D Texture-Native Striped Hinged Airmail Envelope Stationery (1024x686)
+// w/ Live MANILA · COPIED ✓ Postmark Redraw + True Nested 3D 4-Quadrant Quarter-Fold Big Résumé (2.28x2.96).
 // Pure zero-build vanilla ES module taking `THREE` as first argument.
-// ZERO HTML <img> overlay for the Résumé (2048px anisotropic crisp CanvasTexture directly on 4-quadrant 3D mesh).
-// Zero external CDNs, zero dynamic shadow maps (baked contact shadows only), 0 FPS idle sleep when settled.
+// Zero DOM overlays, zero HTML <img> Résumé, zero dynamic shadow maps, 0 FPS idle sleep when settled.
+
+import { PROFILE } from './desk-data.js';
 
 const TABLE_Y = 0.012;
+const DEFAULT_ANCHOR = { x: 2.35, z: 1.15 };
+const DEFAULT_ROT_Y = -Math.PI / 2; // Aerial screen UP = +X, screen RIGHT = +Z -> flap hinges toward +X!
 
 // Striped airmail envelope dimensions
 const ENV_W = 1.85;
 const ENV_D = 1.24;
 const ENV_T = 0.032;
 const FLAP_LEN = 0.56;
-const FLAP_MAX_OPEN_DEG = 176; // Swings 0 deg -> -176 deg onto walnut wood
-const LETTER_INSET = 0.12;
+const FLAP_MAX_OPEN_DEG = 176;
 
-// True nested 4-quadrant quarter-fold big readable Résumé dimensions
+// True nested 4-quadrant quarter-fold big readable Résumé (world target: +2.05, +3.65)
 const RESUME_W = 2.28;
 const RESUME_H = 2.96;
 const QW = RESUME_W / 2; // 1.14
 const QH = RESUME_H / 2; // 1.48
-const RESUME_GAP_RIGHT = 0.36; // Exact gap between open envelope right edge and unfolded résumé left edge
-const RESUME_LEFT_LOCAL_X = ENV_W / 2 + RESUME_GAP_RIGHT; // +1.285
-const RESUME_CENTER_LOCAL_X = RESUME_LEFT_LOCAL_X + QW;   // +2.425
-const RESUME_TOP_LOCAL_Z = -0.72; // Aligns upper half (1.48 tall) cleanly beside open envelope (-0.62..+0.62)
-const RESUME_CENTER_LOCAL_Z = RESUME_TOP_LOCAL_Z + QH;    // +0.76
+const RESUME_GAP_RIGHT = 0.435;
+const RESUME_LEFT_LOCAL_X = ENV_W / 2 + RESUME_GAP_RIGHT; // +1.36
+const RESUME_CENTER_LOCAL_X = RESUME_LEFT_LOCAL_X + QW;   // +2.50 -> world Z = 1.15 + 2.50 = +3.65
+const RESUME_TOP_LOCAL_Z = -1.18;
+const RESUME_CENTER_LOCAL_Z = RESUME_TOP_LOCAL_Z + QH;    // +0.30 -> world X = 2.35 - 0.30 = +2.05
 
 // Choreographed timings (ms)
 const FLAP_OPEN_MS = 480;
@@ -37,8 +40,8 @@ const REFOLD_X_MS = 360;
 const REFOLD_SLIDE_MS = 320;
 const NUDGE_MS = 260;
 
-const FOLD_MAX_DEG = 178; // Reported debug angle convention
-const FOLD_MESH_CLOSED_DEG = 179.85; // Tight physical crease thickness so 4-layer packet fits cleanly inside 0.032 envelope pocket
+const FOLD_MAX_DEG = 178;
+const FOLD_MESH_CLOSED_DEG = 179.85;
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -62,6 +65,20 @@ function easeInOutCubic(t) {
   return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 }
 
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function createFallbackRectShadow(THREE) {
   const size = 256;
   const c = document.createElement('canvas');
@@ -83,26 +100,91 @@ function createFallbackRectShadow(THREE) {
 }
 
 // =============================================================================
-// Procedural Airmail Envelope, Flap & Cotton Back Textures
+// 100% 3D Airmail Envelope Open Stationery (1024x686) + UV Hit Rectangles
 // =============================================================================
 
-function createAirmailFrontBundle(THREE) {
+function createAirmailFrontBundle(THREE, maxAniso) {
   const W = 1024;
   const H = 686;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  const emailLinkPx = { x0: 80, y0: 294, x1: 650, y1: 368 };
+  const copyBtnPx = { x0: 676, y0: 292, x1: 944, y1: 372 };
+  const stampSpecs = [
+    { id: 'github', hitId: 'act5-stamp-github', code: 'GH', label: 'GitHub', color: '#B8322A', href: PROFILE.githubUrl, external: true },
+    { id: 'linkedin', hitId: 'act5-stamp-linkedin', code: 'IN', label: 'LinkedIn', color: '#1F4EA3', href: PROFILE.linkedinUrl, external: true },
+    { id: 'classic', hitId: 'act5-stamp-classic', code: '01', label: 'Classic /', color: '#181A1F', href: '/', external: false },
+    { id: 'crt', hitId: 'act5-stamp-crt', code: 'CRT', label: 'Explore', color: '#1F6A4A', href: '/explore/', external: false },
+  ];
+
+  const stampColsPx = stampSpecs.map((spec, idx) => {
+    const startX = 82;
+    const gap = 22;
+    const colW = Math.round((W - startX * 2 - gap * 3) / 4);
+    const x0 = startX + idx * (colW + gap);
+    return {
+      ...spec,
+      x0,
+      y0: 438,
+      x1: x0 + colW,
+      y1: 590,
+    };
+  });
+
+  const pxToUv = (r) => ({
+    uMin: r.x0 / W,
+    uMax: r.x1 / W,
+    vMin: 1 - r.y1 / H,
+    vMax: 1 - r.y0 / H,
+  });
+
+  function drawPerforatedStamp(s) {
+    const w = s.x1 - s.x0;
+    const h = s.y1 - s.y0;
+    ctx.save();
+
+    // Stamp backing paper
+    ctx.fillStyle = 'rgba(255, 254, 250, 0.92)';
+    ctx.fillRect(s.x0, s.y0, w, h);
+
+    // Dotted stamp perforation border
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([5, 7]);
+    ctx.strokeRect(s.x0 + 4, s.y0 + 4, w - 8, h - 8);
+    ctx.setLineDash([]);
+
+    // Inner hairline frame
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.45;
+    ctx.strokeRect(s.x0 + 12, s.y0 + 12, w - 24, h - 24);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = s.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 38px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(s.code, (s.x0 + s.x1) / 2, s.y0 + h * 0.42);
+
+    ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(s.label, (s.x0 + s.x1) / 2, s.y0 + h * 0.74);
+    ctx.restore();
+  }
 
   function paint(emailCopied = false) {
-    // Exact sRGB warm cream cotton stationery bed (#f7f2e6) — UNPRINTED inside the striped border!
-    ctx.fillStyle = '#f7f2e6';
+    // Warm cream cotton stationery bed (#f7f2e6)
+    ctx.fillStyle = '#F7F2E6';
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle matte cotton paper tooth
     let seed = 31991;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
@@ -115,7 +197,7 @@ function createAirmailFrontBundle(THREE) {
       ctx.fillRect(x, y, 1.5, 1.2);
     }
 
-    // Crisp red & cobalt blue diagonal perimeter airmail stripes (~0.098 world units wide -> 54px border)
+    // Crisp red & cobalt blue diagonal perimeter airmail stripes
     const border = 52;
     ctx.save();
     ctx.beginPath();
@@ -123,12 +205,12 @@ function createAirmailFrontBundle(THREE) {
     ctx.rect(border, border, W - border * 2, H - border * 2);
     ctx.clip('evenodd');
 
-    ctx.fillStyle = '#f4ede0';
+    ctx.fillStyle = '#F4EDE0';
     ctx.fillRect(0, 0, W, H);
 
     const stripeW = 36;
     for (let x = -H; x < W + H; x += stripeW * 2) {
-      ctx.fillStyle = '#b8322a';
+      ctx.fillStyle = '#B8322A';
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x + stripeW * 0.72, 0);
@@ -137,7 +219,7 @@ function createAirmailFrontBundle(THREE) {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#1f4b8f';
+      ctx.fillStyle = '#1F4B8F';
       ctx.beginPath();
       ctx.moveTo(x + stripeW, 0);
       ctx.lineTo(x + stripeW * 1.72, 0);
@@ -148,61 +230,121 @@ function createAirmailFrontBundle(THREE) {
     }
     ctx.restore();
 
-    // Inner hairline border framing the unprinted stationery bed
-    ctx.strokeStyle = 'rgba(28, 30, 36, 0.18)';
-    ctx.lineWidth = 2;
+    // Inner hairline border framing the stationery card
+    ctx.strokeStyle = 'rgba(28, 30, 36, 0.22)';
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(border, border, W - border * 2, H - border * 2);
 
-    // Very subtle back-seam envelope pocket throat shadow at top rim (never conflicts with HTML text)
-    const throatG = ctx.createLinearGradient(0, border, 0, border + 28);
-    throatG.addColorStop(0, 'rgba(64, 48, 32, 0.11)');
+    // Subtle envelope pocket throat shadow along top seam
+    const throatG = ctx.createLinearGradient(0, border, 0, border + 32);
+    throatG.addColorStop(0, 'rgba(64, 48, 32, 0.12)');
     throatG.addColorStop(1, 'rgba(64, 48, 32, 0.0)');
     ctx.fillStyle = throatG;
-    ctx.fillRect(border + 1, border + 1, W - border * 2 - 2, 28);
+    ctx.fillRect(border + 1, border + 1, W - border * 2 - 2, 32);
 
-    // Subtle envelope diagonal back-seam creases near bottom corners (kept ultra-light)
-    ctx.strokeStyle = 'rgba(92, 74, 52, 0.075)';
-    ctx.lineWidth = 1.6;
+    // ---- Complete Open Stationery Content ----
+    // 1. OPEN LETTER · CONTACT cobalt tag
+    ctx.strokeStyle = '#1F4EA3';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(82, 82, 268, 36);
+    ctx.fillStyle = '#1F4EA3';
+    ctx.font = '700 18px "IBM Plex Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('OPEN LETTER · CONTACT', 82 + 134, 82 + 18);
+
+    // 2. Identity
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#181A1F';
+    ctx.font = '700 46px "Newsreader", Georgia, serif';
+    ctx.fillText(PROFILE.name, 82, 136);
+
+    ctx.fillStyle = '#434A54';
+    ctx.font = '500 23px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.fillText(PROFILE.roleLine, 82, 196);
+
+    // 3. Email link + Copy email dark pill button
+    ctx.fillStyle = '#181A1F';
+    ctx.font = '600 25px "IBM Plex Mono", Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(PROFILE.email, 82, 330);
+    const emailW = ctx.measureText(PROFILE.email).width;
+    ctx.fillRect(82, 349, Math.min(548, emailW), 2.5);
+
+    // Copy email pill button
+    roundRectPath(ctx, copyBtnPx.x0, copyBtnPx.y0, copyBtnPx.x1 - copyBtnPx.x0, copyBtnPx.y1 - copyBtnPx.y0, 12);
+    ctx.fillStyle = emailCopied ? '#1F6A4A' : '#181A1F';
+    ctx.fill();
+    ctx.fillStyle = '#F4ECD8';
+    ctx.font = '600 24px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emailCopied ? 'Copied ✓' : 'Copy email', (copyBtnPx.x0 + copyBtnPx.x1) / 2, (copyBtnPx.y0 + copyBtnPx.y1) / 2);
+
+    // Dashed rule above stamps
+    ctx.save();
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.25)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 8]);
     ctx.beginPath();
-    ctx.moveTo(border, H - border);
-    ctx.lineTo(border + 86, H - border - 72);
-    ctx.moveTo(W - border, H - border);
-    ctx.lineTo(W - border - 86, H - border - 72);
+    ctx.moveTo(82, 408);
+    ctx.lineTo(W - 82, 408);
     ctx.stroke();
+    ctx.restore();
 
-    // Physical crimson/cobalt 'MANILA · COPIED ✓' ink postmark stamped onto envelope corner/border when copied
+    // 4. 4 Perforated Postage Stamps
+    stampColsPx.forEach(drawPerforatedStamp);
+
+    // 5. Physical crimson/cobalt 'MANILA · COPIED ✓' cancellation postmark when copied!
     if (emailCopied) {
       ctx.save();
-      ctx.translate(W - 194, H - 62);
-      ctx.rotate(-0.07);
-      // Outer crimson/cobalt stamp rim
-      ctx.fillStyle = 'rgba(247, 242, 230, 0.88)';
-      ctx.fillRect(-132, -26, 264, 52);
-      ctx.strokeStyle = '#b8322a';
-      ctx.lineWidth = 3.5;
-      ctx.strokeRect(-132, -26, 264, 52);
-      ctx.strokeStyle = '#1f4b8f';
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(-126, -20, 252, 40);
+      ctx.translate(W - 210, 148);
+      ctx.rotate(-0.10);
 
-      // Wavy cancellation lines to the left
-      ctx.strokeStyle = 'rgba(31, 75, 143, 0.52)';
-      ctx.lineWidth = 2;
-      for (let line = -10; line <= 10; line += 10) {
+      // Wavy cancellation ink bars left of seal
+      ctx.strokeStyle = 'rgba(31, 75, 143, 0.65)';
+      ctx.lineWidth = 3;
+      for (let line = -18; line <= 18; line += 18) {
         ctx.beginPath();
-        for (let sx = -182; sx <= -138; sx += 8) {
-          const sy = line + Math.sin(sx * 0.28) * 2.5;
-          if (sx === -182) ctx.moveTo(sx, sy);
+        for (let sx = -152; sx <= -84; sx += 10) {
+          const sy = line + Math.sin(sx * 0.24) * 4;
+          if (sx === -152) ctx.moveTo(sx, sy);
           else ctx.lineTo(sx, sy);
         }
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#b8322a';
-      ctx.font = '700 22px "IBM Plex Mono", Consolas, monospace';
+      // Circular postmark ring
+      ctx.fillStyle = 'rgba(184, 50, 42, 0.06)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 70, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#B8322A';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 70, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#1F4B8F';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 58, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('MANILA · COPIED ✓', 0, 1);
+      ctx.fillStyle = '#B8322A';
+      ctx.font = '700 17px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText('MANILA', 0, -24);
+      ctx.fillStyle = '#1F4B8F';
+      ctx.font = '700 19px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText('COPIED ✓', 0, 2);
+      ctx.fillStyle = '#B8322A';
+      ctx.font = '700 15px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText('2026', 0, 26);
+
       ctx.restore();
     }
 
@@ -210,7 +352,21 @@ function createAirmailFrontBundle(THREE) {
   }
 
   paint(false);
-  return { tex, paint };
+
+  return {
+    tex,
+    paint,
+    emailUv: pxToUv(emailLinkPx),
+    copyUv: pxToUv(copyBtnPx),
+    stamps: stampColsPx.map((s) => ({
+      id: s.id,
+      hitId: s.hitId,
+      href: s.href,
+      external: s.external,
+      label: s.label,
+      ...pxToUv(s),
+    })),
+  };
 }
 
 function createFlapOuterTexture(THREE) {
@@ -221,7 +377,6 @@ function createFlapOuterTexture(THREE) {
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Warm cream cotton outer flap
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#f4ede0');
   g.addColorStop(0.65, '#f6f0e4');
@@ -229,7 +384,6 @@ function createFlapOuterTexture(THREE) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle top airmail stripe hint along hinge shoulder
   const stripeW = 18;
   for (let x = -32; x < W + 32; x += stripeW * 2) {
     ctx.fillStyle = '#b8322a';
@@ -238,7 +392,6 @@ function createFlapOuterTexture(THREE) {
     ctx.fillRect(x + stripeW, 0, stripeW * 0.72, 16);
   }
 
-  // Crisp red/blue accent line along triangular seam
   ctx.strokeStyle = 'rgba(31, 75, 143, 0.42)';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -247,7 +400,6 @@ function createFlapOuterTexture(THREE) {
   ctx.lineTo(W - 8, 16);
   ctx.stroke();
 
-  // Embossed PAR AVION badge & circular Manila wax seal near tip (visible ONLY while envelope is closed!)
   ctx.fillStyle = '#1f4b8f';
   ctx.fillRect(W / 2 - 74, 48, 148, 34);
   ctx.strokeStyle = '#f6f0e4';
@@ -259,7 +411,6 @@ function createFlapOuterTexture(THREE) {
   ctx.textBaseline = 'middle';
   ctx.fillText('PAR AVION · OPEN', W / 2, 65);
 
-  // Subtle crimson airmail seal circle near flap apex
   ctx.save();
   ctx.translate(W / 2, 152);
   ctx.fillStyle = '#b8322a';
@@ -290,7 +441,6 @@ function createFlapInnerTexture(THREE) {
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Refined warm cream with vintage cobalt-slate diagonal envelope security lining
   ctx.fillStyle = '#ede5d4';
   ctx.fillRect(0, 0, W, H);
 
@@ -305,7 +455,6 @@ function createFlapInnerTexture(THREE) {
     ctx.stroke();
   }
 
-  // Gummed V-edge highlight along outer triangle sides
   ctx.strokeStyle = 'rgba(255, 251, 240, 0.65)';
   ctx.lineWidth = 14;
   ctx.beginPath();
@@ -327,7 +476,6 @@ function createCottonPaperBackTexture(THREE) {
   c.height = s;
   const ctx = c.getContext('2d');
 
-  // Warm cotton paper backface (#f2ebdc) — never mirrored text!
   ctx.fillStyle = '#f2ebdc';
   ctx.fillRect(0, 0, s, s);
 
@@ -343,7 +491,6 @@ function createCottonPaperBackTexture(THREE) {
     ctx.fillRect(x, y, 1 + rand() * 3, 1.2);
   }
 
-  // Subtle folded paper edge shade
   ctx.strokeStyle = 'rgba(98, 80, 56, 0.16)';
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, s - 6, s - 6);
@@ -357,8 +504,8 @@ function createCottonPaperBackTexture(THREE) {
 // High-Resolution 2048px Crisp Résumé Texture (Placeholder -> Loaded WebP)
 // =============================================================================
 
-function createResumeCanvasBundle(THREE, renderer) {
-  const W = 1578; // Matches 2.28 / 2.96 aspect cleanly at 2048px height
+function createResumeCanvasBundle(THREE, maxAniso) {
+  const W = 1578;
   const H = 2048;
   const c = document.createElement('canvas');
   c.width = W;
@@ -367,12 +514,11 @@ function createResumeCanvasBundle(THREE, renderer) {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 8;
+  tex.anisotropy = maxAniso;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
 
   function drawQuarterFoldCreases() {
-    // Realistic subtle vertical & horizontal center paper-fold crease shading
     const vHalf = W * 0.5;
     const hHalf = H * 0.5;
 
@@ -394,7 +540,6 @@ function createResumeCanvasBundle(THREE, renderer) {
     ctx.fillStyle = hg;
     ctx.fillRect(0, hHalf - 24, W, 48);
 
-    // Subtle cotton paper edge border
     ctx.strokeStyle = 'rgba(72, 56, 38, 0.14)';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, W - 4, H - 4);
@@ -408,7 +553,7 @@ function createResumeCanvasBundle(THREE, renderer) {
     ctx.font = '700 66px "Newsreader", Georgia, serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('Jendrick A. Coniconde', 110, 120);
+    ctx.fillText(PROFILE.name, 110, 120);
 
     ctx.fillStyle = '#4a5260';
     ctx.font = '600 26px "IBM Plex Mono", Consolas, monospace';
@@ -417,7 +562,6 @@ function createResumeCanvasBundle(THREE, renderer) {
     ctx.fillStyle = '#181a1f';
     ctx.fillRect(110, 258, W - 220, 4);
 
-    // Crisp placeholder layout sections until WebP finishes decoding
     const sections = ['PROFILE & EDUCATION', 'SELECTED PROJECTS', 'TECHNICAL SKILLS', 'CERTIFICATIONS'];
     let y = 310;
     sections.forEach((title) => {
@@ -455,11 +599,9 @@ function createResumeCanvasBundle(THREE, renderer) {
 
     let dw = boxW;
     let dh = boxH;
-    if (imgRatio > boxRatio) {
-      dh = boxW / imgRatio;
-    } else {
-      dw = boxH * imgRatio;
-    }
+    if (imgRatio > boxRatio) dh = boxW / imgRatio;
+    else dw = boxH * imgRatio;
+
     const dx = (W - dw) * 0.5;
     const dy = (H - dh) * 0.5;
 
@@ -473,12 +615,10 @@ function createResumeCanvasBundle(THREE, renderer) {
 }
 
 // =============================================================================
-// Subdivided Hinged Triangular Flap Geometry (Zero Gap, Gravity Settle When Open)
+// Subdivided Hinged Triangular Flap Geometry
 // =============================================================================
 
 function createTriangularFlapGeometry(THREE, width, length) {
-  // 4-row subdivided triangle in local XZ plane:
-  // row 0 at z = 0 (hinge joined tightly to z = -ENV_D / 2), row 4 at z = +length (apex)
   const rows = 4;
   const cols = 4;
   const positions = [];
@@ -487,12 +627,11 @@ function createTriangularFlapGeometry(THREE, width, length) {
   const halfW = width * 0.5;
 
   for (let r = 0; r <= rows; r++) {
-    const v = r / rows; // 0 at hinge, 1 at apex
+    const v = r / rows;
     const z = v * length;
-    // Slight beveled shoulder & blunt tip so triangle looks like real cut paper
     const rowHalfW = lerp(halfW, 0.035, v);
     for (let c = 0; c <= cols; c++) {
-      const u = c / cols; // 0..1 across width
+      const u = c / cols;
       const x = lerp(-rowHalfW, rowHalfW, u);
       positions.push(x, 0, z);
       uvs.push(lerp(0.5 - (rowHalfW / width), 0.5 + (rowHalfW / width), u), 1 - v);
@@ -506,7 +645,6 @@ function createTriangularFlapGeometry(THREE, width, length) {
       const b = a + 1;
       const d = (r + 1) * stride + c;
       const e = d + 1;
-      // Front face (+Y normal when closed at rotation.x = 0)
       indices.push(a, d, b);
       indices.push(b, d, e);
     }
@@ -523,9 +661,6 @@ function createTriangularFlapGeometry(THREE, width, length) {
 }
 
 function updateFlapGravityCurve(flapInfo, openT) {
-  // At openT = 0 (closed): flat at y = 0.
-  // Past 120 deg open: gently relaxes the flap apex downward in local +Y (which maps to -Y world at -176 deg!)
-  // so the open flap lays peacefully flat on the walnut table BELOW the peeking Résumé packet!
   const pos = flapInfo.geo.attributes.position;
   const settle = clamp01((openT - 0.65) / 0.35);
   const settleEase = easeOutCubic(settle);
@@ -533,8 +668,6 @@ function updateFlapGravityCurve(flapInfo, openT) {
 
   for (let r = 0; r <= flapInfo.rows; r++) {
     const v = r / flapInfo.rows;
-    // At rotation.x = -176 deg, local +Y points almost straight DOWN (-Y world).
-    // Adding +0.044 * v^1.3 in local Y settles the outer tip cleanly onto y_world ~ 0.010!
     const localY = settleEase * 0.044 * Math.pow(v, 1.3);
     for (let c = 0; c <= flapInfo.cols; c++) {
       pos.setY(r * stride + c, localY);
@@ -543,10 +676,6 @@ function updateFlapGravityCurve(flapInfo, openT) {
   pos.needsUpdate = true;
   flapInfo.geo.computeVertexNormals();
 }
-
-// =============================================================================
-// Quadrant Geometry Helper (Sub-UV Slice of Full Résumé Texture)
-// =============================================================================
 
 function createQuadrantGeometry(THREE, uMin, uMax, vMin, vMax) {
   const geo = new THREE.PlaneGeometry(QW, QH, 1, 1);
@@ -565,13 +694,16 @@ function createQuadrantGeometry(THREE, uMin, uMax, vMin, vMax) {
 // =============================================================================
 
 export function createAct5Props3D(THREE, opts = {}) {
+  const maxAniso = Math.min(8, opts.renderer?.capabilities?.getMaxAnisotropy?.() || 8);
   const isReducedMotion = typeof opts.isReducedMotion === 'function' ? opts.isReducedMotion : () => false;
   const onDirty = typeof opts.onDirty === 'function' ? opts.onDirty : null;
   const onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
-  const resumePreviewUrl = opts.resumePreviewUrl || '/assets/resume/Jendrick_Coniconde_Resume-preview.webp';
+  const onCopyEmail = typeof opts.onCopyEmail === 'function' ? opts.onCopyEmail : null;
+  const onStationeryLink = typeof opts.onStationeryLink === 'function' ? opts.onStationeryLink : null;
+  const resumePreviewUrl = opts.resumePreviewUrl || PROFILE.resumePreview;
 
-  let anchorX = opts.anchorPos?.x ?? 4.60;
-  let anchorZ = opts.anchorPos?.z ?? 6.40;
+  let anchorX = opts.anchorPos?.x ?? DEFAULT_ANCHOR.x;
+  let anchorZ = opts.anchorPos?.z ?? DEFAULT_ANCHOR.z;
 
   const ownedTextures = [];
   let contactShadowTex = opts.contactShadowTex;
@@ -583,6 +715,7 @@ export function createAct5Props3D(THREE, opts = {}) {
   const root = new THREE.Group();
   root.name = 'station-05-act5-props';
   root.position.set(anchorX, 0, anchorZ);
+  root.rotation.y = opts.rotationY ?? DEFAULT_ROT_Y;
 
   // ---------------------------------------------------------------------------
   // 1. Real 3D Striped Hinged Airmail Envelope (at local 0, 0, 0)
@@ -607,7 +740,6 @@ export function createAct5Props3D(THREE, opts = {}) {
   envShadowMesh.renderOrder = 1;
   nudgeGroup.add(envShadowMesh);
 
-  // Envelope back wall (y = TABLE_Y .. TABLE_Y + 0.008)
   const envBackMat = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.92, metalness: 0.0 });
   const envBackMesh = new THREE.Mesh(new THREE.BoxGeometry(ENV_W, 0.008, ENV_D), envBackMat);
   envBackMesh.position.set(0, TABLE_Y + 0.004, 0);
@@ -615,7 +747,6 @@ export function createAct5Props3D(THREE, opts = {}) {
   envBackMesh.userData = { propId: 'contact', part: 'envelope' };
   nudgeGroup.add(envBackMesh);
 
-  // Left, right & bottom physical pocket rim walls enclosing the tucked folded Résumé packet
   const rimSideMat = new THREE.MeshStandardMaterial({ color: 0xebe3d2, roughness: 0.90, metalness: 0.0 });
   const leftRim = new THREE.Mesh(new THREE.BoxGeometry(0.022, ENV_T - 0.008, ENV_D), rimSideMat);
   leftRim.position.set(-ENV_W / 2 + 0.011, TABLE_Y + 0.008 + (ENV_T - 0.008) / 2, 0);
@@ -625,21 +756,24 @@ export function createAct5Props3D(THREE, opts = {}) {
   bottomRim.position.set(0, TABLE_Y + 0.008 + (ENV_T - 0.008) / 2, ENV_D / 2 - 0.011);
   nudgeGroup.add(leftRim, rightRim, bottomRim);
 
-  // Envelope top front face (striped perimeter + unprinted blank cream inner stationery bed #f7f2e6)
-  // Sits at y = TABLE_Y + ENV_T (0.044) so peeking Résumé at y = TABLE_Y + 0.016 slides genuinely OUT from inside!
-  const airmailFrontBundle = createAirmailFrontBundle(THREE);
+  // 100% 3D 1024x686 Envelope Open Stationery Face
+  const airmailFrontBundle = createAirmailFrontBundle(THREE, maxAniso);
   ownedTextures.push(airmailFrontBundle.tex);
 
-  const envTopFaceMat = new THREE.MeshBasicMaterial({
+  const envTopFaceMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     map: airmailFrontBundle.tex,
-    toneMapped: false,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: airmailFrontBundle.tex,
+    emissiveIntensity: 0.30,
+    roughness: 0.90,
+    metalness: 0.0,
   });
-  // Top pocket front body sits cleanly at y = TABLE_Y + ENV_T - 0.004 .. TABLE_Y + ENV_T (0.040..0.044),
-  // leaving real interior pocket clearance (0.020..0.039) for the peeking 4-layer folded Résumé packet!
+
   const envBodyMesh = new THREE.Mesh(new THREE.BoxGeometry(ENV_W, 0.004, ENV_D), [
     rimSideMat,
     rimSideMat,
-    envTopFaceMat, // +Y face (striped rim + unprinted cream bed)
+    envTopFaceMat, // +Y face
     envBackMat,
     rimSideMat,
     rimSideMat,
@@ -649,7 +783,7 @@ export function createAct5Props3D(THREE, opts = {}) {
   envBodyMesh.userData = { propId: 'contact', part: 'envelope' };
   nudgeGroup.add(envBodyMesh);
 
-  // Real 3D Triangular Hinged Top Flap strictly joined at top edge z = -ENV_D / 2
+  // Hinged Triangular Top Flap joined at z = -ENV_D / 2 (hinges toward +X_world!)
   const flapPivot = new THREE.Group();
   flapPivot.name = 'airmail-flap-pivot';
   flapPivot.position.set(0, TABLE_Y + ENV_T + 0.002, -ENV_D / 2);
@@ -684,32 +818,16 @@ export function createAct5Props3D(THREE, opts = {}) {
 
   flapPivot.add(flapMesh, flapInnerMesh);
 
-  // letterCorners: [TL, TR, BR, BL] strictly inset 0.12 INSIDE the striped 3D envelope rim
-  const letterHalfW = ENV_W / 2 - LETTER_INSET; // 0.805
-  const letterHalfD = ENV_D / 2 - LETTER_INSET; // 0.50
-  const letterY = TABLE_Y + ENV_T + 0.003;
-  const lTL = new THREE.Object3D();
-  const lTR = new THREE.Object3D();
-  const lBR = new THREE.Object3D();
-  const lBL = new THREE.Object3D();
-  lTL.position.set(-letterHalfW, letterY, -letterHalfD);
-  lTR.position.set(letterHalfW, letterY, -letterHalfD);
-  lBR.position.set(letterHalfW, letterY, letterHalfD);
-  lBL.position.set(-letterHalfW, letterY, letterHalfD);
-  nudgeGroup.add(lTL, lTR, lBR, lBL);
-  const letterCorners = [lTL, lTR, lBR, lBL];
-
   const envelopeClickMeshes = [envBodyMesh, flapMesh, flapInnerMesh, envBackMesh];
 
   // ---------------------------------------------------------------------------
-  // 2. True Nested 3D 4-Quadrant Quarter-Fold Big Readable Résumé
+  // 2. True Nested 3D 4-Quadrant Quarter-Fold Big Readable Résumé (2.28 x 2.96)
   // ---------------------------------------------------------------------------
   const resumeContainer = new THREE.Group();
   resumeContainer.name = 'act5-quarter-fold-resume';
   resumeContainer.visible = false;
   root.add(resumeContainer);
 
-  // Soft baked shadow beneath unfolded/sliding résumé on walnut wood
   const resumeShadowMat = new THREE.MeshBasicMaterial({
     map: contactShadowTex,
     color: 0x090604,
@@ -724,24 +842,32 @@ export function createAct5Props3D(THREE, opts = {}) {
   resumeShadowMesh.visible = false;
   root.add(resumeShadowMesh);
 
-  // Flat-on-table frame for the nested 4-quadrant rig (origin at center fold cross of full 2.28 x 2.96 sheet):
-  // Local +X = right, local +Y = screen UP (-Z world), local +Z = UP (+Y world)
   const resumeFlat = new THREE.Group();
   resumeFlat.rotation.x = -Math.PI / 2;
   resumeContainer.add(resumeFlat);
 
-  const resumeBundle = createResumeCanvasBundle(THREE, opts.renderer);
+  const resumeBundle = createResumeCanvasBundle(THREE, maxAniso);
   const cottonBackTex = createCottonPaperBackTexture(THREE);
   ownedTextures.push(resumeBundle.tex, cottonBackTex);
 
-  const resumeFrontMat = new THREE.MeshBasicMaterial({
+  const resumeFrontMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     map: resumeBundle.tex,
-    toneMapped: false,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: resumeBundle.tex,
+    emissiveIntensity: 0.30,
+    roughness: 0.90,
+    metalness: 0.0,
     side: THREE.FrontSide,
   });
-  const cottonBackMat = new THREE.MeshBasicMaterial({
+  const cottonBackMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     map: cottonBackTex,
-    toneMapped: false,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: cottonBackTex,
+    emissiveIntensity: 0.20,
+    roughness: 0.92,
+    metalness: 0.0,
     side: THREE.BackSide,
   });
 
@@ -765,11 +891,9 @@ export function createAct5Props3D(THREE, opts = {}) {
     return { group: leafGroup, frontMesh, backMesh };
   }
 
-  // q-tl: static top-left quadrant (x: [-QW, 0], y: [0, +QH], UV u:[0,0.5], v:[0.5,1])
   const qTL = buildQuadrantLeaf('q-tl', 0, 0.5, 0.5, 1, -QW * 0.5, QH * 0.5);
   resumeFlat.add(qTL.group);
 
-  // bottomLeftPivot: hinged at bottom edge of q-tl (y = 0) -> holds q-bl (UV u:[0,0.5], v:[0,0.5])
   const bottomLeftPivot = new THREE.Group();
   bottomLeftPivot.name = 'resume-bottom-left-pivot';
   bottomLeftPivot.position.set(0, 0, 0.0025);
@@ -778,17 +902,14 @@ export function createAct5Props3D(THREE, opts = {}) {
   const qBL = buildQuadrantLeaf('q-bl', 0, 0.5, 0, 0.5, -QW * 0.5, -QH * 0.5);
   bottomLeftPivot.add(qBL.group);
 
-  // rightLeafPivot: hinged at right edge of q-tl (x = 0) -> folds on top (-178 deg -> 0 deg)
   const rightLeafPivot = new THREE.Group();
   rightLeafPivot.name = 'resume-right-leaf-pivot';
   rightLeafPivot.position.set(0, 0, 0.012);
   resumeFlat.add(rightLeafPivot);
 
-  // q-tr: top-right quadrant (x: [0, +QW], y: [0, +QH], UV u:[0.5,1], v:[0.5,1])
   const qTR = buildQuadrantLeaf('q-tr', 0.5, 1, 0.5, 1, QW * 0.5, QH * 0.5);
   rightLeafPivot.add(qTR.group);
 
-  // bottomRightPivot: hinged at bottom edge of q-tr (y = 0) -> holds q-br (UV u:[0.5,1], v:[0,0.5])
   const bottomRightPivot = new THREE.Group();
   bottomRightPivot.name = 'resume-bottom-right-pivot';
   bottomRightPivot.position.set(0, 0, 0.0025);
@@ -804,7 +925,7 @@ export function createAct5Props3D(THREE, opts = {}) {
     qBR.frontMesh, qBR.backMesh,
   ];
 
-  // Load crisp real Résumé WebP asynchronously off-path
+  // Load crisp real 2048px Résumé WebP asynchronously off-path
   let disposed = false;
   let textureLoaded = false;
   const resumeImg = new Image();
@@ -821,22 +942,33 @@ export function createAct5Props3D(THREE, opts = {}) {
   // State Machine
   // ---------------------------------------------------------------------------
   let envelopeOpen = false;
-  let flapProgress = 0; // 0 = closed, 1 = open (-176 deg)
+  let flapProgress = 0;
   let flapTarget = 0;
   let flapPassed90 = false;
   let peekDelayElapsedMs = 0;
 
-  // resumeStage: 'hidden' | 'peeking' | 'sliding' | 'unfoldX' | 'unfoldY' | 'unfolded'
   let resumeStage = 'hidden';
-  let resumeTarget = 'hidden'; // 'hidden' | 'peeking' | 'unfolded'
-  let resumePeekProgress = 0;  // 0 = inside pocket, 1 = peeking ~32% above top rim
-  let slideProgress = 0;       // 0 = peeking in pocket, 1 = resting at unfold origin right of envelope
-  let unfoldXProgress = 0;     // 0 = -178 deg folded, 1 = 0 deg open horizontally (2.28 x 1.48)
-  let unfoldYProgress = 0;     // 0 = +178 deg folded, 1 = 0 deg open vertically (2.28 x 2.96)
-  let resumeHalfWidthBeforeX = QW; // Recorded as 1.14 before horizontal unfold
+  let resumeTarget = 'hidden';
+  let resumePeekProgress = 0;
+  let slideProgress = 0;
+  let unfoldXProgress = 0;
+  let unfoldYProgress = 0;
+  let resumeHalfWidthBeforeX = QW;
 
   let emailCopied = false;
+  let textureVersion = 1;
   let nudgeElapsedMs = -1;
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    document.fonts.ready
+      .then(() => {
+        if (disposed) return;
+        airmailFrontBundle.paint(emailCopied);
+        if (!textureLoaded) resumeBundle.paintPlaceholder();
+        onDirty?.();
+      })
+      .catch(() => {});
+  }
 
   function emitStateChange() {
     onStateChange?.(getDebugState());
@@ -847,8 +979,6 @@ export function createAct5Props3D(THREE, opts = {}) {
     const eased = easeOutCubic(t);
     const angleRad = -(eased * FLAP_MAX_OPEN_DEG * Math.PI) / 180;
     flapPivot.rotation.x = angleRad;
-    // Smoothly seat hinge Y from top envelope face (closed) down onto back-wall plane (open, y = 0.018)
-    // so open flap rests cleanly at y = 0.013..0.018 BELOW peeking Résumé packet (y = 0.022..0.038)
     flapPivot.position.y = lerp(TABLE_Y + ENV_T + 0.002, TABLE_Y + 0.006, eased);
     updateFlapGravityCurve(flapOuterInfo, eased);
   }
@@ -862,14 +992,10 @@ export function createAct5Props3D(THREE, opts = {}) {
     const visible = resumeStage !== 'hidden' || resumePeekProgress > 0.01 || slideProgress > 0.01;
     resumeContainer.visible = visible;
 
-    // 1. Nested 4-quadrant fold angles (swing UP through +Z air above walnut wood — zero table clipping!)
-    // Tight 179.85 deg physical fold keeps 4-layer packet thickness to 0.016 units so tucked portion
-    // stays strictly underneath the front envelope face (y = 0.040..0.044) while peeking cleanly above open flap!
     const xAngleRad = -((1 - uxT) * FOLD_MESH_CLOSED_DEG * Math.PI) / 180;
     const yAngleRad = -((1 - uyT) * FOLD_MESH_CLOSED_DEG * Math.PI) / 180;
 
     rightLeafPivot.rotation.y = xAngleRad;
-    // Spine thickness offset relaxes smoothly to 0 as right leaf opens flat (zero inter-layer Z-fighting!)
     rightLeafPivot.position.z = lerp(0.013, 0.0, uxT);
 
     bottomLeftPivot.rotation.x = yAngleRad;
@@ -878,41 +1004,20 @@ export function createAct5Props3D(THREE, opts = {}) {
     bottomRightPivot.rotation.x = yAngleRad;
     bottomRightPivot.position.z = lerp(0.002, 0.0, uyT);
 
-    // 2. Packet world transform:
-    // Compact packet occupies q-tl footprint: x in [-QW, 0], localY in [0, +QH] (worldZ in [-QH, 0]).
-    // So packet geometric center in resumeContainer local space is (-QW/2, 0, -QH/2) = (-0.57, 0, -0.74)!
-    // Wait: when oriented landscape inside envelope (rotY = +PI/2):
-    //   local (-0.57, 0, -0.74) rotated +PI/2 around Y -> (-0.74, 0, +0.57)!
-    //   Let's position the compact packet cleanly by computing its center directly:
-    //   - Inside pocket (hidden): center at (0, TABLE_Y + 0.014, +0.01), rotY = PI/2 (1.48 wide x 1.14 tall inside 1.85 x 1.24!)
-    //   - Peeking (~32% of 1.14 = 0.365 above top edge z = -0.62 -> top edge at z = -0.99, center at z = -0.42!):
-    //     Wait: at z = -0.42, bottom edge of 1.14-tall landscape packet is -0.42 + 0.57 = +0.15 (neatly inside pocket!),
-    //     top edge is -0.42 - 0.57 = -0.99 (peeking 0.37 units = 32.5% above top rim z = -0.62!).
-    //   - Unfold anchor (slideT = 1):
-    //     q-tl left edge must sit at RESUME_LEFT_LOCAL_X (+1.285), top edge at RESUME_TOP_LOCAL_Z (-0.72),
-    //     so resumeContainer origin (center crease of full 2.28 x 2.96) sits at:
-    //     (RESUME_CENTER_LOCAL_X = +2.425, TABLE_Y + 0.004, RESUME_CENTER_LOCAL_Z = +0.76), rotY = 0!
-    //     Its compact packet center is at (2.425 - 0.57, y, 0.76 - 0.74) = (+1.855, y, +0.02)!
-
-    // Compute desired compact-packet center & rotY across peek -> slide
     const rotY = lerp(Math.PI / 2, 0, slideT);
     const pocketCenterX = 0;
     const pocketCenterZ = lerp(0.02, -0.42, peekT);
-    const unfoldPacketCenterX = RESUME_LEFT_LOCAL_X + QW * 0.5; // +1.855
-    const unfoldPacketCenterZ = RESUME_TOP_LOCAL_Z + QH * 0.5;  // +0.02
+    const unfoldPacketCenterX = RESUME_LEFT_LOCAL_X + QW * 0.5;
+    const unfoldPacketCenterZ = RESUME_TOP_LOCAL_Z + QH * 0.5;
 
     const curPacketCenterX = lerp(pocketCenterX, unfoldPacketCenterX, slideT);
     const curPacketCenterZ = lerp(pocketCenterZ, unfoldPacketCenterZ, slideT);
 
-    // Lift smoothly over the front envelope lip during 'sliding' (parabolic arc), then settle flat on walnut wood!
-    // Pocket Y = 0.022 -> 4-layer packet spans y = 0.022..0.038 (strictly > open flap 0.018 and < front pocket 0.040!)
     const pocketY = TABLE_Y + 0.010;
     const tableY = TABLE_Y + 0.004;
     const slideArcLift = Math.sin(Math.PI * slideT) * 0.085;
     const curY = lerp(pocketY, tableY, slideT) + slideArcLift;
 
-    // Offset from resumeContainer origin to compact packet center in local space is (-QW/2, 0, -QH/2).
-    // Rotate that offset by rotY to derive exact resumeContainer position so packet center lands precisely at curPacketCenter!
     const offX = -QW * 0.5;
     const offZ = -QH * 0.5;
     const cosR = Math.cos(rotY);
@@ -927,22 +1032,138 @@ export function createAct5Props3D(THREE, opts = {}) {
     );
     resumeContainer.rotation.y = rotY;
 
-    // 3. Soft baked contact shadow under sliding/unfolding résumé on walnut wood
     const shadowFade = clamp01((slideT - 0.35) / 0.65);
     resumeShadowMesh.visible = visible && shadowFade > 0.01;
     if (resumeShadowMesh.visible) {
       const curW = lerp(QW, RESUME_W, uxT);
       const curH = lerp(QH, RESUME_H, uyT);
-      const curLeft = RESUME_LEFT_LOCAL_X;
-      const curTop = RESUME_TOP_LOCAL_Z;
       resumeShadowMesh.scale.set(curW + 0.24, curH + 0.24, 1);
       resumeShadowMesh.position.set(
-        lerp(curPacketCenterX, curLeft + curW * 0.5, shadowFade) + 0.025,
+        lerp(curPacketCenterX, RESUME_LEFT_LOCAL_X + curW * 0.5, shadowFade) + 0.025,
         TABLE_Y - 0.008,
-        lerp(curPacketCenterZ, curTop + curH * 0.5, shadowFade) + 0.03
+        lerp(curPacketCenterZ, RESUME_TOP_LOCAL_Z + curH * 0.5, shadowFade) + 0.03
       );
       resumeShadowMat.opacity = 0.64 * shadowFade * (1 - slideArcLift * 3.2);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // UV Hit-Testing & World-Space Hit-Rects for Open 3D Stationery
+  // ---------------------------------------------------------------------------
+  function matchUvRect(uv, r) {
+    return Boolean(uv && uv.x >= r.uMin && uv.x <= r.uMax && uv.y >= r.vMin && uv.y <= r.vMax);
+  }
+
+  function envUvToWorldCorners(r) {
+    root.updateMatrixWorld(true);
+    const y = TABLE_Y + ENV_T + 0.002;
+    const x0 = (r.uMin - 0.5) * ENV_W;
+    const x1 = (r.uMax - 0.5) * ENV_W;
+    const zTop = (0.5 - r.vMax) * ENV_D;
+    const zBot = (0.5 - r.vMin) * ENV_D;
+    return [
+      root.localToWorld(new THREE.Vector3(x0, y, zTop)),
+      root.localToWorld(new THREE.Vector3(x1, y, zTop)),
+      root.localToWorld(new THREE.Vector3(x1, y, zBot)),
+      root.localToWorld(new THREE.Vector3(x0, y, zBot)),
+    ];
+  }
+
+  function handleRaycastClick(hit) {
+    if (!hit || !hit.object) return null;
+    const part = hit.object.userData?.part;
+
+    if (part === 'resume' && resumeStage === 'peeking') {
+      unfoldResume();
+      return { handled: true, type: 'unfold-resume' };
+    }
+
+    if (part === 'envelope') {
+      if (!envelopeOpen) {
+        openEnvelope();
+        return { handled: true, type: 'open-envelope' };
+      }
+
+      if (hit.object === envBodyMesh && hit.uv) {
+        if (matchUvRect(hit.uv, airmailFrontBundle.copyUv)) {
+          setEmailCopied(true);
+          onCopyEmail?.();
+          return { handled: true, type: 'copy-email', emailCopied: true };
+        }
+        if (matchUvRect(hit.uv, airmailFrontBundle.emailUv)) {
+          onStationeryLink?.({ id: 'email', href: `mailto:${PROFILE.email}`, external: false });
+          return { handled: true, type: 'email-mailto' };
+        }
+        for (let i = 0; i < airmailFrontBundle.stamps.length; i++) {
+          const st = airmailFrontBundle.stamps[i];
+          if (matchUvRect(hit.uv, st)) {
+            onStationeryLink?.({ id: st.id, href: st.href, external: st.external });
+            return { handled: true, type: 'stamp-link', id: st.id, href: st.href };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function getInteractiveHitRects() {
+    root.updateMatrixWorld(true);
+    const out = [];
+
+    if (!envelopeOpen) {
+      out.push({
+        id: 'act5-open-envelope',
+        kind: 'button',
+        label: 'Open Airmail Envelope',
+        corners: envUvToWorldCorners({ uMin: 0.05, uMax: 0.95, vMin: 0.05, vMax: 0.95 }),
+      });
+      return out;
+    }
+
+    out.push({
+      id: 'act5-email-mailto',
+      kind: 'link',
+      href: `mailto:${PROFILE.email}`,
+      label: `Email ${PROFILE.email}`,
+      corners: envUvToWorldCorners(airmailFrontBundle.emailUv),
+    });
+
+    out.push({
+      id: 'act5-copy-email',
+      kind: 'button',
+      label: emailCopied ? 'Email copied' : 'Copy email address',
+      corners: envUvToWorldCorners(airmailFrontBundle.copyUv),
+    });
+
+    airmailFrontBundle.stamps.forEach((st) => {
+      out.push({
+        id: st.hitId,
+        kind: 'link',
+        href: st.href,
+        external: st.external,
+        label: st.label,
+        corners: envUvToWorldCorners(st),
+      });
+    });
+
+    if (resumeStage === 'peeking') {
+      const hw = QH * 0.5;
+      const cz = -0.78;
+      const y = TABLE_Y + 0.05;
+      out.push({
+        id: 'act5-resume-peek',
+        kind: 'button',
+        label: 'Pull out and unfold 3D Résumé',
+        corners: [
+          root.localToWorld(new THREE.Vector3(-hw, y, cz - 0.22)),
+          root.localToWorld(new THREE.Vector3(hw, y, cz - 0.22)),
+          root.localToWorld(new THREE.Vector3(hw, y, cz + 0.22)),
+          root.localToWorld(new THREE.Vector3(-hw, y, cz + 0.22)),
+        ],
+      });
+    }
+
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -1003,7 +1224,7 @@ export function createAct5Props3D(THREE, opts = {}) {
     envelopeOpen = true;
     flapTarget = 1;
     resumeTarget = 'unfolded';
-    resumeHalfWidthBeforeX = QW; // Explicitly record 1.14 half-width before X-unfold
+    resumeHalfWidthBeforeX = QW;
 
     if (instant || isReducedMotion()) {
       flapProgress = 1;
@@ -1021,7 +1242,6 @@ export function createAct5Props3D(THREE, opts = {}) {
       return;
     }
 
-    // Ensure flap is clear if unfoldResume is triggered directly
     if (flapProgress < 0.65) {
       flapProgress = 0.65;
       flapPassed90 = true;
@@ -1070,6 +1290,7 @@ export function createAct5Props3D(THREE, opts = {}) {
     const next = Boolean(copied);
     if (next === emailCopied) return;
     emailCopied = next;
+    textureVersion += 1;
     airmailFrontBundle.paint(emailCopied);
     emitStateChange();
     onDirty?.();
@@ -1089,16 +1310,15 @@ export function createAct5Props3D(THREE, opts = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // Frame Update (Returns true while animating, false -> 0 FPS idle sleep)
+  // Frame Update (0 FPS Idle Sleep When Settled)
   // ---------------------------------------------------------------------------
   function update(dt, nowMs) {
-    void nowMs; // Use clamped dt for deterministic pause-safe frame progression
+    void nowMs;
     const dtMs = Math.min(50, Math.max(1, (Number(dt) || 0.016) * 1000));
     const rm = isReducedMotion();
     let anyActive = false;
     let stageChanged = false;
 
-    // 1. Envelope Nudge Wiggle (~260ms)
     if (nudgeElapsedMs >= 0) {
       if (rm) {
         nudgeElapsedMs = -1;
@@ -1120,20 +1340,13 @@ export function createAct5Props3D(THREE, opts = {}) {
       }
     }
 
-    // 2. Hinged 3D Triangular Flap Animation (0 deg <-> -176 deg)
-    // When closing envelope, wait for résumé to retract first before swinging flap shut
     const canCloseFlap = flapTarget > 0.5 || (resumeStage === 'hidden' && resumePeekProgress <= 0.001);
     if (canCloseFlap && Math.abs(flapProgress - flapTarget) > 0.0005) {
       const dur = flapTarget > flapProgress ? FLAP_OPEN_MS : FLAP_CLOSE_MS;
       const step = rm ? 1 : dtMs / dur;
-      if (flapTarget > flapProgress) {
-        flapProgress = Math.min(1, flapProgress + step);
-      } else {
-        flapProgress = Math.max(0, flapProgress - step);
-      }
-      if (Math.abs(flapProgress - flapTarget) > 0.0005) {
-        anyActive = true;
-      }
+      if (flapTarget > flapProgress) flapProgress = Math.min(1, flapProgress + step);
+      else flapProgress = Math.max(0, flapProgress - step);
+      if (Math.abs(flapProgress - flapTarget) > 0.0005) anyActive = true;
     }
 
     const currentFlapDeg = -(easeOutCubic(flapProgress) * FLAP_MAX_OPEN_DEG);
@@ -1142,9 +1355,7 @@ export function createAct5Props3D(THREE, opts = {}) {
       peekDelayElapsedMs = 0;
     }
 
-    // 3. Choreographed 3D Quarter-Fold Résumé State Machine
     if (resumeTarget === 'peeking' || resumeTarget === 'unfolded') {
-      // Forward path: hidden -> (wait 260ms after 90 deg) -> peeking -> sliding -> unfoldX -> unfoldY -> unfolded
       if (resumeStage === 'hidden') {
         if (flapPassed90) {
           if (peekDelayElapsedMs < PEEK_DELAY_AFTER_90_MS) {
@@ -1204,7 +1415,6 @@ export function createAct5Props3D(THREE, opts = {}) {
           }
         }
       } else if (resumeTarget === 'peeking') {
-        // Reverse path: unfolded -> unfoldY -> unfoldX -> sliding -> peeking
         if (resumeStage === 'unfolded' || resumeStage === 'unfoldY') {
           resumeStage = 'unfoldY';
           unfoldYProgress = rm ? 0 : Math.max(0, unfoldYProgress - dtMs / REFOLD_Y_MS);
@@ -1234,7 +1444,6 @@ export function createAct5Props3D(THREE, opts = {}) {
         }
       }
     } else if (resumeTarget === 'hidden') {
-      // Full retraction back inside envelope before shutting flap
       if (unfoldYProgress > 0) {
         unfoldYProgress = rm ? 0 : Math.max(0, unfoldYProgress - dtMs / REFOLD_Y_MS);
         resumeStage = 'unfoldY';
@@ -1266,30 +1475,33 @@ export function createAct5Props3D(THREE, opts = {}) {
     applyFlapPose();
     applyResumePose();
 
-    if (stageChanged) {
-      emitStateChange();
-    }
-
+    if (stageChanged) emitStateChange();
     return anyActive;
   }
 
   // ---------------------------------------------------------------------------
-  // World-Space Query Helpers for Camera Framing & Badges
+  // True World-Space Query Helpers (Uses root.localToWorld to Respect rotY = -PI/2!)
   // ---------------------------------------------------------------------------
   function getResumePeekBadgeWorldPos() {
-    // Centered cleanly on the peeking 32% top margin of the folded 3D Résumé packet above envelope top rim
-    return new THREE.Vector3(anchorX, TABLE_Y + 0.08, anchorZ - 0.84);
+    root.updateMatrixWorld(true);
+    return root.localToWorld(new THREE.Vector3(0, TABLE_Y + 0.08, -0.84));
   }
 
   function resumeWorldBounds() {
+    root.updateMatrixWorld(true);
+    const p1 = root.localToWorld(new THREE.Vector3(RESUME_LEFT_LOCAL_X, TABLE_Y, RESUME_TOP_LOCAL_Z));
+    const p2 = root.localToWorld(new THREE.Vector3(RESUME_LEFT_LOCAL_X + RESUME_W, TABLE_Y, RESUME_TOP_LOCAL_Z + RESUME_H));
+    const center = root.localToWorld(new THREE.Vector3(RESUME_CENTER_LOCAL_X, TABLE_Y, RESUME_CENTER_LOCAL_Z));
+    const upperCenter = root.localToWorld(new THREE.Vector3(RESUME_CENTER_LOCAL_X, TABLE_Y, RESUME_TOP_LOCAL_Z + QH * 0.5));
     return {
-      minX: anchorX + RESUME_LEFT_LOCAL_X,
-      maxX: anchorX + RESUME_LEFT_LOCAL_X + RESUME_W,
-      minZ: anchorZ + RESUME_TOP_LOCAL_Z,
-      maxZ: anchorZ + RESUME_TOP_LOCAL_Z + RESUME_H,
-      centerX: anchorX + RESUME_CENTER_LOCAL_X,
-      centerZ: anchorZ + RESUME_CENTER_LOCAL_Z,
-      upperCenterZ: anchorZ + RESUME_TOP_LOCAL_Z + QH * 0.5,
+      minX: Math.min(p1.x, p2.x),
+      maxX: Math.max(p1.x, p2.x),
+      minZ: Math.min(p1.z, p2.z),
+      maxZ: Math.max(p1.z, p2.z),
+      centerX: center.x,
+      centerZ: center.z,
+      upperCenterX: upperCenter.x,
+      upperCenterZ: upperCenter.z,
       width: RESUME_W,
       height: RESUME_H,
       envelopeCenterX: anchorX,
@@ -1300,7 +1512,7 @@ export function createAct5Props3D(THREE, opts = {}) {
   }
 
   function getResumeProjectedCorners() {
-    // Returns [TL, TR, BR, BL] THREE.Vector3 world corners of the live unfolded / unfolding Résumé sheet
+    root.updateMatrixWorld(true);
     const uxT = easeInOutCubic(unfoldXProgress);
     const uyT = easeInOutCubic(unfoldYProgress);
     const curW = lerp(QW, RESUME_W, uxT);
@@ -1308,36 +1520,36 @@ export function createAct5Props3D(THREE, opts = {}) {
     const y = TABLE_Y + 0.014;
 
     if (resumeStage === 'hidden' || resumeStage === 'peeking') {
-      // Compact peeking landscape packet bounds (1.48 wide x 1.14 tall centered at z = -0.42)
       const hw = QH * 0.5;
       const hd = QW * 0.5;
-      const cz = anchorZ + lerp(0.02, -0.42, easeOutCubic(resumePeekProgress));
+      const cz = lerp(0.02, -0.42, easeOutCubic(resumePeekProgress));
       return [
-        new THREE.Vector3(anchorX - hw, y, cz - hd),
-        new THREE.Vector3(anchorX + hw, y, cz - hd),
-        new THREE.Vector3(anchorX + hw, y, cz + hd),
-        new THREE.Vector3(anchorX - hw, y, cz + hd),
+        root.localToWorld(new THREE.Vector3(-hw, y, cz - hd)),
+        root.localToWorld(new THREE.Vector3(hw, y, cz - hd)),
+        root.localToWorld(new THREE.Vector3(hw, y, cz + hd)),
+        root.localToWorld(new THREE.Vector3(-hw, y, cz + hd)),
       ];
     }
 
-    const minX = anchorX + RESUME_LEFT_LOCAL_X;
+    const minX = RESUME_LEFT_LOCAL_X;
     const maxX = minX + curW;
-    const minZ = anchorZ + RESUME_TOP_LOCAL_Z;
+    const minZ = RESUME_TOP_LOCAL_Z;
     const maxZ = minZ + curH;
     return [
-      new THREE.Vector3(minX, y, minZ),
-      new THREE.Vector3(maxX, y, minZ),
-      new THREE.Vector3(maxX, y, maxZ),
-      new THREE.Vector3(minX, y, maxZ),
+      root.localToWorld(new THREE.Vector3(minX, y, minZ)),
+      root.localToWorld(new THREE.Vector3(maxX, y, minZ)),
+      root.localToWorld(new THREE.Vector3(maxX, y, maxZ)),
+      root.localToWorld(new THREE.Vector3(minX, y, maxZ)),
     ];
   }
 
   function getDebugState() {
     const uxT = easeInOutCubic(unfoldXProgress);
     const uyT = easeInOutCubic(unfoldYProgress);
-    const flapAngleDeg = +( -easeOutCubic(flapProgress) * FLAP_MAX_OPEN_DEG ).toFixed(2);
-    const unfoldXDeg = +( -(1 - uxT) * FOLD_MAX_DEG ).toFixed(2);
-    const unfoldYDeg = +( (1 - uyT) * FOLD_MAX_DEG ).toFixed(2);
+    const flapAngleDeg = +(-easeOutCubic(flapProgress) * FLAP_MAX_OPEN_DEG).toFixed(2);
+    const unfoldXDeg = +(-(1 - uxT) * FOLD_MAX_DEG).toFixed(2);
+    const unfoldYDeg = +((1 - uyT) * FOLD_MAX_DEG).toFixed(2);
+    const rb = resumeWorldBounds();
 
     return {
       envelopeOpen,
@@ -1350,7 +1562,10 @@ export function createAct5Props3D(THREE, opts = {}) {
       resumeHalfWidthBeforeX: +resumeHalfWidthBeforeX.toFixed(4),
       resumeFullWidth: RESUME_W,
       resumeFullHeight: RESUME_H,
+      resumeCenterWorld: { x: +rb.centerX.toFixed(4), z: +rb.centerZ.toFixed(4) },
       emailCopied,
+      postmarkStamped: emailCopied,
+      textureVersion,
       textureLoaded,
     };
   }
@@ -1385,10 +1600,11 @@ export function createAct5Props3D(THREE, opts = {}) {
     group: root,
     envelopeClickMeshes,
     resumeClickMeshes,
-    letterCorners,
     getResumePeekBadgeWorldPos,
     resumeWorldBounds,
     getResumeProjectedCorners,
+    handleRaycastClick,
+    getInteractiveHitRects,
     setAnchor,
     openEnvelope,
     closeEnvelope,

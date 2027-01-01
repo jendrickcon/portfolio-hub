@@ -1,6 +1,7 @@
 // Station 01 — Retro Wide-Carriage 3D Print-Kiosk Sub-Builder ("ENUHRI PRESS · MK-IV")
-// Exports: solveHomography(src, dst), buildKioskRig(THREE, opts)
-// Pure zero-build ES module — zero dynamic shadows (uses baked soft contact-shadow decals).
+// Pass 3: Rotated rotation.y = -Math.PI/2 at (+3.35, 0, -2.20) facing -X along desk.
+// Renders crisp 1024x700 recessed CRT CanvasTexture directly on curved 3D glass mesh
+// with UV hover highlight & UV click raycasting (ZERO DOM slab over screen).
 
 export function solveHomography(src, dst) {
   const a = [];
@@ -48,6 +49,20 @@ function roundedRectShape(THREE, w, h, r) {
   s.lineTo(x, y + r);
   s.quadraticCurveTo(x, y, x + r, y);
   return s;
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
 
 function createAbsGrainTexture(THREE) {
@@ -168,8 +183,207 @@ function createFallbackShadowTexture(THREE) {
   return tex;
 }
 
+// =============================================================================
+// Crisp 1024x700 Recessed 3D Kiosk CRT CanvasTexture (Zero DOM Slab!)
+// =============================================================================
+const SCREEN_W = 1024;
+const SCREEN_H = 700;
+
+const BTN_PRINT_PX = { x: 64, y: 472, w: 400, h: 112 };
+const BTN_SKIP_PX = { x: 492, y: 478, w: 356, h: 100 };
+
+function createKioskScreenBundle(THREE, maxAniso) {
+  const c = document.createElement('canvas');
+  c.width = SCREEN_W;
+  c.height = SCREEN_H;
+  const ctx = c.getContext('2d');
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, maxAniso || 4);
+
+  let curStage = 'idle';
+  let curHover = null; // null | 'print' | 'skip-hub'
+
+  function paint(stage = curStage, hover = curHover, force = false) {
+    if (!force && stage === curStage && hover === curHover) return false;
+    curStage = stage;
+    curHover = hover;
+
+    // 1. Recessed CRT phosphor radial backdrop
+    const bg = ctx.createRadialGradient(
+      SCREEN_W * 0.5,
+      SCREEN_H * 0.42,
+      20,
+      SCREEN_W * 0.5,
+      SCREEN_H * 0.5,
+      SCREEN_W * 0.65
+    );
+    bg.addColorStop(0, '#28231A');
+    bg.addColorStop(0.75, '#171B22');
+    bg.addColorStop(1, '#0F1217');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+    // Subtle phosphor horizontal scanlines
+    ctx.fillStyle = 'rgba(247, 227, 181, 0.038)';
+    for (let y = 0; y < SCREEN_H; y += 5) {
+      ctx.fillRect(0, y, SCREEN_W, 1.5);
+    }
+
+    // Inner recessed bezel shadow vignette
+    const vig = ctx.createRadialGradient(
+      SCREEN_W * 0.5,
+      SCREEN_H * 0.5,
+      SCREEN_W * 0.34,
+      SCREEN_W * 0.5,
+      SCREEN_H * 0.5,
+      SCREEN_W * 0.68
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.62)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+    // Diagonal curved glass specular sheen
+    const sheen = ctx.createLinearGradient(0, 0, SCREEN_W, SCREEN_H);
+    sheen.addColorStop(0, 'rgba(255, 250, 238, 0.075)');
+    sheen.addColorStop(0.26, 'rgba(255, 250, 238, 0.015)');
+    sheen.addColorStop(0.5, 'rgba(255, 250, 238, 0.0)');
+    sheen.addColorStop(1, 'rgba(255, 250, 238, 0.035)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+    const isPrinting = stage !== 'idle';
+
+    // 2. Top status bar
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(247, 227, 181, 0.90)';
+    ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText('ENUHRI PRESS · ISSUE 04', 64, 72);
+
+    const ledColor = isPrinting ? '#F4B956' : '#68E0B4';
+    const statusLabel = isPrinting ? 'PRINTING' : 'READY';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = ledColor;
+    ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(statusLabel, SCREEN_W - 64, 72);
+
+    const labelW = ctx.measureText(statusLabel).width;
+    ctx.beginPath();
+    ctx.arc(SCREEN_W - 64 - labelW - 22, 72, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(247, 227, 181, 0.28)';
+    ctx.fillRect(64, 114, SCREEN_W - 128, 2);
+
+    // 3. Headline & Subline
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#F7E3B5';
+    ctx.font = '700 72px "Newsreader", Georgia, serif';
+    const headline =
+      stage === 'extrude'
+        ? 'FEEDING NEWSPRINT...'
+        : stage === 'aerial'
+          ? 'ALIGNING BROADSHEET...'
+          : isPrinting
+            ? 'PRINTING ISSUE 04...'
+            : 'JENDRICK CONICONDE';
+    ctx.fillText(headline, 64, 188);
+
+    ctx.fillStyle = 'rgba(247, 227, 181, 0.86)';
+    ctx.font = '400 29px "IBM Plex Sans", system-ui, sans-serif';
+    const subline = isPrinting
+      ? 'The Daily Enuhri · Manila Interactive Edition'
+      : 'UI · Front-end · QA · Systems · Manila';
+    ctx.fillText(subline, 64, 294);
+
+    // 4. Interactive Buttons (strictly when idle)
+    if (!isPrinting) {
+      // Primary Amber Button: TAP TO PRINT
+      const pHover = hover === 'print';
+      const pb = BTN_PRINT_PX;
+      roundRectPath(ctx, pb.x, pb.y, pb.w, pb.h, 14);
+      ctx.fillStyle = pHover ? '#68E0B4' : '#F7E3B5';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = pHover ? '#8DF0CC' : '#FFEAC2';
+      ctx.stroke();
+
+      // Printer icon glyph inside button
+      ctx.strokeStyle = '#14171C';
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(pb.x + 38, pb.y + 34, 34, 16);
+      ctx.strokeRect(pb.x + 30, pb.y + 48, 50, 22);
+      ctx.fillStyle = '#14171C';
+      ctx.fillRect(pb.x + 38, pb.y + 62, 34, 16);
+
+      ctx.fillStyle = '#14171C';
+      ctx.font = '700 28px "IBM Plex Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TAP TO PRINT', pb.x + 98, pb.y + pb.h / 2 + 1);
+
+      // Secondary Button: Skip to Desk Hub
+      const sHover = hover === 'skip-hub';
+      const sb = BTN_SKIP_PX;
+      roundRectPath(ctx, sb.x, sb.y, sb.w, sb.h, 14);
+      ctx.fillStyle = sHover ? 'rgba(247, 227, 181, 0.18)' : 'rgba(22, 26, 33, 0.72)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = sHover ? '#F7E3B5' : 'rgba(247, 227, 181, 0.48)';
+      ctx.stroke();
+
+      ctx.fillStyle = sHover ? '#FFFFFF' : '#F7E3B5';
+      ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Skip to Desk Hub ↗', sb.x + sb.w / 2, sb.y + sb.h / 2 + 1);
+    }
+
+    tex.needsUpdate = true;
+    return true;
+  }
+
+  paint('idle', null, true);
+
+  return {
+    tex,
+    paint,
+    hitTestUV(uv) {
+      if (!uv || curStage !== 'idle') return null;
+      const px = uv.x * SCREEN_W;
+      const py = (1 - uv.y) * SCREEN_H;
+      if (
+        px >= BTN_PRINT_PX.x - 10 &&
+        px <= BTN_PRINT_PX.x + BTN_PRINT_PX.w + 10 &&
+        py >= BTN_PRINT_PX.y - 10 &&
+        py <= BTN_PRINT_PX.y + BTN_PRINT_PX.h + 10
+      ) {
+        return 'print';
+      }
+      if (
+        px >= BTN_SKIP_PX.x - 10 &&
+        px <= BTN_SKIP_PX.x + BTN_SKIP_PX.w + 10 &&
+        py >= BTN_SKIP_PX.y - 10 &&
+        py <= BTN_SKIP_PX.y + BTN_SKIP_PX.h + 10
+      ) {
+        return 'skip-hub';
+      }
+      return 'screen';
+    },
+  };
+}
+
 export function buildKioskRig(THREE, opts = {}) {
-  const [posX, posY, posZ] = opts.position || [0, 0, -3.80];
+  const [posX, posY, posZ] = opts.position || [3.35, 0, -2.20];
+  const rotationY = opts.rotationY !== undefined ? opts.rotationY : -Math.PI / 2;
+  const maxAniso = opts.renderer?.capabilities?.getMaxAnisotropy?.() || 4;
+
   const ownedTextures = [];
   const absGrainTex = opts.absGrainTex || (() => {
     const t = createAbsGrainTexture(THREE);
@@ -184,18 +398,18 @@ export function buildKioskRig(THREE, opts = {}) {
   const rollerTex = createRollerTexture(THREE);
   const nameplateTex = createNameplateTexture(THREE);
   const rulerTex = createRulerTexture(THREE);
-  ownedTextures.push(rollerTex, nameplateTex, rulerTex);
+  const screenBundle = createKioskScreenBundle(THREE, maxAniso);
+  ownedTextures.push(rollerTex, nameplateTex, rulerTex, screenBundle.tex);
 
   const rootGroup = new THREE.Group();
   rootGroup.name = 'station-01-kiosk';
   rootGroup.position.set(posX, posY, posZ);
+  rootGroup.rotation.y = rotationY;
 
-  // Machine body sub-group (supports subtle idle parallax & print vibration while desk props stay planted)
   const machineGroup = new THREE.Group();
   machineGroup.name = 'kiosk-machine';
   rootGroup.add(machineGroup);
 
-  // Materials
   const puttyMat = new THREE.MeshStandardMaterial({
     color: 0xddd2be,
     roughness: 0.90,
@@ -231,12 +445,9 @@ export function buildKioskRig(THREE, opts = {}) {
     roughness: 0.20,
     metalness: 0.10,
   });
-  const screenGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x171c22,
-    emissive: new THREE.Color(0x241d13),
-    emissiveIntensity: 0.44,
-    roughness: 0.18,
-    metalness: 0.16,
+  const screenGlassMat = new THREE.MeshBasicMaterial({
+    map: screenBundle.tex,
+    toneMapped: false,
   });
   const nameplateMat = new THREE.MeshStandardMaterial({
     map: nameplateTex,
@@ -250,7 +461,7 @@ export function buildKioskRig(THREE, opts = {}) {
     depthWrite: false,
   });
 
-  // Baked soft contact shadow directly under Kiosk plinth (y = 0.002)
+  // Baked soft contact shadow directly under Kiosk plinth
   const kioskShadow = new THREE.Mesh(new THREE.PlaneGeometry(3.70, 1.56), shadowMat);
   kioskShadow.rotation.x = -Math.PI / 2;
   kioskShadow.position.set(0, 0.002, 0.04);
@@ -271,7 +482,6 @@ export function buildKioskRig(THREE, opts = {}) {
   });
 
   // Lower wide-carriage broadsheet printer plinth
-  // Local Z spans [-0.415, +0.445] -> world front face Z = -3.80 + 0.45 = -3.35!
   const plinthGeo = new THREE.ExtrudeGeometry(roundedRectShape(THREE, 3.06, 0.37, 0.048), {
     depth: 0.80,
     bevelEnabled: true,
@@ -290,7 +500,7 @@ export function buildKioskRig(THREE, opts = {}) {
   collarMesh.position.set(0, 0.442, 0.0);
   machineGroup.add(collarMesh);
 
-  // Wide front broadsheet print mouth (centered at X = 0, opening width 2.56 for 2.50 newspaper)
+  // Wide front broadsheet print mouth
   const mouthFrameShape = roundedRectShape(THREE, 2.66, 0.184, 0.024);
   mouthFrameShape.holes.push(roundedRectShape(THREE, 2.56, 0.110, 0.012));
   const mouthFrameGeo = new THREE.ExtrudeGeometry(mouthFrameShape, {
@@ -310,7 +520,7 @@ export function buildKioskRig(THREE, opts = {}) {
   throatMesh.position.set(0, 0.22, 0.375);
   machineGroup.add(throatMesh);
 
-  // Ribbed feed rollers at local Z = +0.46 (world Z = -3.34), Y = 0.22
+  // Ribbed feed rollers
   const rollerGeo = new THREE.CylinderGeometry(0.029, 0.029, 2.52, 18);
   rollerGeo.rotateZ(Math.PI / 2);
   const topRoller = new THREE.Mesh(rollerGeo, rollerMat);
@@ -321,7 +531,7 @@ export function buildKioskRig(THREE, opts = {}) {
   botRoller.position.set(0, 0.186, 0.450);
   machineGroup.add(botRoller);
 
-  // Brushed metallic tear bar & angled lower tray lip (chin visible above newspaper top!)
+  // Brushed metallic tear bar & angled lower tray lip
   const tearBarMesh = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.015, 0.046), tearBarMat);
   tearBarMesh.position.set(0, 0.278, 0.474);
   tearBarMesh.rotation.x = 0.24;
@@ -332,7 +542,6 @@ export function buildKioskRig(THREE, opts = {}) {
   trayLip.rotation.x = 0.12;
   machineGroup.add(trayLip);
 
-  // Subtle feed-shadow strip safely above emerging paper (y = 0.260)
   const slotShadeMat = new THREE.MeshBasicMaterial({
     color: 0x05070a,
     transparent: true,
@@ -395,7 +604,12 @@ export function buildKioskRig(THREE, opts = {}) {
   headGroup.rotation.x = -0.14;
   machineGroup.add(headGroup);
 
-  const shellGeo = new THREE.ExtrudeGeometry(roundedRectShape(THREE, 2.12, 1.38, 0.075), {
+  const apW = 1.66;
+  const apH = 1.12;
+
+  const shellShape = roundedRectShape(THREE, 2.12, 1.38, 0.075);
+  shellShape.holes.push(roundedRectShape(THREE, apW - 0.02, apH - 0.02, 0.036));
+  const shellGeo = new THREE.ExtrudeGeometry(shellShape, {
     depth: 0.48,
     bevelEnabled: true,
     bevelThickness: 0.042,
@@ -403,9 +617,14 @@ export function buildKioskRig(THREE, opts = {}) {
     bevelSegments: 2,
     curveSegments: 5,
   });
-  shellGeo.translate(0, 0, -0.18);
+  shellGeo.translate(0, 0, -0.20);
   const shellMesh = new THREE.Mesh(shellGeo, puttyMat);
   headGroup.add(shellMesh);
+
+  // Dark matte CRT cathode backing well inside the hollowed front bezel
+  const crtWellBack = new THREE.Mesh(new THREE.PlaneGeometry(apW + 0.08, apH + 0.08), cavityMat);
+  crtWellBack.position.set(0, 0, 0.275);
+  headGroup.add(crtWellBack);
 
   // Classic tapered rear CRT cathode hump
   const humpGeo = new THREE.CylinderGeometry(0.58, 0.38, 0.52, 4, 1);
@@ -413,7 +632,7 @@ export function buildKioskRig(THREE, opts = {}) {
   humpGeo.rotateX(Math.PI / 2);
   humpGeo.scale(1.52, 0.96, 1.0);
   const humpMesh = new THREE.Mesh(humpGeo, puttyTrimMat);
-  humpMesh.position.set(0, 0.03, -0.44);
+  humpMesh.position.set(0, 0.03, -0.46);
   headGroup.add(humpMesh);
 
   // Instanced side cooling vents
@@ -422,7 +641,7 @@ export function buildKioskRig(THREE, opts = {}) {
   let vIdx = 0;
   for (const side of [-1, 1]) {
     for (let row = 0; row < 6; row++) {
-      dummy.position.set(side * 1.10, -0.26 + row * 0.105, -0.02);
+      dummy.position.set(side * 1.10, -0.26 + row * 0.105, -0.04);
       dummy.updateMatrix();
       ventInst.setMatrixAt(vIdx++, dummy.matrix);
     }
@@ -430,9 +649,7 @@ export function buildKioskRig(THREE, opts = {}) {
   ventInst.instanceMatrix.needsUpdate = true;
   headGroup.add(ventInst);
 
-  // Recessed charcoal screen bezel — aperture 1.66 x 1.12 matches 520 x 352 overlay (1.482 vs 1.477)
-  const apW = 1.66;
-  const apH = 1.12;
+  // Recessed charcoal screen bezel (extends cleanly past glass edge at Z = 0.362)
   const bezelShape = roundedRectShape(THREE, 1.92, 1.24, 0.048);
   bezelShape.holes.push(roundedRectShape(THREE, apW, apH, 0.032));
   const bezelGeo = new THREE.ExtrudeGeometry(bezelShape, {
@@ -443,11 +660,11 @@ export function buildKioskRig(THREE, opts = {}) {
     bevelSegments: 2,
     curveSegments: 4,
   });
-  bezelGeo.translate(0, 0, 0.282);
+  bezelGeo.translate(0, 0, 0.286);
   const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
   headGroup.add(bezelMesh);
 
-  // Gently curved CRT phosphor glass
+  // Gently curved CRT phosphor glass displaying crisp 1024x700 CanvasTexture directly in 3D
   const glassGeo = new THREE.PlaneGeometry(apW + 0.02, apH + 0.02, 16, 12);
   const gPos = glassGeo.attributes.position;
   for (let i = 0; i < gPos.count; i++) {
@@ -457,12 +674,40 @@ export function buildKioskRig(THREE, opts = {}) {
   }
   glassGeo.computeVertexNormals();
   const glassMesh = new THREE.Mesh(glassGeo, screenGlassMat);
-  glassMesh.position.set(0, 0, 0.306);
+  glassMesh.position.set(0, 0, 0.318);
   glassMesh.name = 'kiosk-crt-glass';
   headGroup.add(glassMesh);
 
-  // 4 Exact homography corners tucked cleanly inside CRT bezel aperture
-  const cZ = 0.328;
+  // Helper to create 4 corner markers matching pixel rect on the 1024x700 screen
+  function makeButtonCorners(rectPx) {
+    const fullW = apW + 0.02;
+    const fullH = apH + 0.02;
+    const u0 = rectPx.x / SCREEN_W;
+    const u1 = (rectPx.x + rectPx.w) / SCREEN_W;
+    const vTop = 1 - rectPx.y / SCREEN_H;
+    const vBot = 1 - (rectPx.y + rectPx.h) / SCREEN_H;
+    const x0 = (u0 - 0.5) * fullW;
+    const x1 = (u1 - 0.5) * fullW;
+    const yTop = (vTop - 0.5) * fullH;
+    const yBot = (vBot - 0.5) * fullH;
+    const z = 0.338;
+    const tl = new THREE.Object3D();
+    const tr = new THREE.Object3D();
+    const br = new THREE.Object3D();
+    const bl = new THREE.Object3D();
+    tl.position.set(x0, yTop, z);
+    tr.position.set(x1, yTop, z);
+    br.position.set(x1, yBot, z);
+    bl.position.set(x0, yBot, z);
+    headGroup.add(tl, tr, br, bl);
+    return [tl, tr, br, bl];
+  }
+
+  const printButtonCorners = makeButtonCorners(BTN_PRINT_PX);
+  const skipButtonCorners = makeButtonCorners(BTN_SKIP_PX);
+
+  // 4 full-screen corners (also preserved for compatibility)
+  const cZ = 0.340;
   const cornerTL = new THREE.Object3D();
   const cornerTR = new THREE.Object3D();
   const cornerBR = new THREE.Object3D();
@@ -473,8 +718,7 @@ export function buildKioskRig(THREE, opts = {}) {
   cornerBL.position.set(-apW / 2 + 0.016, -apH / 2 + 0.016, cZ);
   headGroup.add(cornerTL, cornerTR, cornerBR, cornerBL);
 
-  // ---- Companion Desk Props on the Walnut Table (planted strictly on Y = 0) ----
-  // 1. Etched Steel Metric Ruler at world (X = -1.78, Z = -3.45) -> local (-1.78, 0, +0.35)
+  // ---- Companion Desk Props on Walnut Table (safely positioned beside Kiosk) ----
   const rulerGroup = new THREE.Group();
   rulerGroup.position.set(-1.78, 0, 0.35);
   rulerGroup.rotation.y = 0.055;
@@ -498,7 +742,6 @@ export function buildKioskRig(THREE, opts = {}) {
   rulerMesh.position.set(0, 0.008, 0);
   rulerGroup.add(rulerMesh);
 
-  // 2. Vintage Brass & Ebony Fountain Pen at world (X = +1.72, Z = -3.55) -> local (+1.72, 0, +0.25)
   const penGroup = new THREE.Group();
   penGroup.position.set(1.72, 0, 0.25);
   penGroup.rotation.y = -0.18;
@@ -540,6 +783,16 @@ export function buildKioskRig(THREE, opts = {}) {
   penClip.position.set(0.026, 0.036, -0.18);
   penGroup.add(penClip);
 
+  // Repaint crisp CRT texture once self-hosted fonts finish loading
+  let disposed = false;
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    document.fonts.ready.then(() => {
+      if (disposed) return;
+      screenBundle.paint(undefined, undefined, true);
+      opts.onTextureUpdated?.();
+    }).catch(() => {});
+  }
+
   return {
     group: rootGroup,
     machineGroup,
@@ -553,8 +806,22 @@ export function buildKioskRig(THREE, opts = {}) {
     rulerGroup,
     penGroup,
     screenCorners: [cornerTL, cornerTR, cornerBR, cornerBL],
+    printButtonCorners,
+    skipButtonCorners,
     clickTargets: [pressButton, glassMesh, bezelMesh],
     slotLocal: { x: 0, y: 0.22, z: 0.46 },
+    hitTestGlassUV(uv) {
+      return screenBundle.hitTestUV(uv);
+    },
+    setScreenState({ stage, hoverTarget } = {}) {
+      const changed = screenBundle.paint(stage, hoverTarget, false);
+      if (changed) opts.onTextureUpdated?.();
+      return changed;
+    },
+    repaintScreen() {
+      screenBundle.paint(undefined, undefined, true);
+      opts.onTextureUpdated?.();
+    },
     setButtonPress(amount) {
       const a = Math.max(0, Math.min(1, amount));
       pressButton.position.z = 0.456 - a * 0.026;
@@ -591,6 +858,7 @@ export function buildKioskRig(THREE, opts = {}) {
       machineGroup.position.y = yOffset;
     },
     dispose() {
+      disposed = true;
       const geos = new Set();
       const mats = new Set();
       rootGroup.traverse((obj) => {

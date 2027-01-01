@@ -1,30 +1,27 @@
-// Paper Desk 3D World — Pass 2 Main Surface & Interaction Controller
-// Connects ONE persistent Three.js warm dark walnut table canvas (world-scene.js)
-// with seamless sRGB-matched inset GPU-projected overlays (ZERO opaque slabs over 3D hardware,
-// ZERO HTML <img> Résumé overlay, ZERO double-text ghosting), continuous scroll-detent rail
-// (Section 5B), colliding/unfolding 3D wads, flippable Clipboard index tabs, and 3D Act 5 controls.
+// Paper Desk 3D World — Pass 3 Main Surface & Accessibility Controller
+// Connects ONE persistent Three.js warm dark walnut studio & desk world (world-scene.js)
+// with ZERO visible DOM slabs/cards/paper over WebGL:
+// - 100% 3D texture-native Kiosk, Newspaper (live UV foil), Field Notebook (3D tabs & live stamps),
+//   Act 4 (4 colliding/pre-printed wads + big empty wooden clipboard w/ 4 3D-stackable taped papers),
+//   Act 5 (3D Airmail envelope + live postmark + 4-quadrant quarter-fold Résumé), and 3D Retro CRT PC.
+// - Invisible (opacity: 0) accessible <button> / <a> hit-targets synced over exact 3D projected coordinates,
+//   showing crisp :focus-visible rings ONLY on keyboard Tab.
+// - Continuous scroll-detent rail across the closed 5-act loop, immune to 3D foil/wad/taped-paper drags.
+// - Accessible 2D fallback strictly gated behind !webglActive (display: none whenever WebGL is active).
 
 import {
   PROFILE,
   FLAGSHIPS,
   PASSPORT_STAMPS,
-  NOTEBOOK_PAGES,
   SCRAPBOOK_DRAFTS,
   EXPERIMENT_CLIPPINGS,
+  EXPLORE_CRT,
 } from './desk-data.js';
 import {
-  createPaperGrainDataUri,
-  setupScratchOff,
   setupPullRibbon,
   setupScrollDetentRail,
 } from './paper-physics.js';
 import { createPaperDeskWorld } from './world-scene.js';
-
-function formatTodaySealDate() {
-  const now = new Date();
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  return `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
-}
 
 function isReducedMotion() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -34,31 +31,32 @@ const GITHUB_MARK_SVG =
   '<svg class="btn-svg-sm" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.64 7.64 0 0 1 8 4.61c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
 
 const state = {
+  webglActive: true,
   activeStation: 'kiosk',
   previousStation: 'kiosk',
   printStage: 'idle',
   scratchedProjects: { kuro: false, 'udm-radar': false, studyquest: false },
   verifiedStamps: new Set(),
   selectedStampId: null,
+  stampVersion: 0,
   bookOpen: false,
   bookTurning: false,
   notebookSpread: 1,
   mobileBookSide: 'left',
   unfoldedWads: new Set(),
   openWadId: null,
-  activeClipboardIndex: 0,
   envelopeOpen: false,
   resumeStage: 'hidden', // 'hidden' | 'peeking' | 'sliding' | 'unfoldX' | 'unfoldY' | 'unfolded'
   act5FocusTarget: 'letter', // 'letter' | 'resume'
   emailCopied: false,
+  crtToastOpen: false,
   fallbackActive: false,
   newspaperScroll: 0,
-  newspaperMetrics: { width: 840, height: 1960 },
 };
 
 const el = {
   canvas: document.getElementById('paper-desk-canvas'),
-  domLayer: document.getElementById('world-dom-layer'),
+  hitLayer: document.getElementById('world-hit-layer'),
   live: document.getElementById('desk-live'),
   pullRibbon: document.getElementById('desk-pull-ribbon'),
   pullRibbonLabel: document.getElementById('pull-ribbon-label'),
@@ -79,67 +77,30 @@ const el = {
   mobileBookSwitcher: document.getElementById('mobile-book-switcher'),
   mobSideLeft: document.getElementById('mob-side-left'),
   mobSideRight: document.getElementById('mob-side-right'),
-  // Act 4 quiet HUD pill
+  // Act 4 quiet HUD bar & Tidy Board
   act4HudPill: document.getElementById('act4-hud-pill'),
   act4HudStatus: document.getElementById('act4-hud-status'),
+  act4TidyBtn: document.getElementById('act4-tidy-btn'),
   act4QuickDrafts: document.getElementById('act4-quick-drafts'),
-  // Act 5 quiet fixed bottom bar
+  // Act 5 quiet fixed bottom bar + loop-back pill
   act5BottomBar: document.getElementById('act5-bottom-bar'),
   act5FocusLetterBtn: document.getElementById('act5-focus-letter-btn'),
   act5FocusResumeBtn: document.getElementById('act5-focus-resume-btn'),
   act5RefoldBtn: document.getElementById('act5-refold-btn'),
-  // Exact 11 Projected Overlays passed to createPaperDeskWorld
-  kioskScreenEl: document.getElementById('kiosk-screen-overlay'),
-  newspaperEl: document.getElementById('projected-newspaper-plane'),
-  bookSpreadEl: document.getElementById('projected-book-plane'),
-  bookCtaEl: document.getElementById('book-peek-badge'),
-  wadsCtaEl: document.getElementById('wads-peek-badge'),
-  wadUnfoldedEl: document.getElementById('projected-wad-sheet'),
-  clipboardSheetEl: document.getElementById('projected-clipboard-sheet'),
-  act4AirmailBadgeEl: document.getElementById('airmail-peek-badge'),
-  act5LetterEl: document.getElementById('projected-act5-letter'),
-  resumePeekBadgeEl: document.getElementById('resume-peek-badge'),
-  hubTagsContainer: document.getElementById('hub-projected-tags'),
-  // Act 1 internals
-  crtHeadline: document.getElementById('crt-headline'),
-  crtSubline: document.getElementById('crt-subline'),
-  crtStatusText: document.getElementById('crt-status-text'),
-  crtStatusDot: document.getElementById('crt-status-dot'),
-  crtActions: document.getElementById('crt-actions'),
-  kioskPrintBtn: document.getElementById('kiosk-print-btn'),
-  kioskSkipHubBtn: document.getElementById('kiosk-skip-hub-btn'),
-  // Act 2 internals
-  broadsheetArticles: document.getElementById('broadsheet-articles'),
-  // Act 3 internals
-  passportStampField: document.getElementById('passport-stamp-field'),
-  diaryList: document.getElementById('diary-entries-list'),
-  diaryVerifiedCount: document.getElementById('diary-verified-count'),
-  nbPage3Content: document.getElementById('nb-page-3-content'),
-  nbPage4Content: document.getElementById('nb-page-4-content'),
-  nbPage5Content: document.getElementById('nb-page-5-content'),
-  nbPage6Content: document.getElementById('nb-page-6-content'),
-  // Act 4 internals
-  wadSheetContent: document.getElementById('wad-sheet-content'),
-  clipboardTabs: document.getElementById('clipboard-tabs'),
-  clipboardActivePanel: document.getElementById('clipboard-active-panel'),
-  clipSheetSerial: document.getElementById('clip-sheet-serial'),
-  // Act 5 internals
-  copyEmailBtn: document.getElementById('copy-email-btn'),
-  copyEmailLabel: document.getElementById('copy-email-label'),
-  envPostmark: document.getElementById('env-postmark'),
-  // Hub tag status spans
-  hubMetaNews: document.getElementById('hub-tag-meta-newspaper'),
-  hubMetaNote: document.getElementById('hub-tag-meta-notebook'),
-  hubMetaScrap: document.getElementById('hub-tag-meta-scrapbook'),
-  hubMetaContact: document.getElementById('hub-tag-meta-contact'),
+  act5LoopPrinterBtn: document.getElementById('act5-loop-printer-btn'),
+  // Quiet 3D Retro CRT Easter Egg prompt
+  crtToast: document.getElementById('crt-easter-toast'),
+  crtToastLink: document.getElementById('crt-toast-link'),
+  crtToastClose: document.getElementById('crt-toast-close'),
   // Fallback
   worldFallback: document.getElementById('world-fallback'),
   fallbackBody: document.getElementById('fallback-stations-body'),
 };
 
 let world = null;
-const scratchControllers = new Map();
 let scrollDetentRail = null;
+const hitTargetElements = new Map();
+let lastHitRects = {};
 
 const announce = (msg) => {
   if (!el.live) return;
@@ -156,7 +117,6 @@ function getLiveStateSnapshot() {
     notebookSpread: state.notebookSpread,
     unfoldedWads: Array.from(state.unfoldedWads),
     openWadId: state.openWadId,
-    activeClipboardIndex: state.activeClipboardIndex,
     envelopeOpen: state.envelopeOpen,
     resumeStage: state.resumeStage,
     emailCopied: state.emailCopied,
@@ -166,27 +126,6 @@ function getLiveStateSnapshot() {
 
 function pushLiveStateToWorld() {
   world?.syncLiveState?.(getLiveStateSnapshot());
-}
-
-function syncHubTagText() {
-  const scratchedCount = Object.values(state.scratchedProjects).filter(Boolean).length;
-  if (el.hubMetaNews) el.hubMetaNews.textContent = `${scratchedCount}/3 scratched`;
-
-  const verifiedCount = state.verifiedStamps.size;
-  if (el.hubMetaNote) el.hubMetaNote.textContent = `${verifiedCount}/5 verified`;
-
-  const unfoldedCount = state.unfoldedWads.size;
-  if (el.hubMetaScrap) el.hubMetaScrap.textContent = `${unfoldedCount}/4 unfolded`;
-
-  if (el.hubMetaContact) {
-    el.hubMetaContact.textContent = state.emailCopied
-      ? 'COPIED ✓ · PDF'
-      : state.resumeStage === 'unfolded'
-        ? 'Résumé unfolded'
-        : state.envelopeOpen
-          ? 'Envelope open · PDF'
-          : 'Contact & PDF';
-  }
 }
 
 function syncScrollRail() {
@@ -207,7 +146,7 @@ function syncAct4Hud() {
   if (el.act4HudStatus) {
     el.act4HudStatus.textContent = openDraft
       ? `${state.unfoldedWads.size} / ${SCRAPBOOK_DRAFTS.length} drafts · ${openDraft.title} open`
-      : `${state.unfoldedWads.size} / ${SCRAPBOOK_DRAFTS.length} drafts · Drag or click wads`;
+      : `${state.unfoldedWads.size} / ${SCRAPBOOK_DRAFTS.length} drafts · Drag wads or taped papers`;
   }
   el.act4QuickDrafts?.querySelectorAll('[data-wad-trigger]').forEach((btn) => {
     const id = btn.dataset.wadTrigger;
@@ -230,16 +169,445 @@ function syncAct5BottomBar() {
   }
 }
 
+function updateMobileBookLabels() {
+  if (!el.mobSideLeft || !el.mobSideRight) return;
+  const pairs = {
+    1: ['Passport', 'Diary'],
+    2: ['Page 03', 'Page 04'],
+    3: ['Page 05', 'Page 06'],
+  };
+  const [leftLabel, rightLabel] = pairs[state.notebookSpread] || pairs[1];
+  el.mobSideLeft.textContent = leftLabel;
+  el.mobSideRight.textContent = rightLabel;
+  el.mobSideLeft.setAttribute('aria-pressed', String(state.mobileBookSide === 'left'));
+  el.mobSideRight.setAttribute('aria-pressed', String(state.mobileBookSide === 'right'));
+
+  document.querySelectorAll('.mob-spread-btn[data-tab-spread]').forEach((btn) => {
+    if (Number(btn.dataset.tabSpread) === state.notebookSpread) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  });
+}
+
 /* ============================================================
-   ACT 1 — CRT SCREEN COPY & STATUS SYNC
+   CRT EASTER EGG PROMPT (3D Retro CRT PC Click)
+   ============================================================ */
+function openCrtToast({ focusLink = false } = {}) {
+  if (!el.crtToast || state.fallbackActive) return;
+  state.crtToastOpen = true;
+  el.crtToast.hidden = false;
+  announce(`${EXPLORE_CRT.title} — ${EXPLORE_CRT.cta}`);
+  if (focusLink) {
+    requestAnimationFrame(() => el.crtToastLink?.focus({ preventScroll: true }));
+  }
+}
+
+function closeCrtToast() {
+  if (!el.crtToast) return;
+  state.crtToastOpen = false;
+  el.crtToast.hidden = true;
+}
+
+/* ============================================================
+   INVISIBLE ACCESSIBLE HIT-TARGET LAYER (#world-hit-layer)
+   ============================================================ */
+function createHitElement({ id, tag = 'button', label, href = '', newTab = false, dragType = '', onClick }) {
+  const node = document.createElement(tag);
+  node.className = 'hit-target';
+  node.dataset.hitId = id;
+  node.hidden = true;
+  node.setAttribute('aria-label', label);
+  node.textContent = label;
+
+  if (tag === 'a') {
+    node.href = href;
+    if (newTab) {
+      node.target = '_blank';
+      node.rel = 'noopener noreferrer';
+    }
+  } else {
+    node.type = 'button';
+  }
+
+  if (dragType) {
+    node.setAttribute('data-3d-drag', dragType);
+    node.dataset.dragCursor = 'grab';
+  }
+
+  if (onClick) {
+    node.addEventListener('click', (e) => {
+      if (node.dataset.suppressClick === '1') {
+        delete node.dataset.suppressClick;
+        e.preventDefault();
+        return;
+      }
+      onClick(e);
+    });
+  }
+
+  return node;
+}
+
+function registerHitTarget(spec) {
+  if (!el.hitLayer || !spec?.id) return null;
+  const existing = hitTargetElements.get(spec.id);
+  if (existing) existing.remove();
+  const node = createHitElement(spec);
+  el.hitLayer.appendChild(node);
+  hitTargetElements.set(spec.id, node);
+  return node;
+}
+
+function syncWadActionHitTarget(wadId) {
+  const draft = wadId ? SCRAPBOOK_DRAFTS.find((d) => d.id === wadId) : null;
+  const isLink = Boolean(draft?.repoUrl);
+  registerHitTarget({
+    id: 'wad-sheet-action',
+    tag: isLink ? 'a' : 'button',
+    href: isLink ? draft.repoUrl : '',
+    newTab: isLink,
+    label: isLink
+      ? `View ${draft.title} repository`
+      : 'Ask about Mini PCS via Airmail',
+    onClick: isLink
+      ? null
+      : () => {
+          closeWad({ instant: true });
+          goToStation('contact');
+        },
+  });
+  syncHitRects(lastHitRects);
+}
+
+function buildHitTargets() {
+  if (!el.hitLayer) return;
+  el.hitLayer.innerHTML = '';
+  hitTargetElements.clear();
+
+  // Act 1: 3D Print Kiosk + 3D Retro CRT PC
+  registerHitTarget({
+    id: 'kiosk-print',
+    label: 'Tap to print Issue 04',
+    onClick: () => triggerPrint(),
+  });
+  registerHitTarget({
+    id: 'kiosk-skip-hub',
+    label: 'Skip to Overhead Desk Hub',
+    onClick: () => goToStation('hub'),
+  });
+  registerHitTarget({
+    id: 'crt-pc',
+    label: 'Enuhri CRT Workstation — Explore CRT Hub',
+    onClick: () => openCrtToast({ focusLink: true }),
+  });
+
+  // Act 2: 3D Broadsheet links, Quick Reveal buttons, and peeking Field Notebook
+  FLAGSHIPS.forEach((p) => {
+    registerHitTarget({
+      id: `news-repo-${p.id}`,
+      tag: 'a',
+      href: p.repoUrl,
+      newTab: true,
+      label: `View repository: ${p.title}`,
+    });
+    if (p.liveUrl) {
+      registerHitTarget({
+        id: `news-live-${p.id}`,
+        tag: 'a',
+        href: p.liveUrl,
+        newTab: true,
+        label: `${p.liveLabel || 'Launch Live App'}: ${p.title}`,
+      });
+    }
+    registerHitTarget({
+      id: `news-reveal-${p.id}`,
+      label: `Quick reveal how ${p.title} was built`,
+      onClick: () => scratchProject(p.id),
+    });
+  });
+  registerHitTarget({
+    id: 'book-peek',
+    label: 'Open Field Notebook',
+    onClick: () => openBook(),
+  });
+
+  // Act 3: 3 Physical 3D Bookmark Tabs, Passport Seals, Diary Rows, Corner Curls, Peeking Wads
+  [
+    { spread: 1, label: 'Spread 1: Passport and Diary' },
+    { spread: 2, label: 'Spread 2: UI and Front-End' },
+    { spread: 3, label: 'Spread 3: QA and Systems' },
+  ].forEach((tab) => {
+    registerHitTarget({
+      id: `book-tab-${tab.spread}`,
+      label: tab.label,
+      onClick: () => turnBookSpread(tab.spread),
+    });
+  });
+
+  PASSPORT_STAMPS.forEach((st) => {
+    registerHitTarget({
+      id: `stamp-${st.id}`,
+      label: `Stamp ${st.short}: verify ${st.title} in Diary`,
+      onClick: () => stampPassport(st.id),
+    });
+    registerHitTarget({
+      id: `diary-${st.id}`,
+      label: `Select Diary entry: ${st.title}`,
+      onClick: () => stampPassport(st.id),
+    });
+  });
+
+  registerHitTarget({
+    id: 'book-curl-s1-next',
+    label: 'Turn page to Spread 2: Toolkits 01 and 02',
+    onClick: () => turnBookSpread(2),
+  });
+  registerHitTarget({
+    id: 'book-curl-s2-prev',
+    label: 'Turn page back to Spread 1: Passport and Diary',
+    onClick: () => turnBookSpread(1),
+  });
+  registerHitTarget({
+    id: 'book-curl-s2-next',
+    label: 'Turn page to Spread 3: Toolkits 03 and 04',
+    onClick: () => turnBookSpread(3),
+  });
+  registerHitTarget({
+    id: 'book-curl-s3-prev',
+    label: 'Turn page back to Spread 2: UI and Front-End',
+    onClick: () => turnBookSpread(2),
+  });
+  registerHitTarget({
+    id: 'wads-peek',
+    label: 'Go to Crumpled Drafts and Clipboard',
+    onClick: () => goToStation('scrapbook'),
+  });
+
+  // Act 4: 4 Crumpled Wads, Unfolded Sheet Controls, 4 Taped Clipboard Paper Pills, Peeking Airmail
+  SCRAPBOOK_DRAFTS.forEach((d) => {
+    registerHitTarget({
+      id: `wad-${d.id}`,
+      label: `Unfold ${d.title} draft sheet`,
+      dragType: 'wad',
+      onClick: () => openWad(d.id),
+    });
+  });
+  registerHitTarget({
+    id: 'wad-sheet-refold',
+    label: 'Refold draft sheet',
+    onClick: () => closeWad(),
+  });
+  syncWadActionHitTarget(null);
+
+  EXPERIMENT_CLIPPINGS.forEach((c) => {
+    registerHitTarget({
+      id: `clip-${c.id}-open`,
+      tag: 'a',
+      href: c.href,
+      newTab: false,
+      label: `Open ${c.title}`,
+    });
+    if (c.repoUrl) {
+      registerHitTarget({
+        id: `clip-${c.id}-repo`,
+        tag: 'a',
+        href: c.repoUrl,
+        newTab: true,
+        label: `View ${c.title} source on GitHub`,
+      });
+    }
+  });
+  registerHitTarget({
+    id: 'airmail-peek',
+    label: 'Go to Airmail and Résumé',
+    onClick: () => goToStation('contact'),
+  });
+
+  // Act 5: Envelope Open, Stationery Controls, Peeking Résumé, Peeking Printer Loop-Back
+  registerHitTarget({
+    id: 'act5-open-envelope',
+    label: 'Open Airmail Envelope',
+    onClick: () => openEnvelope(),
+  });
+  registerHitTarget({
+    id: 'act5-email-mailto',
+    tag: 'a',
+    href: `mailto:${PROFILE.email}`,
+    label: `Email ${PROFILE.email}`,
+  });
+  registerHitTarget({
+    id: 'act5-copy-email',
+    label: `Copy email address ${PROFILE.email}`,
+    onClick: () => copyEmail(),
+  });
+  registerHitTarget({
+    id: 'act5-stamp-github',
+    tag: 'a',
+    href: PROFILE.githubUrl,
+    newTab: true,
+    label: 'GitHub profile',
+  });
+  registerHitTarget({
+    id: 'act5-stamp-linkedin',
+    tag: 'a',
+    href: PROFILE.linkedinUrl,
+    newTab: true,
+    label: 'LinkedIn profile',
+  });
+  registerHitTarget({
+    id: 'act5-stamp-classic',
+    tag: 'a',
+    href: '/',
+    label: 'Classic Portfolio',
+  });
+  registerHitTarget({
+    id: 'act5-stamp-crt',
+    tag: 'a',
+    href: '/explore/',
+    label: 'Explore CRT Hub',
+  });
+  registerHitTarget({
+    id: 'act5-resume-peek',
+    label: 'Pull out and unfold 3D Résumé',
+    onClick: () => unfoldResume(),
+  });
+  registerHitTarget({
+    id: 'act5-printer-loop',
+    label: 'Back to Print Kiosk (Station 01)',
+    onClick: () => goToStation('kiosk'),
+  });
+
+  // Overhead Desk Hub: 5 Stations + 3D CRT PC
+  registerHitTarget({
+    id: 'hub-kiosk',
+    label: 'Station 01: Print Kiosk',
+    onClick: () => goToStation('kiosk'),
+  });
+  registerHitTarget({
+    id: 'hub-newspaper',
+    label: 'Station 02: The Daily Enuhri',
+    onClick: () => goToStation('newspaper'),
+  });
+  registerHitTarget({
+    id: 'hub-notebook',
+    label: 'Station 03: Field Notebook',
+    onClick: () => openBook(),
+  });
+  registerHitTarget({
+    id: 'hub-scrapbook',
+    label: 'Station 04: Drafts and Clipboard',
+    onClick: () => goToStation('scrapbook'),
+  });
+  registerHitTarget({
+    id: 'hub-contact',
+    label: 'Station 05: Airmail and Résumé',
+    onClick: () => goToStation('contact'),
+  });
+  registerHitTarget({
+    id: 'hub-crt-pc',
+    label: 'Enuhri CRT Workstation — Explore CRT Hub',
+    onClick: () => openCrtToast({ focusLink: true }),
+  });
+
+  // Suppress accidental click activation after dragging a [data-3d-drag] hit-target
+  // OR dragging over a .hit-target during Act 5 free-grab panning (>= 6px)
+  let activeDragWatch = null;
+  el.hitLayer.addEventListener('pointerdown', (e) => {
+    if (state.fallbackActive) return;
+    const targetBtn = e.target?.closest?.('.hit-target');
+    if (!targetBtn) return;
+    const isDraggable =
+      targetBtn.hasAttribute('data-3d-drag') || state.activeStation === 'contact';
+    if (!isDraggable) return;
+    activeDragWatch = {
+      el: targetBtn,
+      pointerId: e.pointerId,
+      sx: e.clientX,
+      sy: e.clientY,
+      moved: false,
+    };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!activeDragWatch || e.pointerId !== activeDragWatch.pointerId) return;
+    if (!activeDragWatch.moved && Math.hypot(e.clientX - activeDragWatch.sx, e.clientY - activeDragWatch.sy) >= 6) {
+      activeDragWatch.moved = true;
+    }
+  }, { passive: true });
+
+  const endDragWatch = (e) => {
+    if (!activeDragWatch || (e && e.pointerId !== activeDragWatch.pointerId)) return;
+    if (activeDragWatch.moved) {
+      const targetEl = activeDragWatch.el;
+      targetEl.dataset.suppressClick = '1';
+      setTimeout(() => {
+        delete targetEl.dataset.suppressClick;
+      }, 80);
+    }
+    activeDragWatch = null;
+  };
+  window.addEventListener('pointerup', endDragWatch, { passive: true });
+  window.addEventListener('pointercancel', endDragWatch, { passive: true });
+}
+
+function syncHitRects(rects = {}) {
+  lastHitRects = rects || {};
+  if (!el.hitLayer || state.fallbackActive) return;
+
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  const isTouch = vw <= 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  const minSize = isTouch ? 44 : 40;
+
+  hitTargetElements.forEach((node, id) => {
+    if (id.startsWith('news-reveal-')) {
+      const projId = id.slice('news-reveal-'.length);
+      if (state.scratchedProjects[projId]) {
+        if (!node.hidden) node.hidden = true;
+        node.classList.remove('is-visible');
+        return;
+      }
+    }
+
+    const r = lastHitRects[id];
+    const valid =
+      r &&
+      r.visible &&
+      r.width > 1 &&
+      r.height > 1 &&
+      r.left + r.width > 2 &&
+      r.left < vw - 2 &&
+      r.top + r.height > 2 &&
+      r.top < vh - 2;
+
+    if (!valid) {
+      if (!node.hidden) node.hidden = true;
+      node.classList.remove('is-visible');
+      return;
+    }
+
+    const w = Math.max(minSize, Math.round(r.width));
+    const h = Math.max(minSize, Math.round(r.height));
+    const cx = r.left + r.width * 0.5;
+    const cy = r.top + r.height * 0.5;
+    const left = Math.max(0, Math.min(vw - w, Math.round(cx - w * 0.5)));
+    const top = Math.max(0, Math.min(vh - h, Math.round(cy - h * 0.5)));
+
+    if (node.hidden) node.hidden = false;
+    node.classList.add('is-visible');
+    node.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    node.style.width = `${w}px`;
+    node.style.height = `${h}px`;
+  });
+}
+
+/* ============================================================
+   ACT 1 — KIOSK HINT & STATUS SYNC
    ============================================================ */
 function setKioskScreenIdle() {
   state.printStage = 'idle';
-  if (el.crtHeadline) el.crtHeadline.textContent = PROFILE.shortName;
-  if (el.crtSubline) el.crtSubline.textContent = PROFILE.roleLine;
-  if (el.crtStatusText) el.crtStatusText.textContent = 'READY';
-  if (el.crtStatusDot) el.crtStatusDot.style.background = '#68E0B4';
-  if (el.crtActions) el.crtActions.hidden = false;
   if (el.kioskSkipAnimBtn) el.kioskSkipAnimBtn.hidden = true;
   if (el.kioskHint) el.kioskHint.textContent = 'Click screen, press the red button, or scroll down to print';
 }
@@ -250,19 +618,7 @@ function setKioskScreenPrinting(stage) {
     setKioskScreenIdle();
     return;
   }
-  if (el.crtActions) el.crtActions.hidden = true;
   if (el.kioskSkipAnimBtn) el.kioskSkipAnimBtn.hidden = stage === 'complete' || stage === 'done';
-  if (el.crtStatusText) el.crtStatusText.textContent = 'PRINTING';
-  if (el.crtStatusDot) el.crtStatusDot.style.background = '#F4B956';
-  if (el.crtHeadline) {
-    el.crtHeadline.textContent =
-      stage === 'extrude'
-        ? 'FEEDING NEWSPRINT...'
-        : stage === 'aerial'
-          ? 'ALIGNING BROADSHEET...'
-          : 'PRINTING ISSUE 04...';
-  }
-  if (el.crtSubline) el.crtSubline.textContent = 'The Daily Enuhri · Manila Interactive Edition';
   if (el.kioskHint) {
     el.kioskHint.textContent =
       stage === 'aerial' ? 'Gliding overhead onto the walnut desk...' : 'Printing Issue 04...';
@@ -283,9 +639,10 @@ function applyStationFocus(stationId, meta = {}) {
   state.activeStation = stationId;
   document.body.dataset.activeStation = stationId;
 
-  if (el.hubTagsContainer) {
-    el.hubTagsContainer.classList.toggle('is-active', stationId === 'hub');
+  if (stationId !== 'hub' && stationId !== 'kiosk' && state.crtToastOpen) {
+    closeCrtToast();
   }
+
   if (el.hubHudBar) {
     el.hubHudBar.hidden = stationId !== 'hub';
   }
@@ -326,12 +683,8 @@ function applyStationFocus(stationId, meta = {}) {
   }
 
   if (stationId === 'newspaper') {
-    requestAnimationFrame(() => {
-      scratchControllers.forEach((ctrl) => ctrl.repaintIfPristine());
-      const curScroll = world?.getNewspaperScroll?.()?.target ?? state.newspaperScroll;
-      state.newspaperScroll = curScroll;
-      syncScrollRail();
-    });
+    const curScroll = world?.getNewspaperScroll?.()?.target ?? state.newspaperScroll;
+    state.newspaperScroll = curScroll;
   }
 
   if (stationId === 'notebook') {
@@ -340,7 +693,6 @@ function applyStationFocus(stationId, meta = {}) {
         ? meta.bookOpen
         : (world?.getDebugState?.()?.book?.openProgress ?? (state.bookOpen ? 1 : 0)) >= 0.9;
     state.bookOpen = worldBookOpen;
-    el.bookSpreadEl?.classList.toggle('is-book-closed', !worldBookOpen);
     updateMobileBookLabels();
   }
 
@@ -352,481 +704,95 @@ function applyStationFocus(stationId, meta = {}) {
     syncAct5BottomBar();
   }
 
-  if (stationId === 'hub') {
-    syncHubTagText();
-  }
-
   syncScrollRail();
   announce(`Focused station: ${stationId}`);
 }
 
 /* ============================================================
-   ACT 2 — BROADSHEET ("THE DAILY ENUHRI") & SCRATCH-OFF FOIL
+   STATION INTERACTIONS (Bridged cleanly to 3D CanvasTextures)
    ============================================================ */
-function buildBroadsheet() {
-  if (!el.broadsheetArticles) return;
-  const frag = document.createDocumentFragment();
-
-  FLAGSHIPS.forEach((p) => {
-    const article = document.createElement('article');
-    article.className = 'news-article';
-    article.dataset.projectId = p.id;
-
-    const liveLinkHtml = p.liveUrl
-      ? `<a class="news-link-btn is-live" href="${p.liveUrl}" target="_blank" rel="noopener noreferrer">${p.liveLabel}</a>`
-      : '';
-
-    article.innerHTML = `
-      <div class="article-grid">
-        <div>
-          <span class="article-kicker">${p.index} · ${p.kicker}</span>
-          <h3 class="article-title">${p.title}</h3>
-          <p class="article-sub">${p.subtitle}</p>
-          <dl class="article-dl">
-            <div><dt>Role</dt><dd>${p.role}</dd></div>
-            <div><dt>Built</dt><dd>${p.contribution}</dd></div>
-            <div><dt>Evidence</dt><dd>${p.evidence}</dd></div>
-            <div><dt>Stack</dt><dd>${p.stack}</dd></div>
-          </dl>
-          <div class="article-links">
-            <a class="news-link-btn" href="${p.repoUrl}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK_SVG}<span>View repository</span></a>
-            ${liveLinkHtml}
-          </div>
-        </div>
-        <figure class="taped-photo">
-          <img src="${p.image}" alt="${p.imageAlt}" width="640" height="400" loading="eager" decoding="async" draggable="false">
-          <figcaption>${p.title} · verified capture · ${p.limit}</figcaption>
-        </figure>
-      </div>
-      <div class="scratch-box" data-scratch-id="${p.id}">
-        <div class="scratch-underlay">
-          ${p.tearNotes.map((n) => `<div class="tear-note-col"><strong>${n.label}</strong><p>${n.text}</p></div>`).join('')}
-        </div>
-        <canvas class="scratch-foil-canvas" aria-label="Scratch off silver foil to reveal how ${p.title} was built"></canvas>
-        <div class="scratch-controls">
-          <span class="scratch-pct" data-scratch-pct>0%</span>
-          <button type="button" class="scratch-quick-btn" data-scratch-quick>Quick reveal</button>
-        </div>
-      </div>
-    `;
-
-    frag.appendChild(article);
-
-    const ctrl = setupScratchOff(article.querySelector('.scratch-box'), {
-      id: p.id,
-      onReveal: (id) => {
-        state.scratchedProjects[id] = true;
-        syncHubTagText();
-        pushLiveStateToWorld();
-        announce(`Revealed build notes for ${p.title}`);
-      },
-    });
-    scratchControllers.set(p.id, ctrl);
-  });
-
-  el.broadsheetArticles.appendChild(frag);
-}
-
 function scratchProject(projectId) {
-  const ctrl = scratchControllers.get(projectId);
-  if (!ctrl) return false;
-  ctrl.revealInstant();
+  if (!projectId) return false;
+  if (world?.scratchProject) {
+    world.scratchProject(projectId);
+  }
+  const wasScratched = Boolean(state.scratchedProjects[projectId]);
+  state.scratchedProjects[projectId] = true;
+  syncHitRects(lastHitRects);
+  if (!wasScratched) {
+    const proj = FLAGSHIPS.find((p) => p.id === projectId);
+    announce(`Revealed build notes for ${proj?.title || projectId}`);
+  }
   return true;
-}
-
-function syncNewspaperMetrics() {
-  if (!el.newspaperEl) return;
-  const w = Math.max(280, Math.round(el.newspaperEl.offsetWidth || 840));
-  const h = Math.max(960, Math.round(el.newspaperEl.offsetHeight || 1960));
-  state.newspaperMetrics = { width: w, height: h };
-  world?.syncNewspaperMetrics?.(w, h);
-}
-
-/* ============================================================
-   ACT 3 — AGED PASSPORT, DIARY, LEAF-BOUND TABS & 3D SPREADS
-   ============================================================ */
-function buildPassportStampSvg(st) {
-  const color =
-    st.ink === 'cobalt' ? '#1F4EA3' : st.ink === 'verified' ? '#1F6A4A' : '#B8322A';
-
-  if (st.shape === 'circle') {
-    return `
-      <svg viewBox="0 0 112 112" fill="none" aria-hidden="true">
-        <circle cx="56" cy="56" r="48" stroke="${color}" stroke-width="3.6" stroke-dasharray="14 3 40 3"/>
-        <circle cx="56" cy="56" r="40" stroke="${color}" stroke-width="1.6"/>
-        <path d="M18 56h76" stroke="${color}" stroke-width="1.2" opacity="0.45"/>
-        <text x="56" y="59" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="${color}">${st.short}</text>
-      </svg>`;
-  }
-  if (st.shape === 'oval') {
-    return `
-      <svg viewBox="0 0 128 80" fill="none" aria-hidden="true">
-        <ellipse cx="64" cy="40" rx="58" ry="34" stroke="${color}" stroke-width="3.2" stroke-dasharray="18 3 34 3"/>
-        <ellipse cx="64" cy="40" rx="50" ry="27" stroke="${color}" stroke-width="1.4"/>
-        <text x="64" y="44" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="${color}">${st.short}</text>
-      </svg>`;
-  }
-  if (st.shape === 'octagon') {
-    return `
-      <svg viewBox="0 0 112 112" fill="none" aria-hidden="true">
-        <polygon points="34,8 78,8 104,34 104,78 78,104 34,104 8,78 8,34" stroke="${color}" stroke-width="3.4" stroke-dasharray="22 3 16 3"/>
-        <polygon points="38,16 74,16 96,38 96,74 74,96 38,96 16,74 16,38" stroke="${color}" stroke-width="1.4"/>
-        <text x="56" y="59" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="${color}">${st.short}</text>
-      </svg>`;
-  }
-  return `
-    <svg viewBox="0 0 132 66" fill="none" aria-hidden="true">
-      <rect x="4" y="4" width="124" height="58" rx="8" stroke="${color}" stroke-width="3.4"/>
-      <rect x="10" y="10" width="112" height="46" rx="5" stroke="${color}" stroke-width="1.4" stroke-dasharray="10 3"/>
-      <text x="66" y="38" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="${color}">${st.short}</text>
-    </svg>`;
-}
-
-function renderToolkitPage(container, pageData, toneClass = '') {
-  if (!container || !pageData) return;
-  container.innerHTML = `
-    <header class="nb-page-head">
-      <h2>${pageData.heading}</h2>
-      <span class="nb-serial">PAGE ${pageData.pageNo}</span>
-    </header>
-    <p class="nb-page-summary">${pageData.summary}</p>
-    <div class="toolkit-list">
-      ${pageData.items
-        .map(
-          (it) => `
-        <div class="toolkit-row ${toneClass}">
-          <strong>${it.name}</strong>
-          <p>${it.note}</p>
-          <span>${it.refs}</span>
-        </div>`
-        )
-        .join('')}
-    </div>
-    ${pageData.footnote ? `<p class="nb-qa-footnote">${pageData.footnote}</p>` : ''}
-  `;
-}
-
-function updateMobileBookLabels() {
-  if (!el.mobSideLeft || !el.mobSideRight) return;
-  const pairs = {
-    1: ['Passport', 'Diary'],
-    2: ['Page 03', 'Page 04'],
-    3: ['Page 05', 'Page 06'],
-  };
-  const [leftLabel, rightLabel] = pairs[state.notebookSpread] || pairs[1];
-  el.mobSideLeft.textContent = leftLabel;
-  el.mobSideRight.textContent = rightLabel;
-  el.mobSideLeft.setAttribute('aria-pressed', String(state.mobileBookSide === 'left'));
-  el.mobSideRight.setAttribute('aria-pressed', String(state.mobileBookSide === 'right'));
-}
-
-function applySpreadDom(spreadNum) {
-  const spread = Math.max(1, Math.min(3, Number(spreadNum) || 1));
-  state.notebookSpread = spread;
-  if (el.bookSpreadEl) {
-    el.bookSpreadEl.dataset.spread = String(spread);
-    el.bookSpreadEl.querySelectorAll('[data-spread-view]').forEach((view) => {
-      const isMatch = Number(view.dataset.spreadView) === spread;
-      view.classList.toggle('is-spread-active', isMatch);
-      view.setAttribute('aria-hidden', String(!isMatch));
-    });
-  }
-
-  document.querySelectorAll('[data-tab-spread]').forEach((tab) => {
-    if (Number(tab.dataset.tabSpread) === spread) tab.setAttribute('aria-current', 'page');
-    else tab.removeAttribute('aria-current');
-  });
-
-  updateMobileBookLabels();
-  syncScrollRail();
 }
 
 function stampPassport(stampId) {
   const st = PASSPORT_STAMPS.find((item) => item.id === stampId);
   if (!st) return false;
 
-  const todayLabel = formatTodaySealDate();
   state.selectedStampId = st.id;
-  const isNew = !state.verifiedStamps.has(st.id);
   state.verifiedStamps.add(st.id);
 
   if (state.notebookSpread !== 1) {
     turnBookSpread(1);
   }
 
-  el.passportStampField?.querySelectorAll('.visa-stamp-btn').forEach((btn) =>
-    btn.classList.toggle('is-active', btn.dataset.stampId === st.id)
-  );
-  el.diaryList?.querySelectorAll('.diary-entry').forEach((row) =>
-    row.classList.toggle('is-selected', row.dataset.diaryId === st.id)
-  );
-
-  if (isNew) {
-    const slot = el.diaryList?.querySelector(`[data-slot-id="${st.id}"]`);
-    if (slot) {
-      const isPending = st.status === 'pending';
-      slot.innerHTML = isPending
-        ? `<div class="diary-seal is-pending">
-            <span class="diary-seal-status">PENDING</span>
-            <span class="diary-seal-sub">IN PROGRESS</span>
-            <span class="diary-seal-date">${todayLabel}</span>
-          </div>`
-        : `<div class="diary-seal">
-            <span class="diary-seal-status">PASSED</span>
-            <svg class="diary-seal-sig" viewBox="0 0 90 16" fill="none" aria-hidden="true">
-              <path d="M4 12 C12 2, 18 14, 24 8 C30 2, 34 14, 42 7 C52 1, 60 13, 86 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            <span class="diary-seal-date">${st.verifiedDate}</span>
-          </div>`;
+  if (world?.stampPassport) {
+    const res = world.stampPassport(st.id);
+    if (res && typeof res.stampVersion === 'number') {
+      state.stampVersion = res.stampVersion;
+    } else {
+      const wVer = world?.getDebugState?.()?.book?.stampVersion;
+      if (typeof wVer === 'number') state.stampVersion = wVer;
     }
+  } else {
+    state.stampVersion += 1;
+    pushLiveStateToWorld();
+    announce(
+      st.status === 'pending'
+        ? `Stamped PENDING on ${st.title}`
+        : `Stamped PASSED ${st.verifiedDate} on ${st.title}`
+    );
   }
-
-  if (el.diaryVerifiedCount) {
-    el.diaryVerifiedCount.textContent = `${state.verifiedStamps.size} / ${PASSPORT_STAMPS.length} verified`;
-  }
-  syncHubTagText();
-  pushLiveStateToWorld();
-
-  announce(
-    st.status === 'pending'
-      ? `Stamped PENDING ${todayLabel} on ${st.title}`
-      : `Stamped PASSED ${st.verifiedDate} on ${st.title}`
-  );
   return true;
-}
-
-function buildPassportAndDiary() {
-  renderToolkitPage(el.nbPage3Content, NOTEBOOK_PAGES.ui);
-  renderToolkitPage(el.nbPage4Content, NOTEBOOK_PAGES.frontend);
-  renderToolkitPage(el.nbPage5Content, NOTEBOOK_PAGES.qa, 'tone-qa');
-  renderToolkitPage(el.nbPage6Content, NOTEBOOK_PAGES.systems, 'tone-sys');
-
-  PASSPORT_STAMPS.forEach((st, idx) => {
-    const variedOpacity = st.opacity ?? [0.86, 0.78, 0.90, 0.74, 0.82][idx % 5];
-
-    if (el.passportStampField) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `visa-stamp-btn shape-${st.shape}`;
-      btn.dataset.stampId = st.id;
-      btn.style.transform = `rotate(${st.tilt}deg)`;
-      btn.style.opacity = String(variedOpacity);
-      btn.setAttribute('aria-label', `${st.short} stamp — click to verify in Journey Diary`);
-      btn.innerHTML = buildPassportStampSvg(st);
-      btn.addEventListener('click', () => stampPassport(st.id));
-      el.passportStampField.appendChild(btn);
-    }
-
-    if (el.diaryList) {
-      const li = document.createElement('li');
-      li.className = 'diary-entry';
-      li.dataset.diaryId = st.id;
-      li.innerHTML = `
-        <div>
-          <strong>${st.title}</strong>
-          <p>${st.detail}</p>
-        </div>
-        <div class="diary-stamp-slot" data-slot-id="${st.id}">
-          <span class="slot-placeholder">Click left seal</span>
-        </div>`;
-      el.diaryList.appendChild(li);
-    }
-  });
-
-  // Bind leaf-bound index tabs & mobile spread jump buttons
-  document.querySelectorAll('[data-tab-spread]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      turnBookSpread(Number(btn.dataset.tabSpread));
-    });
-  });
-
-  // Bind peeled bottom-right / bottom-left dog-ear curl buttons (click or drag >= 36px)
-  document.querySelectorAll('[data-curl-target]').forEach((btn) => {
-    const targetSpread = Number(btn.dataset.curlTarget);
-    let down = false;
-    let sx = 0;
-    let sy = 0;
-    let dragged = false;
-
-    btn.addEventListener('pointerdown', (e) => {
-      down = true;
-      dragged = false;
-      sx = e.clientX;
-      sy = e.clientY;
-      try { btn.setPointerCapture?.(e.pointerId); } catch {}
-    });
-    btn.addEventListener('pointermove', (e) => {
-      if (!down) return;
-      if (Math.hypot(e.clientX - sx, e.clientY - sy) >= 36) {
-        dragged = true;
-        down = false;
-        turnBookSpread(targetSpread);
-      }
-    });
-    btn.addEventListener('pointerup', () => { down = false; });
-    btn.addEventListener('pointercancel', () => { down = false; });
-    btn.addEventListener('click', () => {
-      if (!dragged) turnBookSpread(targetSpread);
-      dragged = false;
-    });
-  });
-
-  // Mobile Left/Right single-page switcher
-  document.querySelectorAll('[data-mob-side]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      setMobileBookSide(btn.dataset.mobSide === 'right' ? 'right' : 'left');
-    });
-  });
-
-  applySpreadDom(1);
-}
-
-/* ============================================================
-   ACT 4 — UNFOLDED 3D WAD SHEET & FLIPPABLE CLIPBOARD INDEX TABS
-   ============================================================ */
-function buildMiniCrtSvg() {
-  return `
-    <svg viewBox="0 0 320 180" fill="none" aria-hidden="true">
-      <rect x="0" y="0" width="320" height="180" fill="#151A20"/>
-      <rect x="64" y="18" width="192" height="104" rx="14" fill="#DDD3C1" stroke="#8C7E66" stroke-width="2"/>
-      <rect x="80" y="30" width="160" height="80" rx="8" fill="#1B2028"/>
-      <rect x="88" y="36" width="144" height="68" rx="6" fill="#141C18"/>
-      <text x="160" y="66" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="700" fill="#F7E3B5">ENUHRI CRT</text>
-      <text x="160" y="86" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#68E0B4">3D / PIXEL 2D SHELL</text>
-      <rect x="76" y="124" width="168" height="34" rx="5" fill="#C9BCA6" stroke="#8C7E66" stroke-width="2"/>
-      <rect x="94" y="135" width="90" height="10" rx="3" fill="#12161C"/>
-      <rect x="204" y="133" width="22" height="14" rx="3" fill="#B8322A"/>
-    </svg>`;
-}
-
-function renderWadSheetDom(id) {
-  const draft = SCRAPBOOK_DRAFTS.find((d) => d.id === id);
-  if (!draft) return false;
-
-  const alreadyRendered =
-    state.openWadId === id && el.wadSheetContent?.dataset.renderedWadId === id;
-
-  state.openWadId = id;
-  state.unfoldedWads.add(id);
-
-  if (el.wadSheetContent && !alreadyRendered) {
-    el.wadSheetContent.dataset.renderedWadId = id;
-    el.wadSheetContent.innerHTML = `
-      <div class="wad-sheet-head">
-        <div>
-          <span class="draft-card-tag">${draft.tag}</span>
-          <h3 id="wad-sheet-title">${draft.title}</h3>
-        </div>
-        <button type="button" class="desk-btn-secondary is-compact" id="refold-wad-btn">Refold</button>
-      </div>
-      ${draft.image ? `<img class="draft-card-img" src="${draft.image}" alt="${draft.imageAlt}" loading="eager" draggable="false">` : ''}
-      <p class="wad-sheet-summary">${draft.summary}</p>
-      <p class="draft-card-note">${draft.note}</p>
-      <div class="draft-actions">
-        ${
-          draft.repoUrl
-            ? `<a class="desk-btn-primary is-compact" href="${draft.repoUrl}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK_SVG}<span>View repository</span></a>`
-            : `<button type="button" class="desk-btn-primary is-compact" data-jump-contact>Ask via Airmail</button>`
-        }
-      </div>`;
-
-    el.wadSheetContent.querySelector('#refold-wad-btn')?.addEventListener('click', () => closeWad());
-    el.wadSheetContent.querySelector('[data-jump-contact]')?.addEventListener('click', () => {
-      closeWad({ instant: true });
-      goToStation('contact');
-    });
-  }
-
-  syncAct4Hud();
-  syncHubTagText();
-  return true;
-}
-
-function clearWadSheetDom() {
-  if (state.openWadId === null && !el.wadSheetContent?.dataset.renderedWadId) return;
-  state.openWadId = null;
-  if (el.wadSheetContent) {
-    delete el.wadSheetContent.dataset.renderedWadId;
-  }
-  syncAct4Hud();
-  syncHubTagText();
 }
 
 function openWad(id, opts = {}) {
-  if (!renderWadSheetDom(id)) return false;
-  world?.openWad3D?.(id, { instant: isReducedMotion(), ...opts });
-  pushLiveStateToWorld();
   const draft = SCRAPBOOK_DRAFTS.find((d) => d.id === id);
-  announce(`Unfolded ${draft?.title || id} draft sheet`);
+  if (!draft) return false;
+  const alreadyOpen = state.openWadId === id;
+  state.openWadId = id;
+  state.unfoldedWads.add(id);
+  syncWadActionHitTarget(id);
+  syncAct4Hud();
+  if (!alreadyOpen) {
+    world?.openWad3D?.(id, { instant: isReducedMotion(), ...opts });
+    pushLiveStateToWorld();
+    announce(`Unfolded ${draft.title} draft sheet`);
+  }
   return true;
 }
 
 function closeWad(opts = {}) {
-  clearWadSheetDom();
+  state.openWadId = null;
+  syncWadActionHitTarget(null);
+  syncAct4Hud();
   world?.closeWad3D?.({ instant: isReducedMotion(), ...opts });
   pushLiveStateToWorld();
   announce('Refolded draft sheet');
   return true;
 }
 
-function selectClipboardTab(indexOrId) {
-  let idx = -1;
-  if (typeof indexOrId === 'number' && Number.isFinite(indexOrId)) {
-    idx = Math.max(0, Math.min(EXPERIMENT_CLIPPINGS.length - 1, Math.floor(indexOrId)));
-  } else if (typeof indexOrId === 'string') {
-    const q = indexOrId.trim().toLowerCase();
-    idx = EXPERIMENT_CLIPPINGS.findIndex(
-      (item) =>
-        item.id.toLowerCase() === q ||
-        item.title.toLowerCase() === q ||
-        item.tabLabel.toLowerCase() === q ||
-        item.tabNum === q
-    );
-  }
-  if (idx < 0 || idx >= EXPERIMENT_CLIPPINGS.length) return false;
-
-  state.activeClipboardIndex = idx;
-  const item = EXPERIMENT_CLIPPINGS[idx];
-
-  el.clipboardTabs?.querySelectorAll('[data-clipboard-index]').forEach((btn) => {
-    const isSel = Number(btn.dataset.clipboardIndex) === idx;
-    btn.setAttribute('aria-selected', String(isSel));
-    btn.tabIndex = isSel ? 0 : -1;
-  });
-
-  if (el.clipSheetSerial) {
-    el.clipSheetSerial.textContent = `${item.tabNum} / 0${EXPERIMENT_CLIPPINGS.length}`;
-  }
-
-  if (el.clipboardActivePanel) {
-    const mediaHtml = item.isCrtBadge
-      ? buildMiniCrtSvg()
-      : `<img src="${item.image}" alt="${item.imageAlt}" width="400" height="220" loading="eager" decoding="async" draggable="false">`;
-
-    el.clipboardActivePanel.innerHTML = `
-      <div class="clip-exp-thumb">${mediaHtml}</div>
-      <div class="clip-exp-meta">
-        <span class="clip-exp-status">${item.status || item.tag}</span>
-        <span class="clip-exp-tag">${item.tag}</span>
-      </div>
-      <h3 class="clip-exp-title">${item.title}</h3>
-      <p class="clip-exp-summary">${item.summary}</p>
-      <div class="clip-exp-actions">
-        <a class="clip-exp-link is-primary" href="${item.href}">${item.cta || 'Open →'}</a>
-        ${
-          item.repoUrl
-            ? `<a class="clip-exp-link is-repo" href="${item.repoUrl}" target="_blank" rel="noopener noreferrer" aria-label="View ${item.title} source on GitHub">${GITHUB_MARK_SVG}<span>GitHub</span></a>`
-            : ''
-        }
-      </div>`;
-  }
-
-  pushLiveStateToWorld();
-  return item.id;
+function tidyBoard(opts = {}) {
+  if (!world?.tidyBoard) return false;
+  world.tidyBoard({ instant: isReducedMotion(), ...opts });
+  announce('Tidied clipboard papers back to 2 by 2 grid');
+  return true;
 }
 
-function buildAct4Surface() {
-  // Quick draft triggers (keyboard-only on desktop, bottom bar on mobile — NEVER covering 3D wads!)
+function buildAct4Controls() {
+  el.act4TidyBtn?.addEventListener('click', () => tidyBoard());
+
   if (el.act4QuickDrafts) {
     SCRAPBOOK_DRAFTS.forEach((draft) => {
       const btn = document.createElement('button');
@@ -834,7 +800,7 @@ function buildAct4Surface() {
       btn.className = 'act4-quick-btn';
       btn.dataset.wadTrigger = draft.id;
       btn.setAttribute('aria-pressed', 'false');
-      btn.textContent = draft.wadLabel;
+      btn.textContent = draft.title;
       btn.addEventListener('click', () => {
         if (state.openWadId === draft.id) closeWad();
         else openWad(draft.id);
@@ -843,55 +809,29 @@ function buildAct4Surface() {
     });
   }
 
-  // Numbered Clipboard Index Tabs (01 Sandbox .. 05 Explore CRT)
-  if (el.clipboardTabs) {
-    EXPERIMENT_CLIPPINGS.forEach((item, idx) => {
-      const shortName = item.tabLabel.replace(/^\d+\s+/, '');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'clip-tab-btn';
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(idx === 0));
-      btn.tabIndex = idx === 0 ? 0 : -1;
-      btn.dataset.clipboardTab = item.id;
-      btn.dataset.clipboardIndex = String(idx);
-      btn.setAttribute('aria-label', item.tabLabel);
-      btn.innerHTML = `<span class="clip-tab-num">${item.tabNum}</span><span class="clip-tab-name">${shortName}</span>`;
-      btn.addEventListener('click', () => {
-        selectClipboardTab(idx);
-        announce(`Selected clipboard sheet: ${item.title}`);
-      });
-      el.clipboardTabs.appendChild(btn);
-    });
-
-    el.clipboardTabs.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        const next = (state.activeClipboardIndex + 1) % EXPERIMENT_CLIPPINGS.length;
-        selectClipboardTab(next);
-        el.clipboardTabs.querySelector(`[data-clipboard-index="${next}"]`)?.focus();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const prev = (state.activeClipboardIndex - 1 + EXPERIMENT_CLIPPINGS.length) % EXPERIMENT_CLIPPINGS.length;
-        selectClipboardTab(prev);
-        el.clipboardTabs.querySelector(`[data-clipboard-index="${prev}"]`)?.focus();
-      }
-    });
-  }
-
-  selectClipboardTab(0);
   syncAct4Hud();
-  el.act4AirmailBadgeEl?.addEventListener('click', () => goToStation('contact'));
 }
 
-/* ============================================================
-   ACT 5 — 3D AIRMAIL ENVELOPE, QUARTER-FOLD RÉSUMÉ & CONTROLS
-   ============================================================ */
+function buildAct3Controls() {
+  document.querySelectorAll('.mob-spread-btn[data-tab-spread]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      turnBookSpread(Number(btn.dataset.tabSpread));
+    });
+  });
+
+  document.querySelectorAll('[data-mob-side]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setMobileBookSide(btn.dataset.mobSide === 'right' ? 'right' : 'left');
+    });
+  });
+
+  updateMobileBookLabels();
+}
+
 function openEnvelope(opts = {}) {
   state.envelopeOpen = true;
   world?.openEnvelope3D?.({ instant: isReducedMotion(), ...opts });
   syncAct5BottomBar();
-  syncHubTagText();
   syncScrollRail();
   pushLiveStateToWorld();
   announce('Airmail envelope opened');
@@ -951,34 +891,29 @@ async function copyEmail() {
     document.body.removeChild(tmp);
   }
   state.emailCopied = true;
-  if (el.copyEmailLabel) el.copyEmailLabel.textContent = 'Copied ✓';
-  if (el.envPostmark) {
-    el.envPostmark.hidden = false;
-    el.envPostmark.setAttribute('aria-hidden', 'false');
-  }
   world?.setEmailCopied?.(true);
-  syncHubTagText();
   pushLiveStateToWorld();
   announce(`Copied ${PROFILE.email} to clipboard`);
   return true;
 }
 
-function buildAct5Surface() {
-  el.copyEmailBtn?.addEventListener('click', copyEmail);
-  el.resumePeekBadgeEl?.addEventListener('click', () => unfoldResume());
+function buildAct5Controls() {
   el.act5FocusLetterBtn?.addEventListener('click', () => focusAct5Target('letter'));
   el.act5FocusResumeBtn?.addEventListener('click', () => focusAct5Target('resume'));
   el.act5RefoldBtn?.addEventListener('click', () => refoldResume());
+  el.act5LoopPrinterBtn?.addEventListener('click', () => goToStation('kiosk'));
   syncAct5BottomBar();
 }
 
 /* ============================================================
-   ACCESSIBLE 2D WALNUT FALLBACK (WebGL Failure / Lost Only)
+   ACCESSIBLE 2D WALNUT FALLBACK (Strictly when !webglActive)
    ============================================================ */
 function activateFallback(reason = 'webgl-unavailable') {
   if (state.fallbackActive) return;
   state.fallbackActive = true;
+  state.webglActive = false;
   document.body.classList.add('is-fallback');
+  document.body.dataset.webglActive = 'false';
   if (el.worldFallback) el.worldFallback.hidden = false;
 
   if (el.fallbackBody && !el.fallbackBody.children.length) {
@@ -1012,7 +947,7 @@ function activateFallback(reason = 'webgl-unavailable') {
         </div>
       </article>
       <article class="fb-card">
-        <h2>04 · Smaller Builds &amp; Hub Experiments</h2>
+        <h2>04 · Smaller Builds &amp; Clipboard Experiments</h2>
         <div class="fb-list">
           ${SCRAPBOOK_DRAFTS.map(
             (d) => `
@@ -1025,7 +960,7 @@ function activateFallback(reason = 'webgl-unavailable') {
           ${EXPERIMENT_CLIPPINGS.map(
             (c) => `
             <div class="fb-item">
-              <strong>${c.title}</strong>
+              <strong>${c.tabLabel}</strong>
               <p>${c.summary}</p>
               <div class="fb-item-links">
                 <a class="news-link-btn is-live" href="${c.href}">${c.cta}</a>
@@ -1033,6 +968,14 @@ function activateFallback(reason = 'webgl-unavailable') {
               </div>
             </div>`
           ).join('')}
+          <div class="fb-item">
+            <strong>${EXPLORE_CRT.title}</strong>
+            <p>${EXPLORE_CRT.summary}</p>
+            <div class="fb-item-links">
+              <a class="news-link-btn is-live" href="${EXPLORE_CRT.href}">${EXPLORE_CRT.cta}</a>
+              <a class="news-link-btn" href="${EXPLORE_CRT.repoUrl}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK_SVG}<span>GitHub</span></a>
+            </div>
+          </div>
         </div>
       </article>
       <article class="fb-card">
@@ -1082,11 +1025,12 @@ function openBook(opts = {}) {
 
 function turnBookSpread(targetSpread, opts = {}) {
   const spread = Math.max(1, Math.min(3, Number(targetSpread) || 1));
+  state.notebookSpread = spread;
   if (world?.turnBookSpread) {
     world.turnBookSpread(spread, opts);
-  } else {
-    applySpreadDom(spread);
   }
+  updateMobileBookLabels();
+  syncScrollRail();
   return spread;
 }
 
@@ -1121,23 +1065,6 @@ function toggleHub() {
    GLOBAL CONTROLS, CONTINUOUS SCROLL-DETENT RAIL & QA HOOK
    ============================================================ */
 function bindGlobalControls() {
-  el.kioskPrintBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    triggerPrint();
-  });
-  el.kioskPrintBtn?.addEventListener('pointerenter', () => world?.setHoverPrint?.(true));
-  el.kioskPrintBtn?.addEventListener('pointerleave', () => world?.setHoverPrint?.(false));
-
-  el.kioskSkipHubBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    goToStation('hub');
-  });
-
-  el.kioskScreenEl?.addEventListener('click', (e) => {
-    if (e.target.closest('#kiosk-skip-hub-btn') || e.target.closest('#kiosk-print-btn')) return;
-    triggerPrint();
-  });
-
   el.kioskSkipAnimBtn?.addEventListener('click', () => {
     world?.skipPrintAnimation?.();
   });
@@ -1158,16 +1085,7 @@ function bindGlobalControls() {
     });
   });
 
-  document.querySelectorAll('[data-hub-tag]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.hubTag;
-      if (target === 'notebook') openBook();
-      else goToStation(target);
-    });
-  });
-
-  el.bookCtaEl?.addEventListener('click', () => openBook());
-  el.wadsCtaEl?.addEventListener('click', () => goToStation('scrapbook'));
+  el.crtToastClose?.addEventListener('click', () => closeCrtToast());
 
   setupPullRibbon({
     ribbonEl: el.pullRibbon,
@@ -1188,7 +1106,7 @@ function bindGlobalControls() {
       };
     },
     setScrollTarget: (t) => setNewspaperScroll(t),
-    getTravelPx: () => Math.max(960, state.newspaperMetrics.height - window.innerHeight + 220),
+    getTravelPx: () => 1450,
     triggerPrint: () => triggerPrint(),
     getBookState: () => ({
       open: state.bookOpen,
@@ -1212,11 +1130,13 @@ function bindGlobalControls() {
       goToStation('scrapbook', { instant });
     },
     flyAct4ToBook: ({ instant }) => {
-      applySpreadDom(3);
+      state.notebookSpread = 3;
       world?.turnBookSpread?.(3, { instant: true });
       openBook({ instant });
     },
+    isScratchingFoil: () => Boolean(world?.isScratchingFoil?.()),
     isDraggingWad: () => Boolean(world?.isDraggingWad?.()),
+    isDraggingTapedPaper: () => Boolean(world?.isDraggingTapedPaper?.()),
     isUnfoldedWadOpen: () => Boolean(state.openWadId || world?.isUnfoldedWadOpen?.()),
     nudgeAirmailEnvelope: () => {
       world?.nudgeAirmailEnvelope?.();
@@ -1258,6 +1178,11 @@ function bindGlobalControls() {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     if (e.key === 'Escape') {
+      if (state.crtToastOpen) {
+        e.preventDefault();
+        closeCrtToast();
+        return;
+      }
       if (state.activeStation === 'scrapbook' && state.openWadId) {
         e.preventDefault();
         closeWad();
@@ -1308,7 +1233,7 @@ function bindGlobalControls() {
   });
 }
 
-async function waitForFontsSafe(timeoutMs = 900) {
+async function waitForFontsSafe(timeoutMs = 1200) {
   if (!document.fonts?.ready) return;
   await Promise.race([
     document.fonts.ready.catch(() => {}),
@@ -1322,27 +1247,27 @@ function exposeQaDebugHook() {
       return world;
     },
     getState: () => ({
+      webglActive: state.webglActive,
       activeStation: state.activeStation,
       previousStation: state.previousStation,
       printStage: state.printStage,
       scratchedProjects: { ...state.scratchedProjects },
       verifiedStamps: Array.from(state.verifiedStamps),
       selectedStampId: state.selectedStampId,
+      stampVersion: state.stampVersion,
       bookOpen: state.bookOpen,
       bookTurning: state.bookTurning,
       notebookSpread: state.notebookSpread,
       mobileBookSide: state.mobileBookSide,
       unfoldedWads: Array.from(state.unfoldedWads),
       openWadId: state.openWadId,
-      activeClipboardIndex: state.activeClipboardIndex,
-      activeClipboardId: EXPERIMENT_CLIPPINGS[state.activeClipboardIndex]?.id ?? null,
       envelopeOpen: state.envelopeOpen,
       resumeStage: state.resumeStage,
       act5FocusTarget: state.act5FocusTarget,
       emailCopied: state.emailCopied,
+      crtToastOpen: state.crtToastOpen,
       fallbackActive: state.fallbackActive,
       newspaperScroll: world?.getNewspaperScroll?.()?.target ?? state.newspaperScroll,
-      newspaperMetrics: { ...state.newspaperMetrics },
       detent: scrollDetentRail?.getDetentState?.() ?? null,
       world: world?.getDebugState?.() ?? null,
     }),
@@ -1355,13 +1280,15 @@ function exposeQaDebugHook() {
     scratchProject,
     openWad,
     closeWad,
-    selectClipboardTab,
+    tidyBoard,
     setMobileBookSide,
     openEnvelope,
     unfoldResume,
     refoldResume,
     focusAct5Target,
     copyEmail,
+    openCrtToast,
+    closeCrtToast,
     getDetentState: () =>
       scrollDetentRail?.getDetentState?.() ?? {
         charge: 0,
@@ -1370,64 +1297,102 @@ function exposeQaDebugHook() {
         activeBoundary: null,
       },
     getAct5ResumeScreenRect: () => world?.getAct5ResumeScreenRect?.() ?? null,
+    getHitTargets: () => {
+      const out = {};
+      hitTargetElements.forEach((node, id) => {
+        const rect = node.getBoundingClientRect();
+        out[id] = {
+          visible: !node.hidden && node.classList.contains('is-visible'),
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      });
+      return out;
+    },
   };
 }
 
 async function boot() {
-  // Bake 128x128 subtle static paper grain data-URI ONCE at init (zero SVG feTurbulence)
-  const grainUri = createPaperGrainDataUri(128);
-  if (grainUri) {
-    document.documentElement.style.setProperty('--paper-grain-url', `url("${grainUri}")`);
-  }
-
-  buildBroadsheet();
-  buildPassportAndDiary();
-  buildAct4Surface();
-  buildAct5Surface();
+  buildHitTargets();
+  buildAct3Controls();
+  buildAct4Controls();
+  buildAct5Controls();
   bindGlobalControls();
-  syncHubTagText();
   exposeQaDebugHook();
 
-  await waitForFontsSafe(900);
+  const params = new URLSearchParams(window.location.search || '');
+  if (params.get('mode') === '2d' || params.get('fallback') === '1') {
+    activateFallback('explicit-2d-mode');
+    return;
+  }
+
+  await waitForFontsSafe(1200);
 
   try {
     world = await createPaperDeskWorld({
       canvas: el.canvas,
-      overlays: {
-        kioskScreenEl: el.kioskScreenEl,
-        newspaperEl: el.newspaperEl,
-        bookSpreadEl: el.bookSpreadEl,
-        bookCtaEl: el.bookCtaEl,
-        wadsCtaEl: el.wadsCtaEl,
-        wadUnfoldedEl: el.wadUnfoldedEl,
-        clipboardSheetEl: el.clipboardSheetEl,
-        act4AirmailBadgeEl: el.act4AirmailBadgeEl,
-        act5LetterEl: el.act5LetterEl,
-        resumePeekBadgeEl: el.resumePeekBadgeEl,
-        hubTagsContainer: el.hubTagsContainer,
-      },
+      overlays: {},
       callbacks: {
         onStationChange: (stationId, meta) => applyStationFocus(stationId, meta),
         onPrintStageChange: (stage) => setKioskScreenPrinting(stage),
         onBookOpenChange: (openProgress, isOpen) => {
           state.bookOpen = Boolean(isOpen);
-          el.bookSpreadEl?.classList.toggle('is-book-closed', openProgress < 0.9);
           syncScrollRail();
         },
         onBookTurnState: ({ turning, spread }) => {
           state.bookTurning = Boolean(turning);
-          el.bookSpreadEl?.classList.toggle('is-turning', state.bookTurning);
           if (typeof spread === 'number' && !Number.isNaN(spread)) {
-            applySpreadDom(spread);
+            state.notebookSpread = Math.max(1, Math.min(3, spread));
+            updateMobileBookLabels();
           }
           syncScrollRail();
         },
+        onScratchChange: ({ id, revealed, scratchedProjects } = {}) => {
+          const prev = id ? Boolean(state.scratchedProjects[id]) : false;
+          if (scratchedProjects) {
+            state.scratchedProjects = { ...state.scratchedProjects, ...scratchedProjects };
+          } else if (id && revealed) {
+            state.scratchedProjects[id] = true;
+          }
+          syncHitRects(lastHitRects);
+          if (id && revealed && !prev) {
+            const proj = FLAGSHIPS.find((p) => p.id === id);
+            announce(`Revealed build notes for ${proj?.title || id}`);
+          }
+        },
+        onStampVerify: ({ id, stampId, verifiedStamps, selectedStampId, stampVersion } = {}) => {
+          const targetId = stampId || id;
+          if (Array.isArray(verifiedStamps)) {
+            state.verifiedStamps = new Set(verifiedStamps);
+          } else if (targetId) {
+            state.verifiedStamps.add(targetId);
+          }
+          if (selectedStampId || targetId) {
+            state.selectedStampId = selectedStampId || targetId;
+          }
+          if (typeof stampVersion === 'number') {
+            state.stampVersion = stampVersion;
+          } else {
+            state.stampVersion += 1;
+          }
+          const st = PASSPORT_STAMPS.find((item) => item.id === (selectedStampId || targetId));
+          if (st) {
+            announce(
+              st.status === 'pending'
+                ? `Stamped PENDING on ${st.title}`
+                : `Stamped PASSED ${st.verifiedDate} on ${st.title}`
+            );
+          }
+        },
         onAct4WadChange: (info = {}) => {
           const nextId = info.openWadId || null;
-          if (nextId) {
-            renderWadSheetDom(nextId);
-          } else if (info.open === false || !nextId) {
-            clearWadSheetDom();
+          if (nextId !== state.openWadId) {
+            state.openWadId = nextId;
+            if (nextId) state.unfoldedWads.add(nextId);
+            syncWadActionHitTarget(nextId);
+            syncAct4Hud();
           }
         },
         onAct5StateChange: (info = {}) => {
@@ -1444,18 +1409,27 @@ async function boot() {
           }
           if (typeof info.emailCopied === 'boolean' && info.emailCopied) {
             state.emailCopied = true;
-            if (el.copyEmailLabel) el.copyEmailLabel.textContent = 'Copied ✓';
-            if (el.envPostmark) {
-              el.envPostmark.hidden = false;
-              el.envPostmark.setAttribute('aria-hidden', 'false');
-            }
           }
           syncAct5BottomBar();
-          syncHubTagText();
           syncScrollRail();
         },
+        onLinkClick: ({ url, newTab } = {}) => {
+          if (!url) return;
+          if (newTab) {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          } else {
+            window.location.assign(url);
+          }
+        },
+        onHitRects: (rects) => syncHitRects(rects),
         onPropClick: (propId, extra = {}) => {
-          if (propId === 'kiosk' || propId === 'print-button') {
+          if (propId === 'crt-pc' || propId === 'crt') {
+            openCrtToast({ focusLink: false });
+          } else if (propId === 'copy-email') {
+            copyEmail();
+          } else if (propId === 'hub') {
+            goToStation('hub');
+          } else if (propId === 'kiosk' || propId === 'print-button') {
             if (state.activeStation === 'kiosk' && state.printStage === 'idle') triggerPrint();
             else goToStation('kiosk');
           } else if (propId === 'newspaper') {
@@ -1467,7 +1441,7 @@ async function boot() {
               goToStation('scrapbook');
             } else {
               const wadId = extra?.wadId || extra?.id;
-              if (wadId) openWad(wadId);
+              if (wadId && state.openWadId !== wadId) openWad(wadId);
             }
           } else if (propId === 'clipboard') {
             if (state.activeStation !== 'scrapbook') goToStation('scrapbook');
@@ -1493,29 +1467,22 @@ async function boot() {
         profile: PROFILE,
         flagships: FLAGSHIPS,
         stamps: PASSPORT_STAMPS,
-        notebookPages: NOTEBOOK_PAGES,
         drafts: SCRAPBOOK_DRAFTS,
         clippings: EXPERIMENT_CLIPPINGS,
+        exploreCrt: EXPLORE_CRT,
       },
     });
 
-    syncNewspaperMetrics();
+    document.body.dataset.webglActive = 'true';
     pushLiveStateToWorld();
     applyStationFocus('kiosk');
-
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(() => syncNewspaperMetrics()).catch(() => {});
-    }
 
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        syncNewspaperMetrics();
-        if (state.activeStation === 'newspaper') {
-          scratchControllers.forEach((ctrl) => ctrl.repaintIfPristine());
-        }
-      }, 140);
+        syncHitRects(lastHitRects);
+      }, 100);
     });
   } catch (err) {
     console.warn('Paper Desk 3D World fallback activated:', err);

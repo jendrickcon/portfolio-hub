@@ -1,7 +1,9 @@
-// Station 04 — Full 3D Crumpled Paper Wads (Physics, Collisions, Unfolding Creased Sheet)
-// + Real 3D Wooden Clipboard with Brushed Steel Spring Clamp.
+// Station 04 — Pre-Printed Unfolding 3D Crumpled Paper Wads (Physics, Collisions, 1024x1240 Creased Sheet)
+// + BIG Empty 3D Wooden Clipboard (2.45 x 3.15) with 4 Separate Draggable, Peel-Lifting, 3D Z-Stackable Taped Papers.
 // Pure zero-build vanilla ES module taking `THREE` as first argument.
 // Zero external CDNs, zero dynamic shadow maps (baked contact/radial decals only), 0 FPS idle sleep.
+
+import { SCRAPBOOK_DRAFTS, EXPERIMENT_CLIPPINGS } from './desk-data.js';
 
 const TABLE_Y = 0.012;
 const WAD_RADIUS = 0.24;
@@ -15,33 +17,54 @@ const STALE_FLICK_MS = 80;
 const UNFOLD_DURATION_SEC = 0.34;
 const REFOLD_DURATION_SEC = 0.28;
 
-// Unfolded creased paper dimensions
+// Unfolded creased paper dimensions (pre-printed 1024x1240 BEFORE unfoldProgress starts!)
 const SHEET_W = 1.42;
 const SHEET_H = 1.72;
-const SHEET_INSET = 0.07;
-const SHEET_REST_Y = 0.42; // Clears all resting/rolled crumpled wads underneath with zero mesh clipping
+const SHEET_REST_Y = 0.56; // Clears all resting/rolled crumpled wads underneath
 
-// Wooden clipboard dimensions
-const BOARD_W = 1.56;
-const BOARD_H = 2.18;
-const BOARD_DEPTH = 0.045;
-const CLIP_BOTTOM_LOCAL_Z = -0.665;
-const CLIP_SHEET_TOP_LOCAL_Z = -0.61;
-const CLIP_SHEET_BOTTOM_LOCAL_Z = 0.96;
-const CLIP_SHEET_HALF_W = 0.65;
+// BIG Empty 3D Wooden Clipboard dimensions (Pass 3)
+const BOARD_W = 2.45;
+const BOARD_H = 3.15;
+const BOARD_DEPTH = 0.055;
+const BOARD_TOP_Y_LOCAL = BOARD_DEPTH; // World Y = TABLE_Y + BOARD_DEPTH = 0.067
+const CLIP_BOTTOM_LOCAL_Z = -1.06;
 
-const DEFAULT_DRAFTS = [
-  { id: 'audiary', wadLabel: '01 AUDIARY', title: 'Audiary' },
-  { id: 'mini-pcs', wadLabel: '02 MINI PCS', title: 'Mini PCS' },
-  { id: 'laya', wadLabel: '03 LAYA', title: 'LAYA' },
-  { id: 'waffles', wadLabel: "04 WAFFLE'S", title: "Waffle's Nine Lives" },
+// 4 Separate Re-Stickable, Physically 3D-Stackable Taped Experiment Papers
+const PAPER_W = 1.04;
+const PAPER_H = 1.26;
+const PAPER_THICK = 0.004;
+const PAPER_BASE_OFFSET_Y = 0.010;
+const PAPER_STACK_STEP_Y = 0.016;
+const PAPER_DRAG_LIFT_Y = 0.095;
+const PAPER_OVERHANG = 0.22;
+
+const DEFAULT_WADS_ZONE = {
+  cx: -1.25,
+  cz: 2.18,
+  halfX: 0.72,
+  halfZ: 0.68,
+};
+
+const DEFAULT_CLIPBOARD_POS = {
+  x: -1.45,
+  z: 4.20,
+  rotY: (-Math.PI / 2) - (5 * Math.PI) / 180,
+};
+
+// Initial offsets in world (+X = screen up, +Z = screen right) around wadsZone (-1.25, +2.18)
+const DEFAULT_WAD_OFFSETS = [
+  { dx: 0.22, dz: -0.30 },
+  { dx: 0.20, dz: 0.18 },
+  { dx: -0.22, dz: -0.20 },
+  { dx: -0.24, dz: 0.20 },
 ];
 
-const DEFAULT_WAD_OFFSETS = [
-  { dx: -0.36, dz: -0.34 },
-  { dx: 0.34, dz: -0.26 },
-  { dx: -0.32, dz: 0.32 },
-  { dx: 0.38, dz: 0.34 },
+// Relaxed 2x2 layout below steel clip (z_local = -1.06) on empty 2.45 x 3.15 wooden clipboard
+const HOME_PAPER_LAYOUT = [
+  { x: -0.56, z: -0.38, rotY: -0.048 }, // 01 Sandbox
+  { x: 0.56, z: -0.38, rotY: 0.042 },  // 02 Cyber Defender
+  { x: -0.56, z: 0.92, rotY: 0.036 },  // 03 DevPath
+  { x: 0.56, z: 0.92, rotY: -0.046 },  // 04 Art Gallery
 ];
 
 function clamp(v, lo, hi) {
@@ -61,9 +84,45 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - u, 3);
 }
 
-function easeInOutCubic(t) {
-  const u = clamp01(t);
-  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawWrappedLines(ctx, text, x, y, maxW, lineH, maxLines = 4) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  let line = '';
+  let cy = y;
+  let count = 0;
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxW && line) {
+      if (count === maxLines - 1) {
+        ctx.fillText(`${line}…`, x, cy);
+        return cy + lineH;
+      }
+      ctx.fillText(line, x, cy);
+      line = words[i];
+      cy += lineH;
+      count += 1;
+    } else {
+      line = test;
+    }
+  }
+  if (line && count < maxLines) {
+    ctx.fillText(line, x, cy);
+    cy += lineH;
+  }
+  return cy;
 }
 
 function createFallbackRadialShadow(THREE) {
@@ -90,14 +149,14 @@ function createFallbackRectShadow(THREE) {
   c.height = size;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, size, size);
-  const layers = [
+  [
     { inset: 14, alpha: 0.14 },
     { inset: 26, alpha: 0.22 },
     { inset: 40, alpha: 0.32 },
-  ];
-  layers.forEach(({ inset, alpha }) => {
+  ].forEach(({ inset, alpha }) => {
     ctx.fillStyle = `rgba(8, 5, 3, ${alpha})`;
-    ctx.fillRect(inset, inset, size - inset * 2, size - inset * 2);
+    roundRectPath(ctx, inset, inset, size - inset * 2, size - inset * 2, 16);
+    ctx.fill();
   });
   const tex = new THREE.CanvasTexture(c);
   tex.needsUpdate = true;
@@ -105,7 +164,7 @@ function createFallbackRectShadow(THREE) {
 }
 
 // =============================================================================
-// Procedural Paper, Wood & Brushed Steel Textures (Generated ONCE at Init)
+// Procedural Paper, Wood, Masking Tape & Brushed Steel Textures
 // =============================================================================
 
 function createWadPaperTexture(THREE, index) {
@@ -126,7 +185,6 @@ function createWadPaperTexture(THREE, index) {
   ctx.fillStyle = st.base;
   ctx.fillRect(0, 0, s, s);
 
-  // Subtle paper fiber grain & crumpled crease mottling
   let seed = 1337 + index * 911;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -139,7 +197,6 @@ function createWadPaperTexture(THREE, index) {
     ctx.fillRect(x, y, 1 + rand() * 3, 1.2);
   }
 
-  // Stock-specific ruling
   if (st.mode === 'lined') {
     ctx.strokeStyle = st.rule;
     ctx.lineWidth = 1.2;
@@ -171,13 +228,10 @@ function createWadPaperTexture(THREE, index) {
   } else if (st.mode === 'dots') {
     ctx.fillStyle = st.rule;
     for (let y = 16; y < s; y += 20) {
-      for (let x = 16; x < s; x += 20) {
-        ctx.fillRect(x, y, 2, 2);
-      }
+      for (let x = 16; x < s; x += 20) ctx.fillRect(x, y, 2, 2);
     }
   }
 
-  // Pencil sketch lines / handwritten margin strokes
   ctx.strokeStyle = 'rgba(34, 30, 26, 0.22)';
   ctx.lineWidth = 1.6;
   for (let i = 0; i < 8; i++) {
@@ -187,16 +241,6 @@ function createWadPaperTexture(THREE, index) {
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.quadraticCurveTo(sx + len * 0.5, sy + (rand() - 0.5) * 6, sx + len, sy + (rand() - 0.5) * 4);
-    ctx.stroke();
-  }
-
-  // Faint diagonal paper-fold crease marks
-  ctx.strokeStyle = 'rgba(82, 66, 44, 0.14)';
-  ctx.lineWidth = 1.2;
-  for (let k = 0; k < 5; k++) {
-    ctx.beginPath();
-    ctx.moveTo(rand() * s, rand() * s);
-    ctx.lineTo(rand() * s, rand() * s);
     ctx.stroke();
   }
 
@@ -212,14 +256,12 @@ function createDisplacedWadGeometry(THREE, seedIndex) {
   const v = new THREE.Vector3();
   const s = (seedIndex + 1) * 2.17;
 
-  // Deterministic fold planes per wad for genuine faceted crumpled paper silhouettes
   const foldDirs = [
     new THREE.Vector3(Math.cos(s), 0.55, Math.sin(s)).normalize(),
     new THREE.Vector3(-Math.sin(s * 1.3), -0.45, Math.cos(s * 0.9)).normalize(),
     new THREE.Vector3(Math.cos(s * 0.6), -0.78, -Math.sin(s * 1.4)).normalize(),
   ];
 
-  // Slight organic triaxial asymmetry per wad (rolls naturally like crumpled paper)
   const scaleX = 0.92 + ((seedIndex % 2) * 0.08);
   const scaleY = 0.86 + (((seedIndex + 1) % 3) * 0.04);
   const scaleZ = 0.94 - ((seedIndex % 2) * 0.06);
@@ -230,7 +272,6 @@ function createDisplacedWadGeometry(THREE, seedIndex) {
     const ny = v.y / WAD_RADIUS;
     const nz = v.z / WAD_RADIUS;
 
-    // Sharp paper-crease ridge & pocket indentations
     const f1 = Math.sin(nx * 5.6 + s) * Math.cos(ny * 4.9 - s * 0.8);
     const f2 = Math.sin(nz * 6.8 + nx * 3.4 + s * 1.4);
     const creaseA = Math.abs(nx * foldDirs[0].x + ny * foldDirs[0].y + nz * foldDirs[0].z);
@@ -240,7 +281,6 @@ function createDisplacedWadGeometry(THREE, seedIndex) {
 
     const disp = clamp(0.92 + f1 * 0.14 + f2 * 0.09 + pinch, 0.72, 1.06);
     v.set(v.x * disp * scaleX, v.y * disp * scaleY, v.z * disp * scaleZ);
-    // Keep max bounding radius strictly <= 0.235 so resting wads never clip unfolded sheet at y = 0.46
     const len = v.length();
     if (len > 0.232) v.multiplyScalar(0.232 / len);
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -252,20 +292,18 @@ function createDisplacedWadGeometry(THREE, seedIndex) {
 }
 
 function createUnfoldedCreasedSheetGeometry(THREE) {
-  const geo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, 6, 8);
+  const geo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, 8, 10);
   const pos = geo.attributes.position;
   const count = pos.count;
 
-  // Deterministic crumpled Z-relief heightfield (gentler in reading center, crisp creases in margins)
   for (let i = 0; i < count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
-    const u = x / (SHEET_W * 0.5); // [-1, 1]
-    const v = y / (SHEET_H * 0.5); // [-1, 1]
+    const u = x / (SHEET_W * 0.5);
+    const v = y / (SHEET_H * 0.5);
     const edgeWeight = clamp(Math.max(Math.abs(u), Math.abs(v)), 0, 1);
-    const amp = lerp(0.009, 0.022, edgeWeight * edgeWeight);
+    const amp = lerp(0.008, 0.022, edgeWeight * edgeWeight);
 
-    // Distinct faceted paper ridges & valleys matching crumpled sheet creases
     const ridge1 = Math.sin(u * 2.9 + v * 2.1 + 0.6) * 0.52;
     const ridge2 = Math.cos(u * 4.2 - v * 3.1 - 0.4) * 0.34;
     const foldDiag = Math.abs(u * 0.75 + v * 0.62 - 0.12) < 0.28 ? -0.26 : 0.14;
@@ -277,8 +315,6 @@ function createUnfoldedCreasedSheetGeometry(THREE) {
   pos.needsUpdate = true;
   geo.computeVertexNormals();
 
-  // Bake subtle geometric crease shading into vertex colors so MeshBasicMaterial (toneMapped: false)
-  // retains true 3D ridge/valley lighting while locking reading-zone luminance to exact sRGB #f6f0e2!
   const norm = geo.attributes.normal;
   const colors = new Float32Array(count * 3);
   const lightDir = new THREE.Vector3(0.30, 0.36, 0.88).normalize();
@@ -290,10 +326,8 @@ function createUnfoldedCreasedSheetGeometry(THREE) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const edge = Math.max(Math.abs(x / (SHEET_W * 0.5)), Math.abs(y / (SHEET_H * 0.5)));
-    // Keep inner reading area nearly neutral (0.965..1.0) and give outer crumpled rim slightly richer shading
     const minShade = lerp(0.955, 0.915, edge * edge);
     const shade = clamp(minShade + (ndl - 0.72) * 0.32, minShade, 1.0);
-    // Warm paper tint in valleys
     colors[i * 3] = shade;
     colors[i * 3 + 1] = shade * lerp(1.0, 0.992, 1 - shade);
     colors[i * 3 + 2] = shade * lerp(1.0, 0.976, 1 - shade);
@@ -303,103 +337,239 @@ function createUnfoldedCreasedSheetGeometry(THREE) {
   return geo;
 }
 
-function createUnfoldedBlankPaperTexture(THREE) {
-  const W = 512;
-  const H = 620;
+function createUnfoldedSheetCanvasBundle(THREE, maxAniso) {
+  const W = 1024;
+  const H = 1240;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Exact sRGB warm cream blank paper base (#f6f0e2) — ZERO printed text!
-  ctx.fillStyle = '#f6f0e2';
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle matte paper tooth speckles
-  let seed = 88421;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let i = 0; i < 2200; i++) {
-    const x = rand() * W;
-    const y = rand() * H;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(104, 84, 56, 0.028)' : 'rgba(255, 253, 248, 0.09)';
-    ctx.fillRect(x, y, 1 + rand() * 2.5, 1.2);
-  }
-
-  // Subtle crumpled paper-fold shadow/highlight bands (unprinted blank paper memory)
-  const creases = [
-    [0, H * 0.28, W, H * 0.34],
-    [0, H * 0.68, W, H * 0.62],
-    [W * 0.34, 0, W * 0.29, H],
-    [W * 0.71, 0, W * 0.76, H],
-    [W * 0.08, 0, W * 0.94, H * 0.86],
-    [W * 0.92, H * 0.14, W * 0.12, H],
-  ];
-  creases.forEach(([x1, y1, x2, y2], idx) => {
-    ctx.save();
-    ctx.strokeStyle = idx % 2 === 0 ? 'rgba(116, 94, 64, 0.075)' : 'rgba(98, 78, 52, 0.055)';
-    ctx.lineWidth = idx < 4 ? 7 : 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 252, 244, 0.34)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x1 + 2.5, y1 + 2);
-    ctx.lineTo(x2 + 2.5, y2 + 2);
-    ctx.stroke();
-    ctx.restore();
-  });
-
-  // Soft toasted aged edge vignette along the outer ~5% rim so crumpled paper edge reads tactile
-  const topG = ctx.createLinearGradient(0, 0, 0, 26);
-  topG.addColorStop(0, 'rgba(112, 88, 58, 0.14)');
-  topG.addColorStop(1, 'rgba(112, 88, 58, 0.0)');
-  ctx.fillStyle = topG;
-  ctx.fillRect(0, 0, W, 26);
-
-  const botG = ctx.createLinearGradient(0, H - 26, 0, H);
-  botG.addColorStop(0, 'rgba(112, 88, 58, 0.0)');
-  botG.addColorStop(1, 'rgba(112, 88, 58, 0.16)');
-  ctx.fillStyle = botG;
-  ctx.fillRect(0, H - 26, W, 26);
-
-  const leftG = ctx.createLinearGradient(0, 0, 22, 0);
-  leftG.addColorStop(0, 'rgba(112, 88, 58, 0.14)');
-  leftG.addColorStop(1, 'rgba(112, 88, 58, 0.0)');
-  ctx.fillStyle = leftG;
-  ctx.fillRect(0, 0, 22, H);
-
-  const rightG = ctx.createLinearGradient(W - 22, 0, W, 0);
-  rightG.addColorStop(0, 'rgba(112, 88, 58, 0.0)');
-  rightG.addColorStop(1, 'rgba(112, 88, 58, 0.15)');
-  ctx.fillStyle = rightG;
-  ctx.fillRect(W - 22, 0, 22, H);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  const refoldRectPx = { x0: W - 210, y0: 56, x1: W - 56, y1: 126 };
+  const actionRectPx = { x0: 56, y0: H - 148, x1: 452, y1: H - 64 };
+
+  const pxToUv = (r) => ({
+    uMin: r.x0 / W,
+    uMax: r.x1 / W,
+    vMin: 1 - r.y1 / H,
+    vMax: 1 - r.y0 / H,
+  });
+
+  function paintDraft(draft, loadedImg = null) {
+    // Warm crumpled stationery paper base
+    ctx.fillStyle = '#F6F0E2';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle matte paper tooth speckles
+    let seed = 88421;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 2400; i++) {
+      const x = rand() * W;
+      const y = rand() * H;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(104, 84, 56, 0.025)' : 'rgba(255, 253, 248, 0.09)';
+      ctx.fillRect(x, y, 1 + rand() * 3, 1.5);
+    }
+
+    // Folded paper crease bands across the sheet
+    const creases = [
+      [0, H * 0.31, W, H * 0.36],
+      [0, H * 0.67, W, H * 0.62],
+      [W * 0.35, 0, W * 0.30, H],
+      [W * 0.72, 0, W * 0.76, H],
+    ];
+    creases.forEach(([x1, y1, x2, y2], idx) => {
+      ctx.save();
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(116, 94, 64, 0.08)' : 'rgba(98, 78, 52, 0.06)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 252, 244, 0.36)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x1 + 4, y1 + 3);
+      ctx.lineTo(x2 + 4, y2 + 3);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Subtle aged edge rim
+    ctx.strokeStyle = 'rgba(96, 76, 50, 0.18)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+
+    if (!draft) {
+      tex.needsUpdate = true;
+      return;
+    }
+
+    const pad = 56;
+    const cw = W - pad * 2;
+
+    // Header: Tag + Title + Refold Pill Button
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#B8322A';
+    ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(draft.tag || 'FIELD DRAFT', pad, 56);
+
+    ctx.fillStyle = '#181A1F';
+    ctx.font = '700 62px "Newsreader", Georgia, serif';
+    ctx.fillText(draft.title || 'Draft', pad, 92);
+
+    // Refold UV Pill Button
+    roundRectPath(ctx, refoldRectPx.x0, refoldRectPx.y0, refoldRectPx.x1 - refoldRectPx.x0, refoldRectPx.y1 - refoldRectPx.y0, 12);
+    ctx.fillStyle = '#E4D0AE';
+    ctx.fill();
+    ctx.strokeStyle = '#181A1F';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#181A1F';
+    ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Refold', (refoldRectPx.x0 + refoldRectPx.x1) / 2, (refoldRectPx.y0 + refoldRectPx.y1) / 2);
+
+    // Header rule
+    ctx.fillStyle = 'rgba(24, 26, 31, 0.24)';
+    ctx.fillRect(pad, 178, cw, 3);
+
+    let cursorY = 210;
+
+    // Screenshot area (Audiary has real device capture!)
+    if (draft.image) {
+      const boxH = 440;
+      ctx.fillStyle = '#15171C';
+      roundRectPath(ctx, pad, cursorY, cw, boxH, 10);
+      ctx.fill();
+
+      if (loadedImg && loadedImg.complete && loadedImg.naturalWidth > 0) {
+        ctx.save();
+        roundRectPath(ctx, pad, cursorY, cw, boxH, 10);
+        ctx.clip();
+        const nr = loadedImg.naturalWidth / loadedImg.naturalHeight;
+        const br = cw / boxH;
+        let dw = cw;
+        let dh = boxH;
+        if (nr > br) dh = cw / nr;
+        else dw = boxH * nr;
+        ctx.drawImage(loadedImg, pad + (cw - dw) / 2, cursorY + (boxH - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#DFD2BA';
+        ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${draft.title} · Loading preview`, W / 2, cursorY + boxH / 2);
+      }
+
+      ctx.strokeStyle = 'rgba(24, 26, 31, 0.22)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, pad, cursorY, cw, boxH, 10);
+      ctx.stroke();
+
+      cursorY += boxH + 34;
+    } else {
+      // Honest architectural stamp panel for drafts without device capture
+      const boxH = 260;
+      ctx.fillStyle = 'rgba(31, 78, 163, 0.06)';
+      roundRectPath(ctx, pad, cursorY, cw, boxH, 10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(31, 78, 163, 0.28)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#1F4EA3';
+      ctx.font = '600 21px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillText(draft.wadLabel || 'ARCHIVED NOTE', pad + 28, cursorY + 30);
+
+      ctx.fillStyle = '#181A1F';
+      ctx.font = '700 36px "Newsreader", Georgia, serif';
+      ctx.fillText(draft.title, pad + 28, cursorY + 72);
+
+      ctx.fillStyle = '#434A54';
+      ctx.font = '400 24px "IBM Plex Sans", system-ui, sans-serif';
+      drawWrappedLines(ctx, draft.note || '', pad + 28, cursorY + 132, cw - 56, 34, 3);
+
+      cursorY += boxH + 38;
+    }
+
+    // Summary paragraph
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#242931';
+    ctx.font = '400 31px "IBM Plex Sans", system-ui, sans-serif';
+    cursorY = drawWrappedLines(ctx, draft.summary || '', pad, cursorY, cw, 44, 4);
+
+    // Verification note callout
+    cursorY += 22;
+    ctx.fillStyle = 'rgba(24, 26, 31, 0.055)';
+    ctx.fillRect(pad, cursorY, cw, 92);
+    ctx.fillStyle = '#1F4EA3';
+    ctx.fillRect(pad, cursorY, 7, 92);
+
+    ctx.fillStyle = '#434A54';
+    ctx.font = '500 23px "IBM Plex Mono", Consolas, monospace';
+    drawWrappedLines(ctx, draft.note || '', pad + 24, cursorY + 18, cw - 40, 32, 2);
+
+    // Bottom divider + Action UV Pill Button
+    ctx.save();
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(pad, H - 178);
+    ctx.lineTo(W - pad, H - 178);
+    ctx.stroke();
+    ctx.restore();
+
+    roundRectPath(ctx, actionRectPx.x0, actionRectPx.y0, actionRectPx.x1 - actionRectPx.x0, actionRectPx.y1 - actionRectPx.y0, 12);
+    ctx.fillStyle = '#181A1F';
+    ctx.fill();
+    ctx.fillStyle = '#F4ECD8';
+    ctx.font = '600 26px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const actionLabel = draft.repoUrl ? 'View repository ↗' : 'Ask via Airmail →';
+    ctx.fillText(actionLabel, (actionRectPx.x0 + actionRectPx.x1) / 2, (actionRectPx.y0 + actionRectPx.y1) / 2);
+
+    tex.needsUpdate = true;
+  }
+
+  return {
+    tex,
+    paintDraft,
+    refoldUv: pxToUv(refoldRectPx),
+    actionUv: pxToUv(actionRectPx),
+  };
 }
 
-function createClipboardWoodTexture(THREE) {
-  const w = 512;
-  const h = 716;
+function createClipboardWoodTexture(THREE, maxAniso) {
+  const w = 1024;
+  const h = 1320;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
 
-  // Rich warm walnut-maple masonite backing board
+  // Rich warm maple-walnut board contrasting cleanly against darker studio desk
   const baseG = ctx.createLinearGradient(0, 0, w, h);
-  baseG.addColorStop(0, '#7c5130');
-  baseG.addColorStop(0.45, '#91623d');
-  baseG.addColorStop(1, '#684125');
+  baseG.addColorStop(0, '#8A5B37');
+  baseG.addColorStop(0.45, '#A06D44');
+  baseG.addColorStop(1, '#714728');
   ctx.fillStyle = baseG;
   ctx.fillRect(0, 0, w, h);
 
@@ -409,18 +579,17 @@ function createClipboardWoodTexture(THREE) {
     return (seed - 1) / 2147483646;
   };
 
-  // Vertical warm wood grain fibers
-  for (let i = 0; i < 86; i++) {
-    const x0 = (i / 86) * w;
-    const freq = 0.006 + rand() * 0.007;
+  for (let i = 0; i < 140; i++) {
+    const x0 = (i / 140) * w;
+    const freq = 0.004 + rand() * 0.005;
     const phase = rand() * Math.PI * 2;
     ctx.strokeStyle = i % 3 === 0
-      ? `rgba(42, 23, 10, ${0.12 + rand() * 0.12})`
-      : `rgba(218, 174, 122, ${0.06 + rand() * 0.08})`;
-    ctx.lineWidth = 0.9 + rand() * 2.4;
+      ? `rgba(42, 23, 10, ${0.12 + rand() * 0.13})`
+      : `rgba(232, 188, 134, ${0.07 + rand() * 0.09})`;
+    ctx.lineWidth = 1.2 + rand() * 3.4;
     ctx.beginPath();
-    for (let y = 0; y <= h; y += 24) {
-      const dx = Math.sin(y * freq + phase) * (3 + (i % 4) * 1.1);
+    for (let y = 0; y <= h; y += 32) {
+      const dx = Math.sin(y * freq + phase) * (5 + (i % 4) * 1.6);
       if (y === 0) ctx.moveTo(x0 + dx, y);
       else ctx.lineTo(x0 + dx, y);
     }
@@ -429,15 +598,17 @@ function createClipboardWoodTexture(THREE) {
 
   // Subtle chamfer edge burnish
   ctx.strokeStyle = 'rgba(28, 15, 7, 0.36)';
-  ctx.lineWidth = 14;
-  ctx.strokeRect(4, 4, w - 8, h - 8);
-  ctx.strokeStyle = 'rgba(232, 192, 144, 0.14)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(14, 14, w - 28, h - 28);
+  ctx.lineWidth = 24;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+  ctx.strokeStyle = 'rgba(238, 198, 148, 0.16)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, w - 48, h - 48);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -462,52 +633,196 @@ function createBrushedSteelTexture(THREE) {
   return tex;
 }
 
-function createClipboardBlankPaperTexture(THREE) {
-  const W = 512;
-  const H = 682;
+function createMaskingTapeTexture(THREE) {
+  const w = 128;
+  const h = 48;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#e5d6b2';
+  ctx.fillRect(0, 0, w, h);
+
+  for (let x = 0; x < w; x += 3) {
+    ctx.fillStyle = x % 6 === 0 ? 'rgba(255, 252, 240, 0.22)' : 'rgba(138, 114, 76, 0.10)';
+    ctx.fillRect(x, 0, 1.5, h);
+  }
+  ctx.strokeStyle = 'rgba(110, 90, 56, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.75, 0.75, w - 1.5, h - 1.5);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
+  const W = 768;
+  const H = 960;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Exact sRGB unprinted blank warm paper (#f8f5ec) — ZERO text so projected HTML has zero double-text!
-  ctx.fillStyle = '#f8f5ec';
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle matte paper tooth
-  let seed = 49157;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let i = 0; i < 1600; i++) {
-    const x = rand() * W;
-    const y = rand() * H;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(92, 76, 54, 0.022)' : 'rgba(255, 255, 255, 0.10)';
-    ctx.fillRect(x, y, 1.5, 1.2);
-  }
-
-  // Realistic soft contact shadow cast by the 3D steel spring clamp onto the top clipped paper margin
-  // Top of paper is z_local = -0.82, bottom of metal jaw is z_local = -0.665 (~8.4% from top edge)
-  const jawShadow = ctx.createRadialGradient(W * 0.5, H * 0.06, 18, W * 0.5, H * 0.06, W * 0.34);
-  jawShadow.addColorStop(0, 'rgba(32, 24, 16, 0.22)');
-  jawShadow.addColorStop(0.55, 'rgba(32, 24, 16, 0.08)');
-  jawShadow.addColorStop(1, 'rgba(32, 24, 16, 0.0)');
-  ctx.fillStyle = jawShadow;
-  ctx.fillRect(0, 0, W, H * 0.16);
-
-  // Delicate outer paper rim shadow
-  ctx.strokeStyle = 'rgba(92, 78, 58, 0.12)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  const openRectPx = { x0: 44, y0: H - 122, x1: 364, y1: H - 44 };
+  const repoRectPx = { x0: 392, y0: H - 122, x1: W - 44, y1: H - 44 };
+
+  const pxToUv = (r) => ({
+    uMin: r.x0 / W,
+    uMax: r.x1 / W,
+    vMin: 1 - r.y1 / H,
+    vMax: 1 - r.y0 / H,
+  });
+
+  function paint(img = null, isTopHovered = false) {
+    // Warm cotton cardstock base
+    ctx.fillStyle = '#F9F6EE';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle paper tooth
+    let seed = 4201 + index * 317;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 1400; i++) {
+      const px = rand() * W;
+      const py = rand() * H;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(92, 76, 54, 0.025)' : 'rgba(255, 255, 255, 0.12)';
+      ctx.fillRect(px, py, 2, 1.5);
+    }
+
+    // Subtle top tape shadow at top-left & top-right corners
+    const tlSh = ctx.createRadialGradient(84, 34, 8, 84, 34, 110);
+    tlSh.addColorStop(0, 'rgba(64, 48, 28, 0.14)');
+    tlSh.addColorStop(1, 'rgba(64, 48, 28, 0.0)');
+    ctx.fillStyle = tlSh;
+    ctx.fillRect(0, 0, 220, 120);
+
+    const trSh = ctx.createRadialGradient(W - 84, 34, 8, W - 84, 34, 110);
+    trSh.addColorStop(0, 'rgba(64, 48, 28, 0.14)');
+    trSh.addColorStop(1, 'rgba(64, 48, 28, 0.0)');
+    ctx.fillStyle = trSh;
+    ctx.fillRect(W - 220, 0, 220, 120);
+
+    // Cardstock hairline rim
+    ctx.strokeStyle = isTopHovered ? 'rgba(31, 78, 163, 0.45)' : 'rgba(24, 26, 31, 0.22)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    const pad = 44;
+    const cw = W - pad * 2;
+
+    // Top metadata row (cleared safely below masking-tape strips)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#B8322A';
+    ctx.font = '700 20px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(`${item.tabNum || `0${index + 1}`} · ${(item.tag || 'EXPERIMENT').toUpperCase()}`, pad, 92);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#434A54';
+    ctx.font = '600 18px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(item.status || '', W - pad, 94);
+
+    // Verified thumbnail frame
+    const tx = pad;
+    const ty = 132;
+    const th = 364;
+    ctx.fillStyle = '#151A20';
+    roundRectPath(ctx, tx, ty, cw, th, 10);
+    ctx.fill();
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      roundRectPath(ctx, tx, ty, cw, th, 10);
+      ctx.clip();
+      const nr = img.naturalWidth / img.naturalHeight;
+      const br = cw / th;
+      let dw = cw;
+      let dh = th;
+      if (nr < br) dh = cw / nr;
+      else dw = th * nr;
+      ctx.drawImage(img, tx + (cw - dw) / 2, ty + (th - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#DFD2BA';
+      ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.title, tx + cw / 2, ty + th / 2);
+    }
+
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, tx, ty, cw, th, 10);
+    ctx.stroke();
+
+    // Title
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#181A1F';
+    ctx.font = '700 48px "Newsreader", Georgia, serif';
+    ctx.fillText(item.title, pad, 522);
+
+    // 2-3 line summary
+    ctx.fillStyle = '#2B313A';
+    ctx.font = '400 25px "IBM Plex Sans", system-ui, sans-serif';
+    drawWrappedLines(ctx, item.summary || '', pad, 588, cw, 35, 3);
+
+    // Dashed rule above buttons
+    ctx.save();
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(pad, H - 148);
+    ctx.lineTo(W - pad, H - 148);
+    ctx.stroke();
+    ctx.restore();
+
+    // Open ↗ UV Pill Button
+    roundRectPath(ctx, openRectPx.x0, openRectPx.y0, openRectPx.x1 - openRectPx.x0, openRectPx.y1 - openRectPx.y0, 12);
+    ctx.fillStyle = '#181A1F';
+    ctx.fill();
+    ctx.fillStyle = '#F4ECD8';
+    ctx.font = '600 25px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Open ↗', (openRectPx.x0 + openRectPx.x1) / 2, (openRectPx.y0 + openRectPx.y1) / 2);
+
+    // GitHub UV Pill Button
+    if (item.repoUrl) {
+      roundRectPath(ctx, repoRectPx.x0, repoRectPx.y0, repoRectPx.x1 - repoRectPx.x0, repoRectPx.y1 - repoRectPx.y0, 12);
+      ctx.fillStyle = 'rgba(251, 247, 238, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(24, 26, 31, 0.56)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#181A1F';
+      ctx.font = '600 24px "IBM Plex Sans", system-ui, sans-serif';
+      ctx.fillText('GitHub', (repoRectPx.x0 + repoRectPx.x1) / 2, (repoRectPx.y0 + repoRectPx.y1) / 2);
+    }
+
+    tex.needsUpdate = true;
+  }
+
+  return {
+    tex,
+    paint,
+    openUv: pxToUv(openRectPx),
+    repoUv: pxToUv(repoRectPx),
+  };
 }
 
-function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.085) {
+function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.11) {
   const hw = w / 2;
   const hh = h / 2;
   const r = Math.min(radius, hw * 0.4, hh * 0.4);
@@ -523,8 +838,8 @@ function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.085) {
   shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
   shape.closePath();
 
-  const bevelThickness = 0.005;
-  const bevelSize = 0.007;
+  const bevelThickness = 0.006;
+  const bevelSize = 0.009;
   const coreDepth = Math.max(0.01, totalDepth - bevelThickness * 2);
 
   const geo = new THREE.ExtrudeGeometry(shape, {
@@ -536,7 +851,6 @@ function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.085) {
     curveSegments: 8,
   });
 
-  // Normalize UVs cleanly to [0, 1] across the board face
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
@@ -546,9 +860,7 @@ function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.085) {
   }
   uv.needsUpdate = true;
 
-  // Rotate flat onto XZ plane: shape +Y -> world -Z, extrusion +Z -> world +Y
   geo.rotateX(-Math.PI / 2);
-  // Shift vertically so bottom bevel sits cleanly at y = 0 and top bevel at y = totalDepth
   geo.translate(0, bevelThickness, 0);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -560,27 +872,37 @@ function createRoundedBoardGeometry(THREE, w, h, totalDepth, radius = 0.085) {
 // =============================================================================
 
 export function createAct4Props3D(THREE, opts = {}) {
+  const maxAniso = Math.min(8, opts.renderer?.capabilities?.getMaxAnisotropy?.() || 8);
   const isReducedMotion = typeof opts.isReducedMotion === 'function' ? opts.isReducedMotion : () => false;
   const onWadClick = typeof opts.onWadClick === 'function' ? opts.onWadClick : null;
+  const onDraftAction = typeof opts.onDraftAction === 'function' ? opts.onDraftAction : null;
+  const onPaperAction = typeof opts.onPaperAction === 'function' ? opts.onPaperAction : null;
+  const onStackChange = typeof opts.onStackChange === 'function' ? opts.onStackChange : null;
   const onDirty = typeof opts.onDirty === 'function' ? opts.onDirty : null;
 
-  const draftsList = Array.isArray(opts.drafts) && opts.drafts.length >= 4
-    ? opts.drafts.slice(0, 4)
-    : DEFAULT_DRAFTS;
+  const draftsList = (Array.isArray(opts.drafts) && opts.drafts.length >= 4
+    ? opts.drafts
+    : SCRAPBOOK_DRAFTS).slice(0, 4);
+
+  const clippingsSource = (Array.isArray(opts.clippings) && opts.clippings.length >= 4
+    ? opts.clippings
+    : EXPERIMENT_CLIPPINGS
+  ).filter((c) => c && c.id !== 'explore-crt').slice(0, 4);
 
   let wadsZone = {
-    cx: opts.wadsZone?.cx ?? 4.25,
-    cz: opts.wadsZone?.cz ?? 4.10,
-    halfW: opts.wadsZone?.halfW ?? 0.95,
-    halfH: opts.wadsZone?.halfH ?? 0.88,
+    cx: opts.wadsZone?.cx ?? DEFAULT_WADS_ZONE.cx,
+    cz: opts.wadsZone?.cz ?? DEFAULT_WADS_ZONE.cz,
+    halfX: Math.max(0.72, opts.wadsZone?.halfX ?? opts.wadsZone?.halfH ?? DEFAULT_WADS_ZONE.halfX),
+    halfZ: Math.max(0.68, opts.wadsZone?.halfZ ?? opts.wadsZone?.halfW ?? DEFAULT_WADS_ZONE.halfZ),
   };
 
   let clipboardPos = {
-    x: opts.clipboardPos?.x ?? 6.18,
-    z: opts.clipboardPos?.z ?? 4.10,
-    rotY: opts.clipboardPos?.rotY ?? -0.03,
+    x: opts.clipboardPos?.x ?? DEFAULT_CLIPBOARD_POS.x,
+    z: opts.clipboardPos?.z ?? DEFAULT_CLIPBOARD_POS.z,
+    rotY: opts.clipboardPos?.rotY ?? DEFAULT_CLIPBOARD_POS.rotY,
   };
 
+  let disposed = false;
   const ownedTextures = [];
   let radialShadowTex = opts.radialShadowTex;
   if (!radialShadowTex) {
@@ -597,7 +919,7 @@ export function createAct4Props3D(THREE, opts = {}) {
   root.name = 'station-04-act4-props';
 
   // ---------------------------------------------------------------------------
-  // 1. 4 Real 3D Crumpled Paper Wads (Left Side, inside wadsZone)
+  // 1. 4 Real 3D Crumpled Paper Wads (Around (-1.25, +2.18))
   // ---------------------------------------------------------------------------
   const wadsGroup = new THREE.Group();
   wadsGroup.name = 'act4-crumpled-wads';
@@ -608,7 +930,7 @@ export function createAct4Props3D(THREE, opts = {}) {
   const baseShakeAmps = [2.6, 3.1, 2.8, 3.3];
 
   for (let i = 0; i < 4; i++) {
-    const draft = draftsList[i] || DEFAULT_DRAFTS[i];
+    const draft = draftsList[i];
     const tex = createWadPaperTexture(THREE, i);
     ownedTextures.push(tex);
 
@@ -621,12 +943,11 @@ export function createAct4Props3D(THREE, opts = {}) {
     const geo = createDisplacedWadGeometry(THREE, i);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = `crumpled-wad-${draft.id}`;
-    mesh.userData = { propId: 'scrapbook', wadId: draft.id, wadIndex: i };
+    mesh.userData = { propId: 'scrapbook', part: 'wad', wadId: draft.id, wadIndex: i };
 
     const holder = new THREE.Group();
     holder.name = `wad-holder-${i}`;
 
-    // Soft baked radial shadow decal underneath wad (does NOT spin with rolling mesh!)
     const shMat = new THREE.MeshBasicMaterial({
       map: radialShadowTex,
       transparent: true,
@@ -639,7 +960,6 @@ export function createAct4Props3D(THREE, opts = {}) {
     shadowMesh.renderOrder = 1;
     holder.add(shadowMesh);
 
-    // Separate shakeGroup (transient quiver + lift Y) from mesh (accumulated rolling quaternion)
     const shakeGroup = new THREE.Group();
     shakeGroup.position.set(0, WAD_REST_Y, 0);
     shakeGroup.add(mesh);
@@ -648,13 +968,13 @@ export function createAct4Props3D(THREE, opts = {}) {
 
     const initX = clamp(
       wadsZone.cx + DEFAULT_WAD_OFFSETS[i].dx,
-      wadsZone.cx - Math.max(0.1, wadsZone.halfW - WAD_RADIUS),
-      wadsZone.cx + Math.max(0.1, wadsZone.halfW - WAD_RADIUS)
+      wadsZone.cx - Math.max(0.1, wadsZone.halfX - WAD_RADIUS),
+      wadsZone.cx + Math.max(0.1, wadsZone.halfX - WAD_RADIUS)
     );
     const initZ = clamp(
       wadsZone.cz + DEFAULT_WAD_OFFSETS[i].dz,
-      wadsZone.cz - Math.max(0.1, wadsZone.halfH - WAD_RADIUS),
-      wadsZone.cz + Math.max(0.1, wadsZone.halfH - WAD_RADIUS)
+      wadsZone.cz - Math.max(0.1, wadsZone.halfZ - WAD_RADIUS),
+      wadsZone.cz + Math.max(0.1, wadsZone.halfZ - WAD_RADIUS)
     );
 
     const initQuat = new THREE.Quaternion().setFromEuler(
@@ -687,7 +1007,7 @@ export function createAct4Props3D(THREE, opts = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Real 3D Unfolding Creased Paper Sheet (Over wadsZone)
+  // 2. Pre-Printed Unfolding 3D Creased Paper Sheet (1024x1240, ZERO Pop!)
   // ---------------------------------------------------------------------------
   const unfoldedGroup = new THREE.Group();
   unfoldedGroup.name = 'act4-unfolded-creased-sheet';
@@ -710,29 +1030,52 @@ export function createAct4Props3D(THREE, opts = {}) {
   unfoldedShadowMesh.renderOrder = 3;
   unfoldedGroup.add(unfoldedShadowMesh);
 
-  // Flat-on-table sheet pivot: local +X right, local +Y screen UP (-Z world), local +Z UP (+Y world)
   const sheetPivot = new THREE.Group();
   sheetPivot.rotation.x = -Math.PI / 2;
   unfoldedGroup.add(sheetPivot);
 
-  const blankSheetTex = createUnfoldedBlankPaperTexture(THREE);
-  ownedTextures.push(blankSheetTex);
+  const sheetBundle = createUnfoldedSheetCanvasBundle(THREE, maxAniso);
+  ownedTextures.push(sheetBundle.tex);
+
+  // Preload draft images (Audiary capture) off-path
+  const loadedDraftImgs = {};
+  let paintedWadId = null;
+
+  draftsList.forEach((d) => {
+    if (!d.image) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (disposed) return;
+      loadedDraftImgs[d.id] = img;
+      if (paintedWadId === d.id) {
+        sheetBundle.paintDraft(d, img);
+        onDirty?.();
+      }
+    };
+    img.src = d.image;
+  });
 
   const sheetGeo = createUnfoldedCreasedSheetGeometry(THREE);
-  const sheetMat = new THREE.MeshBasicMaterial({
-    map: blankSheetTex,
+  const sheetMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: sheetBundle.tex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: sheetBundle.tex,
+    emissiveIntensity: 0.30,
     vertexColors: true,
-    toneMapped: false,
+    roughness: 0.90,
+    metalness: 0.0,
     side: THREE.DoubleSide,
   });
   const sheetMesh = new THREE.Mesh(sheetGeo, sheetMat);
   sheetMesh.name = 'act4-unfolded-sheet-mesh';
-  sheetMesh.renderOrder = 4;
+  sheetMesh.userData = { propId: 'scrapbook', part: 'unfolded-sheet' };
+  sheetMesh.renderOrder = 5;
   sheetPivot.add(sheetMesh);
 
-  // [TL, TR, BR, BL] corners strictly inset 0.07 from edges so 3D crumpled paper border stays visible
-  const uHalfW = SHEET_W / 2 - SHEET_INSET;
-  const uHalfH = SHEET_H / 2 - SHEET_INSET;
+  const uHalfW = SHEET_W / 2 - 0.04;
+  const uHalfH = SHEET_H / 2 - 0.04;
   const uTL = new THREE.Object3D();
   const uTR = new THREE.Object3D();
   const uBR = new THREE.Object3D();
@@ -745,7 +1088,8 @@ export function createAct4Props3D(THREE, opts = {}) {
   const unfoldedSheetCorners = [uTL, uTR, uBR, uBL];
 
   // ---------------------------------------------------------------------------
-  // 3. Real 3D Wooden Clipboard + Brushed Steel Spring-Clamp Clip (Right Side)
+  // 3. BIG Empty 3D Wooden Clipboard + Uncovered Steel Spring Clamp
+  //    + 4 Separate Draggable, Peel-Lifting, 3D Z-Stackable Taped Papers
   // ---------------------------------------------------------------------------
   const clipboardGroup = new THREE.Group();
   clipboardGroup.name = 'act4-wooden-clipboard';
@@ -757,65 +1101,33 @@ export function createAct4Props3D(THREE, opts = {}) {
     map: contactShadowTex,
     color: 0x090604,
     transparent: true,
-    opacity: 0.76,
+    opacity: 0.78,
     depthWrite: false,
   });
   const clipShadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(BOARD_W + 0.30, BOARD_H + 0.30),
+    new THREE.PlaneGeometry(BOARD_W + 0.36, BOARD_H + 0.36),
     clipShadowMat
   );
   clipShadowMesh.rotation.x = -Math.PI / 2;
-  clipShadowMesh.position.set(0.022, 0.002, 0.026);
-  clipShadowMesh.renderOrder = 1;
+  clipShadowMesh.position.set(0.03, 0.002, 0.035);
+  clipShadowMesh.renderOrder = 0;
   clipboardGroup.add(clipShadowMesh);
 
-  const boardWoodTex = createClipboardWoodTexture(THREE);
+  const boardWoodTex = createClipboardWoodTexture(THREE, maxAniso);
   ownedTextures.push(boardWoodTex);
   const boardWoodMat = new THREE.MeshStandardMaterial({
     map: boardWoodTex,
     roughness: 0.62,
     metalness: 0.04,
   });
-  const boardGeo = createRoundedBoardGeometry(THREE, BOARD_W, BOARD_H, BOARD_DEPTH, 0.085);
+  const boardGeo = createRoundedBoardGeometry(THREE, BOARD_W, BOARD_H, BOARD_DEPTH, 0.11);
   const boardMesh = new THREE.Mesh(boardGeo, boardWoodMat);
   boardMesh.name = 'clipboard-wood-board';
-  boardMesh.userData = { propId: 'scrapbook', part: 'clipboard' };
+  boardMesh.userData = { propId: 'scrapbook', part: 'clipboard-board' };
+  boardMesh.renderOrder = 1;
   clipboardGroup.add(boardMesh);
 
-  // Stacked slightly askew unprinted paper sheets clipped under the metal clamp (y = 0.052..0.068)
-  const underSheetMat1 = new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.92, metalness: 0.0 });
-  const underSheetMat2 = new THREE.MeshStandardMaterial({ color: 0xf0eadb, roughness: 0.91, metalness: 0.0 });
-  const topEdgeMat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.92, metalness: 0.0 });
-
-  const sheetStack1 = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.006, 1.84), underSheetMat1);
-  sheetStack1.position.set(0.015, 0.050, 0.105);
-  sheetStack1.rotation.y = 0.022;
-  clipboardGroup.add(sheetStack1);
-
-  const sheetStack2 = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.006, 1.84), underSheetMat2);
-  sheetStack2.position.set(-0.011, 0.057, 0.102);
-  sheetStack2.rotation.y = -0.015;
-  clipboardGroup.add(sheetStack2);
-
-  const sheetStackTopBody = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.006, 1.84), topEdgeMat);
-  sheetStackTopBody.position.set(0, 0.0635, 0.10);
-  clipboardGroup.add(sheetStackTopBody);
-
-  // Unprinted blank warm cream top sheet face (#f8f5ec, toneMapped: false -> zero double-text!)
-  const clipPaperTex = createClipboardBlankPaperTexture(THREE);
-  ownedTextures.push(clipPaperTex);
-  const clipPaperMat = new THREE.MeshBasicMaterial({
-    map: clipPaperTex,
-    toneMapped: false,
-  });
-  const clipTopPaperFace = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.84), clipPaperMat);
-  clipTopPaperFace.rotation.x = -Math.PI / 2;
-  clipTopPaperFace.position.set(0, 0.0675, 0.10);
-  clipTopPaperFace.name = 'clipboard-blank-top-sheet';
-  clipTopPaperFace.userData = { propId: 'scrapbook', part: 'clipboard' };
-  clipboardGroup.add(clipTopPaperFace);
-
-  // Detailed 100% real 3D Brushed Steel Spring-Clamp Clip (z_local around -0.99 to -0.665)
+  // Uncovered 3D Brushed Steel Spring-Clamp Clip at Top Center (empty bare wood beneath!)
   const steelTex = createBrushedSteelTexture(THREE);
   ownedTextures.push(steelTex);
   const steelMat = new THREE.MeshStandardMaterial({
@@ -839,107 +1151,234 @@ export function createAct4Props3D(THREE, opts = {}) {
   clipHardware.name = 'clipboard-steel-spring-clamp';
   clipboardGroup.add(clipHardware);
 
-  // Steel base plate mounted onto wooden board
-  const clipBasePlate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.018, 0.20), steelMat);
-  clipBasePlate.position.set(0, 0.055, -0.84);
-  clipBasePlate.userData = { propId: 'scrapbook', part: 'clipboard' };
+  const clipBasePlate = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.022, 0.26), steelMat);
+  clipBasePlate.position.set(0, BOARD_DEPTH + 0.010, -1.28);
+  clipBasePlate.userData = { propId: 'scrapbook', part: 'clipboard-clamp' };
   clipHardware.add(clipBasePlate);
 
-  // Left & right domed steel rivets on base plate
-  const rivetGeo = new THREE.CylinderGeometry(0.022, 0.026, 0.016, 14);
-  for (const sx of [-0.24, 0.24]) {
+  const rivetGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.020, 14);
+  for (const sx of [-0.34, 0.34]) {
     const rivet = new THREE.Mesh(rivetGeo, steelDarkMat);
-    rivet.position.set(sx, 0.068, -0.84);
+    rivet.position.set(sx, BOARD_DEPTH + 0.024, -1.28);
     clipHardware.add(rivet);
   }
 
-  // Hanging wire loop behind base plate
-  const hangLoop = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 10, 22, Math.PI), steelMat);
+  const hangLoop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 10, 22, Math.PI), steelMat);
   hangLoop.rotation.x = -Math.PI / 2;
-  hangLoop.position.set(0, 0.058, -0.92);
+  hangLoop.position.set(0, BOARD_DEPTH + 0.012, -1.39);
   clipHardware.add(hangLoop);
 
-  // Riveted horizontal hinge barrel + torsion spring collars
-  const hingeBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 16), steelMat);
+  const hingeBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.74, 16), steelMat);
   hingeBarrel.rotation.z = Math.PI / 2;
-  hingeBarrel.position.set(0, 0.084, -0.78);
+  hingeBarrel.position.set(0, BOARD_DEPTH + 0.042, -1.21);
   clipHardware.add(hingeBarrel);
 
-  const springCollarGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.07, 14);
+  const springCollarGeo = new THREE.CylinderGeometry(0.040, 0.040, 0.09, 14);
   springCollarGeo.rotateZ(Math.PI / 2);
-  for (const sx of [-0.14, 0.14]) {
+  for (const sx of [-0.18, 0.18]) {
     const collar = new THREE.Mesh(springCollarGeo, steelDarkMat);
-    collar.position.set(sx, 0.084, -0.78);
+    collar.position.set(sx, BOARD_DEPTH + 0.042, -1.21);
     clipHardware.add(collar);
   }
 
-  // Arched upper thumb lever + side cheeks
-  const thumbLever = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.012, 0.15), steelMat);
-  thumbLever.position.set(0, 0.098, -0.875);
+  const thumbLever = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.016, 0.20), steelMat);
+  thumbLever.position.set(0, BOARD_DEPTH + 0.062, -1.33);
   thumbLever.rotation.x = -0.22;
   clipHardware.add(thumbLever);
 
-  const leverNeck = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.014, 0.11), steelMat);
-  leverNeck.position.set(0, 0.089, -0.76);
+  const leverNeck = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.018, 0.15), steelMat);
+  leverNeck.position.set(0, BOARD_DEPTH + 0.048, -1.18);
   leverNeck.rotation.x = 0.18;
   clipHardware.add(leverNeck);
 
-  // Wide lower clamping jaw pressing cleanly onto top paper sheet (front edge strictly at z = -0.665)
-  const clampJaw = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.015, 0.095), steelMat);
-  clampJaw.position.set(0, 0.076, -0.715);
+  const clampJaw = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.018, 0.12), steelMat);
+  clampJaw.position.set(0, BOARD_DEPTH + 0.034, -1.12);
   clampJaw.rotation.x = 0.09;
-  clampJaw.userData = { propId: 'scrapbook', part: 'clipboard' };
+  clampJaw.userData = { propId: 'scrapbook', part: 'clipboard-clamp' };
   clipHardware.add(clampJaw);
 
-  // Crisp rubberized front pinch edge at z = -0.672..-0.665
-  const clampLip = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.010, 0.014), rubberGripMat);
-  clampLip.position.set(0, 0.072, CLIP_BOTTOM_LOCAL_Z - 0.007);
+  const clampLip = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.012, 0.018), rubberGripMat);
+  clampLip.position.set(0, BOARD_DEPTH + 0.028, CLIP_BOTTOM_LOCAL_Z);
   clipHardware.add(clampLip);
 
-  // Exact world-Z measurement anchor for bottom edge of 3D metal clip
   const clipBottomMarker = new THREE.Object3D();
-  clipBottomMarker.position.set(0, 0.072, CLIP_BOTTOM_LOCAL_Z);
+  clipBottomMarker.position.set(0, BOARD_DEPTH + 0.028, CLIP_BOTTOM_LOCAL_Z);
   clipboardGroup.add(clipBottomMarker);
 
-  // [TL, TR, BR, BL] clipboardSheetCorners strictly BELOW 3D metal clip (z_local -0.61 to +0.96)
-  const cTL = new THREE.Object3D();
-  const cTR = new THREE.Object3D();
-  const cBR = new THREE.Object3D();
-  const cBL = new THREE.Object3D();
-  cTL.position.set(-CLIP_SHEET_HALF_W, 0.070, CLIP_SHEET_TOP_LOCAL_Z);
-  cTR.position.set(CLIP_SHEET_HALF_W, 0.070, CLIP_SHEET_TOP_LOCAL_Z);
-  cBR.position.set(CLIP_SHEET_HALF_W, 0.070, CLIP_SHEET_BOTTOM_LOCAL_Z);
-  cBL.position.set(-CLIP_SHEET_HALF_W, 0.070, CLIP_SHEET_BOTTOM_LOCAL_Z);
-  clipboardGroup.add(cTL, cTR, cBR, cBL);
-  const clipboardSheetCorners = [cTL, cTR, cBR, cBL];
+  // ---- Build 4 Separate Taped Experiment Papers ----
+  const tapeTex = createMaskingTapeTexture(THREE);
+  ownedTextures.push(tapeTex);
 
-  const clipboardClickMeshes = [boardMesh, clipTopPaperFace, clipBasePlate, clampJaw];
+  const tapeMat = new THREE.MeshStandardMaterial({
+    color: 0xe5d6b2,
+    map: tapeTex,
+    transparent: true,
+    opacity: 0.86,
+    roughness: 0.90,
+    metalness: 0.0,
+    depthWrite: true,
+  });
+
+  const paperEdgeMat = new THREE.MeshStandardMaterial({
+    color: 0xeae2d0,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+
+  const cardGeo = new THREE.BoxGeometry(PAPER_W, PAPER_THICK, PAPER_H);
+  const tapeGeo = new THREE.BoxGeometry(0.28, 0.0024, 0.076);
+  const paperShadowGeo = new THREE.PlaneGeometry(PAPER_W + 0.18, PAPER_H + 0.18);
+
+  const tapedPapers = [];
+  const tapedPaperCardMeshes = [];
+  const loadedClipImgs = {};
+
+  clippingsSource.forEach((item, idx) => {
+    const home = HOME_PAPER_LAYOUT[idx] || HOME_PAPER_LAYOUT[0];
+    const paperGroup = new THREE.Group();
+    paperGroup.name = `taped-paper-${item.id}`;
+    clipboardGroup.add(paperGroup);
+
+    const pShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      color: 0x090604,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const pShadowMesh = new THREE.Mesh(paperShadowGeo, pShadowMat);
+    pShadowMesh.rotation.x = -Math.PI / 2;
+    pShadowMesh.position.set(0.014, -0.005, 0.018);
+    paperGroup.add(pShadowMesh);
+
+    const bundle = createTapedPaperCanvasBundle(THREE, item, idx, maxAniso);
+    ownedTextures.push(bundle.tex);
+    bundle.paint(null, false);
+
+    const topFaceMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: bundle.tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: bundle.tex,
+      emissiveIntensity: 0.28,
+      roughness: 0.90,
+      metalness: 0.0,
+    });
+
+    const cardMesh = new THREE.Mesh(cardGeo, [
+      paperEdgeMat,
+      paperEdgeMat,
+      topFaceMat, // +Y face
+      paperEdgeMat,
+      paperEdgeMat,
+      paperEdgeMat,
+    ]);
+    cardMesh.name = `taped-paper-card-${item.id}`;
+    cardMesh.userData = { propId: 'scrapbook', part: 'taped-paper', paperId: item.id, paperIndex: idx };
+    paperGroup.add(cardMesh);
+
+    // 2 Real 3D Semi-Translucent Masking-Tape Corner Strips
+    const tapeLeft = new THREE.Mesh(tapeGeo, tapeMat);
+    tapeLeft.position.set(-PAPER_W * 0.34, PAPER_THICK * 0.5 + 0.0018, -PAPER_H * 0.502);
+    tapeLeft.rotation.y = 0.36;
+    tapeLeft.userData = { propId: 'scrapbook', part: 'taped-paper', paperId: item.id, paperIndex: idx };
+
+    const tapeRight = new THREE.Mesh(tapeGeo, tapeMat);
+    tapeRight.position.set(PAPER_W * 0.34, PAPER_THICK * 0.5 + 0.0018, -PAPER_H * 0.502);
+    tapeRight.rotation.y = -0.34;
+    tapeRight.userData = { propId: 'scrapbook', part: 'taped-paper', paperId: item.id, paperIndex: idx };
+
+    paperGroup.add(tapeLeft, tapeRight);
+
+    if (item.image) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (disposed) return;
+        loadedClipImgs[item.id] = img;
+        bundle.paint(img, false);
+        onDirty?.();
+      };
+      img.src = item.image;
+    }
+
+    tapedPapers.push({
+      id: item.id,
+      index: idx,
+      item,
+      group: paperGroup,
+      cardMesh,
+      shadowMesh: pShadowMesh,
+      shadowMat: pShadowMat,
+      tapeLeft,
+      tapeRight,
+      bundle,
+      x: home.x,
+      z: home.z,
+      rotY: home.rotY,
+      targetX: home.x,
+      targetZ: home.z,
+      targetRotY: home.rotY,
+      homeX: home.x,
+      homeZ: home.z,
+      homeRotY: home.rotY,
+      stackRank: idx,
+      lift: 0,
+      liftTarget: 0,
+      hop: 0,
+      tiltX: 0,
+      tiltZ: 0,
+      targetTiltX: 0,
+      targetTiltZ: 0,
+    });
+    tapedPaperCardMeshes.push(cardMesh, tapeLeft, tapeRight);
+  });
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    document.fonts.ready
+      .then(() => {
+        if (disposed) return;
+        tapedPapers.forEach((p) => p.bundle.paint(loadedClipImgs[p.id] || null, false));
+        if (paintedWadId) {
+          const d = draftsList.find((item) => item.id === paintedWadId);
+          if (d) sheetBundle.paintDraft(d, loadedDraftImgs[d.id] || null);
+        }
+        onDirty?.();
+      })
+      .catch(() => {});
+  }
+
+  const clipboardClickMeshes = [boardMesh, clipBasePlate, clampJaw, ...tapedPaperCardMeshes];
 
   // ---------------------------------------------------------------------------
-  // State: Dragging, Physics, Quiver Bursts & Unfolding Sheet
+  // State: Wads Physics + Taped Paper Drag/Stack + Unfolding Sheet
   // ---------------------------------------------------------------------------
   const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TABLE_Y);
+  const boardTopPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TABLE_Y + BOARD_DEPTH));
   const rayHitPt = new THREE.Vector3();
+  const localPt = new THREE.Vector3();
   const rollAxis = new THREE.Vector3();
   const rollDeltaQuat = new THREE.Quaternion();
   const tmpWorldPosA = new THREE.Vector3();
   const tmpWorldPosB = new THREE.Vector3();
 
-  let dragState = null;
-  let userSettledInAct4 = false; // Allows 0 FPS idle sleep in Act 4 after user drags & wads settle
+  let wadDragState = null;
+  let paperDragState = null;
+  let tidying = false;
+  let userSettledInAct4 = false;
   let quiverBurstRemaining = 0;
   let quiverBurstElapsed = 0;
 
-  let unfoldedWadId = null; // Public open wad ID (null when closed or closing)
-  let animWadId = null; // Tracks wad source position during open & refold transitions
+  let unfoldedWadId = null;
+  let animWadId = null;
   let unfoldProgress = 0;
   let unfoldTarget = 0;
   let unfoldOriginX = wadsZone.cx;
   let unfoldOriginZ = wadsZone.cz;
 
   function getZoneBounds() {
-    const safeX = Math.max(0.1, wadsZone.halfW - WAD_RADIUS);
-    const safeZ = Math.max(0.1, wadsZone.halfH - WAD_RADIUS);
+    const safeX = Math.max(0.1, wadsZone.halfX - WAD_RADIUS);
+    const safeZ = Math.max(0.1, wadsZone.halfZ - WAD_RADIUS);
     return {
       minX: wadsZone.cx - safeX,
       maxX: wadsZone.cx + safeX,
@@ -951,7 +1390,6 @@ export function createAct4Props3D(THREE, opts = {}) {
   function applyRollForDelta(wad, dx, dz) {
     const dist = Math.hypot(dx, dz);
     if (dist < 1e-5) return;
-    // axis = cross(UP(0,1,0), dir(dx, 0, dz)) = (dz/dist, 0, -dx/dist)
     rollAxis.set(dz / dist, 0, -dx / dist);
     const angle = dist / WAD_RADIUS;
     rollDeltaQuat.setFromAxisAngle(rollAxis, angle);
@@ -974,6 +1412,19 @@ export function createAct4Props3D(THREE, opts = {}) {
     } else if (wad.z > b.maxZ) {
       wad.z = b.maxZ;
       if (bounceFactor > 0 && wad.vz > 0) wad.vz = -wad.vz * bounceFactor;
+    }
+
+    // Soft keep-out from opened Book top-right corner (-2.07, +1.99) + bookmark tab
+    const dX = wad.x - (-2.55);
+    const dZ = wad.z - (-0.35);
+    const bookCos = 0.92388;
+    const bookSin = 0.38268;
+    const u = dX * (-bookSin) + dZ * bookCos;
+    const v = dX * bookCos + dZ * bookSin;
+    if (u < 2.15 && v < 1.66) {
+      const push = 1.66 - v;
+      wad.x += bookCos * push;
+      wad.z += bookSin * push;
     }
   }
 
@@ -1052,27 +1503,79 @@ export function createAct4Props3D(THREE, opts = {}) {
     return bumped;
   }
 
+  function promotePaperToTop(paperIdx) {
+    const target = tapedPapers[paperIdx];
+    if (!target) return;
+    const prevRank = target.stackRank;
+    if (prevRank < 3) {
+      tapedPapers.forEach((p) => {
+        if (p !== target && p.stackRank > prevRank) {
+          p.stackRank -= 1;
+        }
+      });
+      target.stackRank = 3;
+    }
+    onStackChange?.(tapedPapers.map((p) => ({ id: p.id, stackRank: p.stackRank })));
+  }
+
+  function clampPaperToBoard(x, z) {
+    const maxX = BOARD_W * 0.5 - PAPER_W * 0.5 + PAPER_OVERHANG;
+    const minZ = -0.48; // Keep cleanly below uncovered steel spring clamp (-1.06)
+    const maxZ = BOARD_H * 0.5 - PAPER_H * 0.5 + PAPER_OVERHANG;
+    return {
+      x: clamp(x, -maxX, maxX),
+      z: clamp(z, minZ, maxZ),
+    };
+  }
+
+  function syncTapedPaperVisuals() {
+    for (let i = 0; i < tapedPapers.length; i++) {
+      const p = tapedPapers[i];
+      const baseLocalY = BOARD_TOP_Y_LOCAL + PAPER_BASE_OFFSET_Y + p.stackRank * PAPER_STACK_STEP_Y;
+      const curY = baseLocalY + p.lift * PAPER_DRAG_LIFT_Y + p.hop * 0.04;
+
+      p.group.position.set(p.x, curY, p.z);
+      p.group.rotation.set(p.tiltX, p.rotY, p.tiltZ);
+
+      // Shadow sits at -0.005 below paper, softens & offsets when peeled up
+      p.shadowMesh.position.set(0.014 + p.lift * 0.055, -0.005, 0.018 + p.lift * 0.068);
+      const sScale = 1 + p.lift * 0.09;
+      p.shadowMesh.scale.set(sScale, sScale, 1);
+      p.shadowMat.opacity = lerp(0.42, 0.22, p.lift);
+
+      // Strict per-rank render order so cast paper shadows always blend cleanly onto lower papers
+      const rankOrder = 10 + p.stackRank * 4;
+      p.shadowMesh.renderOrder = rankOrder;
+      p.cardMesh.renderOrder = rankOrder + 1;
+      p.tapeLeft.renderOrder = rankOrder + 2;
+      p.tapeRight.renderOrder = rankOrder + 2;
+    }
+  }
+
   function applyUnfoldedSheetPose() {
     const p = clamp01(unfoldProgress);
     const visible = p > 0.005;
     unfoldedGroup.visible = visible;
 
     const e = easeOutCubic(p);
+    const liftE = Math.min(1, e * 1.6);
     const sx = lerp(0.20, 1.0, e);
     const sy = lerp(0.20, 1.0, e);
-    const sz = lerp(2.2, 1.0, e); // Smoothly flattens crease exaggeration as it unfolds
+    const sz = lerp(1.55, 1.0, e);
 
+    const openCenterX = Math.max(wadsZone.cx + 0.20, -1.04);
+    const openCenterZ = wadsZone.cz + 0.04;
     unfoldedGroup.position.set(
-      lerp(unfoldOriginX, wadsZone.cx, e),
-      lerp(TABLE_Y + WAD_REST_Y, SHEET_REST_Y, e),
-      lerp(unfoldOriginZ, wadsZone.cz, e)
+      lerp(unfoldOriginX, openCenterX, e),
+      lerp(TABLE_Y + WAD_REST_Y + 0.14, SHEET_REST_Y, liftE),
+      lerp(unfoldOriginZ, openCenterZ, e)
     );
-    unfoldedGroup.rotation.y = lerp(0.22, -0.015, e);
+    // Orient upright for camera.up = (+1, 0, 0)
+    unfoldedGroup.rotation.y = -Math.PI / 2 + lerp(0.22, -0.015, e);
     sheetPivot.scale.set(sx, sy, sz);
     unfoldedShadowMesh.scale.set(sx, sy, 1);
     unfoldedShadowMat.opacity = 0.56 * e;
 
-    // Shrink/hide the clicked wad smoothly into the unfolding sheet so it feels like 1 continuous sheet
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
       if (animWadId && w.id === animWadId && p > 0.005) {
@@ -1098,23 +1601,103 @@ export function createAct4Props3D(THREE, opts = {}) {
     }
   }
 
+  function matchUvRect(uv, r) {
+    return Boolean(uv && uv.x >= r.uMin && uv.x <= r.uMax && uv.y >= r.vMin && uv.y <= r.vMax);
+  }
+
+  function triggerPaperButtonAction(paper, action) {
+    if (action === 'open') {
+      if (onPaperAction) {
+        onPaperAction({ id: paper.id, action: 'open', href: paper.item.href });
+      } else if (typeof window !== 'undefined') {
+        window.location.assign(paper.item.href);
+      }
+    } else if (action === 'repo' && paper.item.repoUrl) {
+      if (onPaperAction) {
+        onPaperAction({ id: paper.id, action: 'repo', url: paper.item.repoUrl });
+      } else if (typeof window !== 'undefined') {
+        window.open(paper.item.repoUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+  }
+
+  function triggerDraftButtonAction(draft, action) {
+    if (action === 'refold') {
+      closeWadSheet();
+      onDraftAction?.({ wadId: draft.id, action: 'refold' });
+    } else if (action === 'action') {
+      if (draft.repoUrl) {
+        if (onDraftAction) {
+          onDraftAction({ wadId: draft.id, action: 'repo', url: draft.repoUrl });
+        } else if (typeof window !== 'undefined') {
+          window.open(draft.repoUrl, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        closeWadSheet({ instant: true });
+        onDraftAction?.({ wadId: draft.id, action: 'contact' });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
-  // Public Pointer Drag / Flick / Click Handlers
+  // Pointer Down / Move / Up (Taped Papers Sorted Descending stackRank + Wads)
   // ---------------------------------------------------------------------------
   function onPointerDown(raycaster, clientX, clientY, activeStation) {
     if (activeStation !== 'scrapbook' || unfoldedWadId !== null || unfoldProgress > 0.05) {
-      return { handled: false, isDraggingWad: false };
+      return { handled: false, isDraggingWad: false, isDraggingPaper: false, isDragging: false };
     }
-    if (!raycaster) return { handled: false, isDraggingWad: false };
-
-    const hits = raycaster.intersectObjects(wadClickMeshes, false);
-    if (!hits || hits.length === 0) {
-      return { handled: false, isDraggingWad: false };
+    if (!raycaster) {
+      return { handled: false, isDraggingWad: false, isDraggingPaper: false, isDragging: false };
     }
 
-    const wadIndex = hits[0].object.userData?.wadIndex;
+    // 1. Check 4 separate taped papers sorted strictly by descending stackRank
+    const paperHits = raycaster.intersectObjects(tapedPaperCardMeshes, false);
+    if (paperHits && paperHits.length > 0) {
+      const sorted = [...paperHits].sort((a, b) => {
+        const ra = tapedPapers[a.object.userData?.paperIndex]?.stackRank ?? -1;
+        const rb = tapedPapers[b.object.userData?.paperIndex]?.stackRank ?? -1;
+        return rb - ra;
+      });
+      const topHit = sorted[0];
+      const paperIndex = topHit.object.userData?.paperIndex;
+      if (typeof paperIndex === 'number' && tapedPapers[paperIndex]) {
+        const paper = tapedPapers[paperIndex];
+        clipboardGroup.updateMatrixWorld(true);
+        let grabOffsetX = 0;
+        let grabOffsetZ = 0;
+        if (raycaster.ray.intersectPlane(boardTopPlane, rayHitPt)) {
+          localPt.copy(rayHitPt);
+          clipboardGroup.worldToLocal(localPt);
+          grabOffsetX = paper.x - localPt.x;
+          grabOffsetZ = paper.z - localPt.z;
+        }
+        paperDragState = {
+          paperIndex,
+          downClientX: clientX,
+          downClientY: clientY,
+          lastClientX: clientX,
+          lastClientY: clientY,
+          maxTravelPx: 0,
+          moved: false,
+          grabOffsetX,
+          grabOffsetZ,
+          hitUv: topHit.uv ? topHit.uv.clone() : null,
+          hitObject: topHit.object,
+        };
+        onDirty?.();
+        return { handled: true, isDraggingWad: false, isDraggingPaper: true, isDragging: true };
+      }
+    }
+
+    // 2. Check 4 crumpled wads
+    const wadHits = raycaster.intersectObjects(wadClickMeshes, false);
+    if (!wadHits || wadHits.length === 0) {
+      return { handled: false, isDraggingWad: false, isDraggingPaper: false, isDragging: false };
+    }
+
+    const wadIndex = wadHits[0].object.userData?.wadIndex;
     if (typeof wadIndex !== 'number' || !wads[wadIndex]) {
-      return { handled: false, isDraggingWad: false };
+      return { handled: false, isDraggingWad: false, isDraggingPaper: false, isDragging: false };
     }
 
     const wad = wads[wadIndex];
@@ -1128,7 +1711,7 @@ export function createAct4Props3D(THREE, opts = {}) {
     wad.vx = 0;
     wad.vz = 0;
     const nowMs = performance.now();
-    dragState = {
+    wadDragState = {
       wadIndex,
       grabOffsetX,
       grabOffsetZ,
@@ -1140,46 +1723,87 @@ export function createAct4Props3D(THREE, opts = {}) {
     };
 
     onDirty?.();
-    return { handled: true, isDraggingWad: true };
+    return { handled: true, isDraggingWad: true, isDraggingPaper: false, isDragging: true };
   }
 
   function onPointerMove(raycaster, clientX, clientY) {
-    if (!dragState || !raycaster) return false;
+    if (paperDragState && raycaster) {
+      const paper = tapedPapers[paperDragState.paperIndex];
+      const travel = Math.hypot(clientX - paperDragState.downClientX, clientY - paperDragState.downClientY);
+      if (travel > paperDragState.maxTravelPx) paperDragState.maxTravelPx = travel;
 
-    const wad = wads[dragState.wadIndex];
-    const travel = Math.hypot(clientX - dragState.downClientX, clientY - dragState.downClientY);
-    if (travel > dragState.maxTravelPx) dragState.maxTravelPx = travel;
+      if (!paperDragState.moved && travel >= CLICK_MAX_TRAVEL_PX) {
+        paperDragState.moved = true;
+        tidying = false;
+        promotePaperToTop(paperDragState.paperIndex);
+        paper.liftTarget = 1;
+      }
+
+      if (paperDragState.moved && raycaster.ray.intersectPlane(boardTopPlane, rayHitPt)) {
+        clipboardGroup.updateMatrixWorld(true);
+        localPt.copy(rayHitPt);
+        clipboardGroup.worldToLocal(localPt);
+
+        const clamped = clampPaperToBoard(
+          localPt.x + paperDragState.grabOffsetX,
+          localPt.z + paperDragState.grabOffsetZ
+        );
+        const dx = clamped.x - paper.x;
+        const dz = clamped.z - paper.z;
+
+        paper.x = clamped.x;
+        paper.z = clamped.z;
+        paper.targetX = clamped.x;
+        paper.targetZ = clamped.z;
+        paper.targetTiltX = clamp(dz * 1.1, -0.10, 0.10);
+        paper.targetTiltZ = clamp(-dx * 1.1, -0.10, 0.10);
+        syncTapedPaperVisuals();
+      }
+
+      paperDragState.lastClientX = clientX;
+      paperDragState.lastClientY = clientY;
+      onDirty?.();
+      return true;
+    }
+
+    if (!wadDragState || !raycaster) return false;
+
+    const wad = wads[wadDragState.wadIndex];
+    const travel = Math.hypot(clientX - wadDragState.downClientX, clientY - wadDragState.downClientY);
+    if (travel > wadDragState.maxTravelPx) wadDragState.maxTravelPx = travel;
 
     if (!raycaster.ray.intersectPlane(tablePlane, rayHitPt)) {
       return true;
     }
 
     const b = getZoneBounds();
-    const targetX = clamp(rayHitPt.x + dragState.grabOffsetX, b.minX, b.maxX);
-    const targetZ = clamp(rayHitPt.z + dragState.grabOffsetZ, b.minZ, b.maxZ);
+    const targetX = clamp(rayHitPt.x + wadDragState.grabOffsetX, b.minX, b.maxX);
+    const targetZ = clamp(rayHitPt.z + wadDragState.grabOffsetZ, b.minZ, b.maxZ);
     const dx = targetX - wad.x;
     const dz = targetZ - wad.z;
     const nowMs = performance.now();
 
     wad.x = targetX;
     wad.z = targetZ;
+    clampWadInsideZone(wad, 0);
 
     if (Math.hypot(dx, dz) > 0.0012) {
-      dragState.lastMoveTs = nowMs;
-      dragState.samples.push({ x: wad.x, z: wad.z, t: nowMs });
-      // Retain only recent samples within ~120ms for accurate flick velocity
-      while (dragState.samples.length > 8 || (dragState.samples.length > 2 && nowMs - dragState.samples[0].t > 120)) {
-        dragState.samples.shift();
+      wadDragState.lastMoveTs = nowMs;
+      wadDragState.samples.push({ x: wad.x, z: wad.z, t: nowMs });
+      while (
+        wadDragState.samples.length > 8 ||
+        (wadDragState.samples.length > 2 && nowMs - wadDragState.samples[0].t > 120)
+      ) {
+        wadDragState.samples.shift();
       }
       applyRollForDelta(wad, dx, dz);
     }
 
-    // Estimate live drag velocity for elastic collision impulses
     let dragVx = dx / 0.016;
     let dragVz = dz / 0.016;
-    if (dragState.samples.length >= 2) {
-      const first = dragState.samples[0];
-      const last = dragState.samples[dragState.samples.length - 1];
+    if (wadDragState.samples.length >= 2) {
+      const first = wadDragState.samples[0];
+      const last = wadDragState.samples[wadDragState.samples.length - 1];
       const spanSec = (last.t - first.t) / 1000;
       if (spanSec >= 0.008) {
         dragVx = clamp((last.x - first.x) / spanSec, -8, 8);
@@ -1187,11 +1811,10 @@ export function createAct4Props3D(THREE, opts = {}) {
       }
     }
 
-    // Immediately resolve elastic wad-to-wad collisions as the user pushes into neighbors
-    resolvePairwiseCollisions(dragState.wadIndex, dragVx, dragVz);
+    resolvePairwiseCollisions(wadDragState.wadIndex, dragVx, dragVz);
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
-      if (i !== dragState.wadIndex) {
+      if (i !== wadDragState.wadIndex) {
         applyRollForDelta(w, w.x - w.prevX, w.z - w.prevZ);
       }
       w.prevX = w.x;
@@ -1204,9 +1827,45 @@ export function createAct4Props3D(THREE, opts = {}) {
   }
 
   function onPointerUp(clientX, clientY) {
-    if (!dragState) return false;
-    const state = dragState;
-    dragState = null;
+    if (paperDragState) {
+      const st = paperDragState;
+      paperDragState = null;
+      const paper = tapedPapers[st.paperIndex];
+      const cx = typeof clientX === 'number' ? clientX : st.downClientX;
+      const cy = typeof clientY === 'number' ? clientY : st.downClientY;
+      const travel = Math.max(st.maxTravelPx, Math.hypot(cx - st.downClientX, cy - st.downClientY));
+
+      if (!st.moved && travel < CLICK_MAX_TRAVEL_PX) {
+        // Click (< 7px): check Open ↗ / GitHub UV pills, else promote buried paper (+0.04 micro-hop)
+        if (st.hitObject === paper.cardMesh && st.hitUv) {
+          if (matchUvRect(st.hitUv, paper.bundle.openUv)) {
+            triggerPaperButtonAction(paper, 'open');
+            onDirty?.();
+            return true;
+          }
+          if (paper.item.repoUrl && matchUvRect(st.hitUv, paper.bundle.repoUv)) {
+            triggerPaperButtonAction(paper, 'repo');
+            onDirty?.();
+            return true;
+          }
+        }
+        promotePaperToTop(st.paperIndex);
+        paper.hop = 1.0;
+        syncTapedPaperVisuals();
+        onDirty?.();
+        return true;
+      }
+
+      paper.liftTarget = 0;
+      paper.targetTiltX = 0;
+      paper.targetTiltZ = 0;
+      onDirty?.();
+      return true;
+    }
+
+    if (!wadDragState) return false;
+    const state = wadDragState;
+    wadDragState = null;
 
     const wad = wads[state.wadIndex];
     const cx = typeof clientX === 'number' ? clientX : state.downClientX;
@@ -1223,7 +1882,6 @@ export function createAct4Props3D(THREE, opts = {}) {
 
     userSettledInAct4 = true;
     const nowMs = performance.now();
-    // 80ms stale-flick zeroing guard: holding still > 80ms before releasing produces 0 fling velocity
     if (nowMs - state.lastMoveTs > STALE_FLICK_MS) {
       wad.vx = 0;
       wad.vz = 0;
@@ -1260,14 +1918,37 @@ export function createAct4Props3D(THREE, opts = {}) {
     return true;
   }
 
+  function handleRaycastClick(hit) {
+    if (!hit || !hit.object) return null;
+    if (unfoldedWadId !== null && hit.object === sheetMesh && hit.uv) {
+      const draft = draftsList.find((d) => d.id === unfoldedWadId);
+      if (!draft) return null;
+      if (matchUvRect(hit.uv, sheetBundle.refoldUv)) {
+        triggerDraftButtonAction(draft, 'refold');
+        return { handled: true, type: 'wad-sheet-refold', wadId: draft.id };
+      }
+      if (matchUvRect(hit.uv, sheetBundle.actionUv)) {
+        triggerDraftButtonAction(draft, 'action');
+        return { handled: true, type: 'wad-sheet-action', wadId: draft.id };
+      }
+    }
+    return null;
+  }
+
   // ---------------------------------------------------------------------------
-  // Unfold / Refold Creased 3D Paper Sheet Controls
+  // Unfold / Refold Creased 3D Sheet + Tidy Board
   // ---------------------------------------------------------------------------
   function openWadSheet(wadId, { instant = false } = {}) {
     const match = wads.find((w) => w.id === wadId) || wads[0];
     if (!match) return;
+    const draft = draftsList.find((d) => d.id === match.id) || draftsList[0];
 
-    dragState = null;
+    // Paint the clicked draft's full crisp 1024x1240 CanvasTexture BEFORE unfoldProgress starts (0 -> 1)!
+    paintedWadId = draft.id;
+    sheetBundle.paintDraft(draft, loadedDraftImgs[draft.id] || null);
+
+    wadDragState = null;
+    paperDragState = null;
     unfoldedWadId = match.id;
     animWadId = match.id;
     unfoldOriginX = match.x;
@@ -1306,6 +1987,35 @@ export function createAct4Props3D(THREE, opts = {}) {
     onDirty?.();
   }
 
+  function tidyBoard({ instant = false } = {}) {
+    paperDragState = null;
+    tidying = true;
+    tapedPapers.forEach((p, idx) => {
+      p.stackRank = idx;
+      p.targetX = p.homeX;
+      p.targetZ = p.homeZ;
+      p.targetRotY = p.homeRotY;
+      p.liftTarget = 0;
+      p.targetTiltX = 0;
+      p.targetTiltZ = 0;
+      if (instant || isReducedMotion()) {
+        p.x = p.homeX;
+        p.z = p.homeZ;
+        p.rotY = p.homeRotY;
+        p.lift = 0;
+        p.hop = 0;
+        p.tiltX = 0;
+        p.tiltZ = 0;
+      }
+    });
+    if (instant || isReducedMotion()) {
+      tidying = false;
+    }
+    syncTapedPaperVisuals();
+    onStackChange?.(tapedPapers.map((p) => ({ id: p.id, stackRank: p.stackRank })));
+    onDirty?.();
+  }
+
   function triggerQuiverBurst() {
     if (isReducedMotion()) return;
     quiverBurstRemaining = 0.56;
@@ -1320,8 +2030,8 @@ export function createAct4Props3D(THREE, opts = {}) {
       wadsZone = {
         cx: nextZone.cx ?? wadsZone.cx,
         cz: nextZone.cz ?? wadsZone.cz,
-        halfW: nextZone.halfW ?? wadsZone.halfW,
-        halfH: nextZone.halfH ?? wadsZone.halfH,
+        halfX: Math.max(0.72, nextZone.halfX ?? nextZone.halfH ?? wadsZone.halfX),
+        halfZ: Math.max(0.68, nextZone.halfZ ?? nextZone.halfW ?? wadsZone.halfZ),
       };
       const shiftX = wadsZone.cx - oldCx;
       const shiftZ = wadsZone.cz - oldCz;
@@ -1349,7 +2059,102 @@ export function createAct4Props3D(THREE, opts = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // Frame Update (Returns true while animating/moving/shaking, false -> 0 FPS sleep)
+  // Interactive World Hit-Rects for Invisible Opacity:0 Accessibility Hit-Targets
+  // ---------------------------------------------------------------------------
+  function paperUvToWorldCorners(paper, uv) {
+    paper.group.updateMatrixWorld(true);
+    const yTop = PAPER_THICK * 0.5 + 0.003;
+    const x0 = (uv.uMin - 0.5) * PAPER_W;
+    const x1 = (uv.uMax - 0.5) * PAPER_W;
+    const zTop = (0.5 - uv.vMax) * PAPER_H;
+    const zBot = (0.5 - uv.vMin) * PAPER_H;
+    return [
+      paper.group.localToWorld(new THREE.Vector3(x0, yTop, zTop)),
+      paper.group.localToWorld(new THREE.Vector3(x1, yTop, zTop)),
+      paper.group.localToWorld(new THREE.Vector3(x1, yTop, zBot)),
+      paper.group.localToWorld(new THREE.Vector3(x0, yTop, zBot)),
+    ];
+  }
+
+  function sheetUvToWorldCorners(uv) {
+    sheetMesh.updateMatrixWorld(true);
+    const x0 = (uv.uMin - 0.5) * SHEET_W;
+    const x1 = (uv.uMax - 0.5) * SHEET_W;
+    const y0 = (uv.vMin - 0.5) * SHEET_H;
+    const y1 = (uv.vMax - 0.5) * SHEET_H;
+    return [
+      sheetMesh.localToWorld(new THREE.Vector3(x0, y1, 0.02)),
+      sheetMesh.localToWorld(new THREE.Vector3(x1, y1, 0.02)),
+      sheetMesh.localToWorld(new THREE.Vector3(x1, y0, 0.02)),
+      sheetMesh.localToWorld(new THREE.Vector3(x0, y0, 0.02)),
+    ];
+  }
+
+  function getInteractiveHitRects() {
+    root.updateMatrixWorld(true);
+    const out = [];
+
+    if (unfoldedWadId !== null && unfoldProgress >= 0.85) {
+      const draft = draftsList.find((d) => d.id === unfoldedWadId);
+      if (draft) {
+        out.push({
+          id: 'wad-sheet-refold',
+          kind: 'button',
+          label: `Refold ${draft.title} draft`,
+          corners: sheetUvToWorldCorners(sheetBundle.refoldUv),
+        });
+        out.push({
+          id: 'wad-sheet-action',
+          kind: draft.repoUrl ? 'link' : 'button',
+          href: draft.repoUrl || null,
+          label: draft.repoUrl ? `View ${draft.title} repository` : `Ask about ${draft.title} via Airmail`,
+          corners: sheetUvToWorldCorners(sheetBundle.actionUv),
+        });
+      }
+      return out;
+    }
+
+    wads.forEach((w, idx) => {
+      const draft = draftsList[idx];
+      const r = 0.22;
+      out.push({
+        id: `wad-${w.id}`,
+        kind: 'button',
+        drag3d: true,
+        label: `Unfold draft: ${draft?.title || w.id}`,
+        corners: [
+          new THREE.Vector3(w.x + r, TABLE_Y + WAD_REST_Y, w.z - r),
+          new THREE.Vector3(w.x + r, TABLE_Y + WAD_REST_Y, w.z + r),
+          new THREE.Vector3(w.x - r, TABLE_Y + WAD_REST_Y, w.z + r),
+          new THREE.Vector3(w.x - r, TABLE_Y + WAD_REST_Y, w.z - r),
+        ],
+      });
+    });
+
+    tapedPapers.forEach((p) => {
+      out.push({
+        id: `clip-${p.id}-open`,
+        kind: 'link',
+        href: p.item.href,
+        label: `Open ${p.item.title}`,
+        corners: paperUvToWorldCorners(p, p.bundle.openUv),
+      });
+      if (p.item.repoUrl) {
+        out.push({
+          id: `clip-${p.id}-repo`,
+          kind: 'link',
+          href: p.item.repoUrl,
+          label: `${p.item.title} on GitHub`,
+          corners: paperUvToWorldCorners(p, p.bundle.repoUv),
+        });
+      }
+    });
+
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Frame Update (0 FPS Idle Sleep When Settled)
   // ---------------------------------------------------------------------------
   function update(dt, nowSec, state = {}) {
     const stepDt = Math.min(0.05, Math.max(0.001, Number(dt) || 0.016));
@@ -1358,21 +2163,20 @@ export function createAct4Props3D(THREE, opts = {}) {
     const allowShake = Boolean(state.allowShake);
     const rm = isReducedMotion();
 
-    // Reset post-drag sleep flag whenever visitor returns to Act 3 (Book) so wads invite again
     if (activeStation === 'notebook') {
       userSettledInAct4 = false;
     }
 
     let anyActive = false;
 
-    // 1. Integrate 2D velocities with walnut-table friction damping
+    // 1. Wads velocity integration & damping
     const damp = Math.exp(-FRICTION_RATE * stepDt);
-    const draggedIdx = dragState ? dragState.wadIndex : -1;
-    if (dragState) anyActive = true;
+    const draggedWadIdx = wadDragState ? wadDragState.wadIndex : -1;
+    if (wadDragState || paperDragState) anyActive = true;
 
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
-      if (i === draggedIdx) continue;
+      if (i === draggedWadIdx) continue;
       const speed = Math.hypot(w.vx, w.vz);
       if (speed >= SLEEP_SPEED) {
         w.x += w.vx * stepDt;
@@ -1392,26 +2196,24 @@ export function createAct4Props3D(THREE, opts = {}) {
       }
     }
 
-    // 2. Pairwise 2D elastic circle-to-circle collisions (restitution 0.72)
-    if (resolvePairwiseCollisions(draggedIdx, 0, 0)) {
+    // 2. Pairwise elastic wad collisions
+    if (resolvePairwiseCollisions(draggedWadIdx, 0, 0)) {
       for (let i = 0; i < wads.length; i++) {
         if (Math.hypot(wads[i].vx, wads[i].vz) >= SLEEP_SPEED) anyActive = true;
       }
     }
 
-    // 3. Apply realistic rolling quaternion proportional to displacement
+    // 3. Rolling quaternions
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
       const dx = w.x - w.prevX;
       const dz = w.z - w.prevZ;
-      if (Math.hypot(dx, dz) > 1e-5) {
-        applyRollForDelta(w, dx, dz);
-      }
+      if (Math.hypot(dx, dz) > 1e-5) applyRollForDelta(w, dx, dz);
       w.prevX = w.x;
       w.prevZ = w.z;
     }
 
-    // 4. Smooth lift/drop Y animation + playful staggered quiver / coordinated burst
+    // 4. Wad lift & periodic shake bursts
     let burstActive = false;
     if (quiverBurstRemaining > 0 && !rm) {
       quiverBurstRemaining = Math.max(0, quiverBurstRemaining - stepDt);
@@ -1425,19 +2227,18 @@ export function createAct4Props3D(THREE, opts = {}) {
     const periodicShakeActive =
       !rm &&
       allowShake &&
-      !dragState &&
+      !wadDragState &&
+      !paperDragState &&
       unfoldedWadId === null &&
       unfoldProgress <= 0.005 &&
       !(activeStation === 'scrapbook' && userSettledInAct4);
 
-    if (periodicShakeActive) {
-      anyActive = true;
-    }
+    if (periodicShakeActive) anyActive = true;
 
     const liftRate = 1 - Math.exp(-18 * stepDt);
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
-      const liftTarget = i === draggedIdx ? 1 : 0;
+      const liftTarget = i === draggedWadIdx ? 1 : 0;
       if (Math.abs(w.lift - liftTarget) > 0.003) {
         w.lift = rm ? liftTarget : lerp(w.lift, liftTarget, liftRate);
         if (Math.abs(w.lift - liftTarget) <= 0.003) w.lift = liftTarget;
@@ -1448,8 +2249,7 @@ export function createAct4Props3D(THREE, opts = {}) {
 
       let angleDeg = 0;
       let hopY = 0;
-
-      if (!rm && i !== draggedIdx && w.lift < 0.05 && Math.hypot(w.vx, w.vz) < SLEEP_SPEED) {
+      if (!rm && i !== draggedWadIdx && w.lift < 0.05 && Math.hypot(w.vx, w.vz) < SLEEP_SPEED) {
         if (burstActive) {
           const localT = clamp01((quiverBurstElapsed - i * 0.04) / 0.44);
           if (localT > 0 && localT < 1) {
@@ -1458,7 +2258,6 @@ export function createAct4Props3D(THREE, opts = {}) {
             hopY = Math.abs(Math.sin(localT * Math.PI * 2)) * 0.022 * env;
           }
         } else if (periodicShakeActive) {
-          // Staggered periodic quiver burst (~2.4-3.3 deg every ~2.2s, staggered by 0.55s)
           const cycle = (sec + w.phaseOffset) % 2.2;
           if (cycle < 0.54) {
             const u = cycle / 0.54;
@@ -1475,7 +2274,56 @@ export function createAct4Props3D(THREE, opts = {}) {
       w.shakeGroup.position.y = WAD_REST_Y + w.lift * WAD_LIFT_DELTA + hopY;
     }
 
-    // 5. Unfolded 3D creased paper sheet interpolation
+    // 5. Taped Paper Peel-Lift, Velocity Tilt, Hop & Tidy Glide
+    const glideK = 1 - Math.exp(-14 * stepDt);
+    let anyPaperMoving = false;
+    for (let i = 0; i < tapedPapers.length; i++) {
+      const p = tapedPapers[i];
+      if (Math.abs(p.lift - p.liftTarget) > 0.003) {
+        p.lift = rm ? p.liftTarget : lerp(p.lift, p.liftTarget, liftRate);
+        if (Math.abs(p.lift - p.liftTarget) <= 0.003) p.lift = p.liftTarget;
+        else anyPaperMoving = true;
+      } else {
+        p.lift = p.liftTarget;
+      }
+
+      if (p.hop > 0.004) {
+        p.hop = rm ? 0 : p.hop * Math.exp(-11 * stepDt);
+        if (p.hop <= 0.004) p.hop = 0;
+        else anyPaperMoving = true;
+      } else {
+        p.hop = 0;
+      }
+
+      if (Math.abs(p.tiltX - p.targetTiltX) > 0.002 || Math.abs(p.tiltZ - p.targetTiltZ) > 0.002) {
+        p.tiltX = rm ? p.targetTiltX : lerp(p.tiltX, p.targetTiltX, glideK);
+        p.tiltZ = rm ? p.targetTiltZ : lerp(p.tiltZ, p.targetTiltZ, glideK);
+        if (Math.abs(p.tiltX - p.targetTiltX) <= 0.002) p.tiltX = p.targetTiltX;
+        if (Math.abs(p.tiltZ - p.targetTiltZ) <= 0.002) p.tiltZ = p.targetTiltZ;
+        if (p.tiltX !== p.targetTiltX || p.tiltZ !== p.targetTiltZ) anyPaperMoving = true;
+      }
+
+      if (
+        Math.abs(p.x - p.targetX) > 0.002 ||
+        Math.abs(p.z - p.targetZ) > 0.002 ||
+        Math.abs(p.rotY - p.targetRotY) > 0.002
+      ) {
+        p.x = rm ? p.targetX : lerp(p.x, p.targetX, glideK);
+        p.z = rm ? p.targetZ : lerp(p.z, p.targetZ, glideK);
+        p.rotY = rm ? p.targetRotY : lerp(p.rotY, p.targetRotY, glideK);
+        if (Math.hypot(p.x - p.targetX, p.z - p.targetZ) < 0.002 && Math.abs(p.rotY - p.targetRotY) < 0.002) {
+          p.x = p.targetX;
+          p.z = p.targetZ;
+          p.rotY = p.targetRotY;
+        } else {
+          anyPaperMoving = true;
+        }
+      }
+    }
+    if (!anyPaperMoving) tidying = false;
+    else anyActive = true;
+
+    // 6. Unfolded 3D Creased Sheet Interpolation
     if (Math.abs(unfoldProgress - unfoldTarget) > 0.001) {
       const dur = unfoldTarget > unfoldProgress ? UNFOLD_DURATION_SEC : REFOLD_DURATION_SEC;
       const step = rm ? 1 : stepDt / dur;
@@ -1495,17 +2343,27 @@ export function createAct4Props3D(THREE, opts = {}) {
     }
 
     syncWadVisuals();
+    syncTapedPaperVisuals();
     return anyActive;
   }
 
   function getDebugState() {
     root.updateMatrixWorld(true);
     clipBottomMarker.getWorldPosition(tmpWorldPosA);
-    cTL.getWorldPosition(tmpWorldPosB);
-    const tlZ = tmpWorldPosB.z;
-    cTR.getWorldPosition(tmpWorldPosB);
-    const trZ = tmpWorldPosB.z;
-    const sheetTopWorldZ = (tlZ + trZ) * 0.5;
+
+    const paperSnapshots = tapedPapers.map((p) => {
+      p.cardMesh.getWorldPosition(tmpWorldPosB);
+      return {
+        id: p.id,
+        x: +p.x.toFixed(4),
+        z: +p.z.toFixed(4),
+        worldX: +tmpWorldPosB.x.toFixed(4),
+        worldY: +tmpWorldPosB.y.toFixed(4),
+        worldZ: +tmpWorldPosB.z.toFixed(4),
+        stackRank: p.stackRank,
+        lift: +p.lift.toFixed(3),
+      };
+    });
 
     return {
       wads: wads.map((w) => ({
@@ -1518,14 +2376,22 @@ export function createAct4Props3D(THREE, opts = {}) {
       })),
       shakeAngles: wads.map((w) => w.shakeAngleDeg),
       unfoldedWadId,
+      paintedWadId,
+      sheetTexturePopulated: Boolean(paintedWadId),
       unfoldProgress: +unfoldProgress.toFixed(4),
-      isDraggingWad: dragState !== null,
+      isDraggingWad: wadDragState !== null,
+      isDraggingPaper: paperDragState !== null && paperDragState.moved,
+      boardW: BOARD_W,
+      boardH: BOARD_H,
+      boardDepth: BOARD_DEPTH,
+      tapedPapers: paperSnapshots,
+      clipboardClipBottomWorldX: +tmpWorldPosA.x.toFixed(4),
       clipboardClipBottomWorldZ: +tmpWorldPosA.z.toFixed(4),
-      clipboardSheetTopWorldZ: +sheetTopWorldZ.toFixed(4),
     };
   }
 
   function dispose() {
+    disposed = true;
     const geos = new Set();
     const mats = new Set();
     root.traverse((obj) => {
@@ -1547,22 +2413,30 @@ export function createAct4Props3D(THREE, opts = {}) {
   }
 
   syncWadVisuals();
+  syncTapedPaperVisuals();
 
   return {
     group: root,
     wadClickMeshes,
+    tapedPaperCardMeshes,
     clipboardClickMeshes,
-    clipboardSheetCorners,
+    unfoldedSheetMesh: sheetMesh,
     unfoldedSheetCorners,
     setLayout,
     update,
+    tidyBoard,
     triggerQuiverBurst,
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    handleRaycastClick,
+    getInteractiveHitRects,
     openWadSheet,
     closeWadSheet,
-    isDraggingWad: () => dragState !== null,
+    isDraggingWad: () => wadDragState !== null,
+    isDraggingPaper: () => Boolean(paperDragState && paperDragState.moved),
+    isDraggingTapedPaper: () => Boolean(paperDragState && paperDragState.moved),
+    isDraggingAny: () => wadDragState !== null || paperDragState !== null,
     isUnfoldedOpen: () => unfoldedWadId !== null && unfoldTarget > 0,
     getOpenWadId: () => unfoldedWadId,
     getDebugState,

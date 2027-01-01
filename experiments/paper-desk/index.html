@@ -73,13 +73,13 @@
     <a href="/" class="kiosk-classic-link">Classic Portfolio</a>
   </div>
 
-  <!-- Unified Desk Scroll-Detent Rail (Acts 2, 3, 4, 5 — hidden on Kiosk & Hub) -->
+  <!-- Unified Continuous 3D Scroll Rail (S ∈ [0.00, 1.00] — Acts 2–5 & ↺ Rewind) -->
   <div
     id="act2-scroll-rail"
     class="act2-scroll-rail"
     role="slider"
     tabindex="0"
-    aria-label="Desk scroll and station detent rail"
+    aria-label="Desk scroll timeline rail"
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow="0"
@@ -88,12 +88,18 @@
   >
     <span id="rail-station-label" class="rail-station-label">02 News</span>
     <div id="act2-rail-track" class="act2-rail-track">
+      <span class="rail-tick" style="top: 30%" title="Cover Flip (0.30)" aria-hidden="true"></span>
+      <span class="rail-tick" style="top: 42%" title="Spread 1 (0.42)" aria-hidden="true"></span>
+      <span class="rail-tick" style="top: 56%" title="Spread 2 (0.56)" aria-hidden="true"></span>
+      <span class="rail-tick" style="top: 69%" title="Spread 3 (0.69)" aria-hidden="true"></span>
+      <span class="rail-tick" style="top: 73%" title="To Act 4 (0.73)" aria-hidden="true"></span>
+      <span class="rail-tick" style="top: 88%" title="To Mail (0.88)" aria-hidden="true"></span>
       <div id="act2-rail-thumb" class="act2-rail-thumb"></div>
     </div>
     <div class="detent-tension-track" aria-hidden="true">
       <div id="detent-tension-fill" class="detent-tension-fill"></div>
     </div>
-    <span id="rail-next-cap" class="rail-cap">Book</span>
+    <span id="rail-next-cap" class="rail-cap">Flip</span>
   </div>
 
   <!-- Act 3 Mobile Single-Page Switcher (<= 768px only) -->

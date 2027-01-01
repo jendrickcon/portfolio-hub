@@ -8,6 +8,8 @@ import { PROFILE } from './desk-data.js';
 const TABLE_Y = 0.012;
 const DEFAULT_ANCHOR = { x: 2.35, z: 1.15 };
 const DEFAULT_ROT_Y = -Math.PI / 2; // Aerial screen UP = +X, screen RIGHT = +Z -> flap hinges toward +X!
+const ENV_ROT_Y = -0.12; // Natural tabletop tilt (~-6.9 deg) on the Airmail envelope
+const DEFAULT_RESUME_PAN_SPAN_PX = 640;
 
 // Striped airmail envelope dimensions
 const ENV_W = 1.85;
@@ -117,8 +119,17 @@ function createAirmailFrontBundle(THREE, maxAniso) {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
 
-  const emailLinkPx = { x0: 80, y0: 294, x1: 650, y1: 368 };
-  const copyBtnPx = { x0: 676, y0: 292, x1: 944, y1: 372 };
+  const emailLinkPx = { x0: 80, y0: 294, x1: 632, y1: 368 };
+  ctx.font = '600 25px "IBM Plex Mono", Consolas, monospace';
+  const measuredEmailW = Math.min(548, Math.round(ctx.measureText(PROFILE.email).width));
+  const copyIconCx = 82 + measuredEmailW + 46;
+  const copyIconCy = 330;
+  const copyIconPx = {
+    x0: copyIconCx - 34,
+    y0: copyIconCy - 34,
+    x1: copyIconCx + 34,
+    y1: copyIconCy + 34,
+  };
   const stampSpecs = [
     { id: 'github', hitId: 'act5-stamp-github', code: 'GH', label: 'GitHub', color: '#B8322A', href: PROFILE.githubUrl, external: true },
     { id: 'linkedin', hitId: 'act5-stamp-linkedin', code: 'IN', label: 'LinkedIn', color: '#1F4EA3', href: PROFILE.linkedinUrl, external: true },
@@ -180,7 +191,7 @@ function createAirmailFrontBundle(THREE, maxAniso) {
     ctx.restore();
   }
 
-  function paint(emailCopied = false) {
+  function paint(emailCopied = false, copyHovered = false) {
     // Warm cream cotton stationery bed (#f7f2e6)
     ctx.fillStyle = '#F7F2E6';
     ctx.fillRect(0, 0, W, H);
@@ -264,23 +275,60 @@ function createAirmailFrontBundle(THREE, maxAniso) {
     ctx.font = '500 23px "IBM Plex Sans", system-ui, sans-serif';
     ctx.fillText(PROFILE.roleLine, 82, 196);
 
-    // 3. Email link + Copy email dark pill button
+    // 3. Email link + clean inline two-overlapping-sheets Copy SVG icon (dark pill removed!)
     ctx.fillStyle = '#181A1F';
     ctx.font = '600 25px "IBM Plex Mono", Consolas, monospace';
     ctx.textBaseline = 'middle';
     ctx.fillText(PROFILE.email, 82, 330);
-    const emailW = ctx.measureText(PROFILE.email).width;
-    ctx.fillRect(82, 349, Math.min(548, emailW), 2.5);
+    const liveEmailW = Math.min(548, ctx.measureText(PROFILE.email).width);
+    ctx.fillRect(82, 349, liveEmailW, 2.5);
 
-    // Copy email pill button
-    roundRectPath(ctx, copyBtnPx.x0, copyBtnPx.y0, copyBtnPx.x1 - copyBtnPx.x0, copyBtnPx.y1 - copyBtnPx.y0, 12);
-    ctx.fillStyle = emailCopied ? '#1F6A4A' : '#181A1F';
-    ctx.fill();
-    ctx.fillStyle = '#F4ECD8';
-    ctx.font = '600 24px "IBM Plex Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(emailCopied ? 'Copied ✓' : 'Copy email', (copyBtnPx.x0 + copyBtnPx.x1) / 2, (copyBtnPx.y0 + copyBtnPx.y1) / 2);
+    const icx = Math.round(82 + liveEmailW + 46);
+    const icy = 330;
+    copyIconPx.x0 = icx - 34;
+    copyIconPx.x1 = icx + 34;
+    copyIconPx.y0 = icy - 34;
+    copyIconPx.y1 = icy + 34;
+
+    if (copyHovered || emailCopied) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(icx, icy, 26, 0, Math.PI * 2);
+      ctx.fillStyle = emailCopied ? 'rgba(31, 106, 74, 0.14)' : 'rgba(31, 78, 163, 0.11)';
+      ctx.fill();
+      ctx.strokeStyle = emailCopied ? 'rgba(31, 106, 74, 0.56)' : 'rgba(31, 78, 163, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    if (emailCopied) {
+      // Crisp emerald checkmark ✓ morph
+      ctx.strokeStyle = '#1F6A4A';
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(icx - 11, icy + 1);
+      ctx.lineTo(icx - 3, icy + 9);
+      ctx.lineTo(icx + 12, icy - 9);
+      ctx.stroke();
+    } else {
+      // Clean two-overlapping-sheets vector Copy icon
+      ctx.strokeStyle = copyHovered ? '#1F4EA3' : '#181A1F';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      // Back sheet
+      roundRectPath(ctx, icx - 12, icy - 14, 17, 21, 3);
+      ctx.stroke();
+      // Front sheet masking overlap
+      ctx.fillStyle = '#F7F2E6';
+      roundRectPath(ctx, icx - 5, icy - 7, 17, 21, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Dashed rule above stamps
     ctx.save();
@@ -351,13 +399,15 @@ function createAirmailFrontBundle(THREE, maxAniso) {
     tex.needsUpdate = true;
   }
 
-  paint(false);
+  paint(false, false);
 
   return {
     tex,
     paint,
     emailUv: pxToUv(emailLinkPx),
-    copyUv: pxToUv(copyBtnPx),
+    get copyUv() { return pxToUv(copyIconPx); },
+    get copyIconUv() { return pxToUv(copyIconPx); },
+    copyIconPx,
     stamps: stampColsPx.map((s) => ({
       id: s.id,
       hitId: s.hitId,
@@ -700,7 +750,9 @@ export function createAct5Props3D(THREE, opts = {}) {
   const onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
   const onCopyEmail = typeof opts.onCopyEmail === 'function' ? opts.onCopyEmail : null;
   const onStationeryLink = typeof opts.onStationeryLink === 'function' ? opts.onStationeryLink : null;
+  const onResumePanChange = typeof opts.onResumePanChange === 'function' ? opts.onResumePanChange : null;
   const resumePreviewUrl = opts.resumePreviewUrl || PROFILE.resumePreview;
+  const envRotY = typeof opts.envRotY === 'number' ? opts.envRotY : ENV_ROT_Y;
 
   let anchorX = opts.anchorPos?.x ?? DEFAULT_ANCHOR.x;
   let anchorZ = opts.anchorPos?.z ?? DEFAULT_ANCHOR.z;
@@ -718,11 +770,16 @@ export function createAct5Props3D(THREE, opts = {}) {
   root.rotation.y = opts.rotationY ?? DEFAULT_ROT_Y;
 
   // ---------------------------------------------------------------------------
-  // 1. Real 3D Striped Hinged Airmail Envelope (at local 0, 0, 0)
+  // 1. Real 3D Striped Hinged Airmail Envelope (tilted ENV_ROT_Y = -0.12 rad!)
   // ---------------------------------------------------------------------------
+  const envTiltGroup = new THREE.Group();
+  envTiltGroup.name = 'act5-envelope-tilt-group';
+  envTiltGroup.rotation.y = envRotY;
+  root.add(envTiltGroup);
+
   const nudgeGroup = new THREE.Group();
   nudgeGroup.name = 'act5-envelope-nudge-group';
-  root.add(nudgeGroup);
+  envTiltGroup.add(nudgeGroup);
 
   const envShadowMat = new THREE.MeshBasicMaterial({
     map: contactShadowTex,
@@ -956,6 +1013,8 @@ export function createAct5Props3D(THREE, opts = {}) {
   let resumeHalfWidthBeforeX = QW;
 
   let emailCopied = false;
+  let copyIconHovered = false;
+  let resumePanProgress = 0;
   let textureVersion = 1;
   let nudgeElapsedMs = -1;
 
@@ -963,7 +1022,7 @@ export function createAct5Props3D(THREE, opts = {}) {
     document.fonts.ready
       .then(() => {
         if (disposed) return;
-        airmailFrontBundle.paint(emailCopied);
+        airmailFrontBundle.paint(emailCopied, copyIconHovered);
         if (!textureLoaded) resumeBundle.paintPlaceholder();
         onDirty?.();
       })
@@ -1062,11 +1121,63 @@ export function createAct5Props3D(THREE, opts = {}) {
     const zTop = (0.5 - r.vMax) * ENV_D;
     const zBot = (0.5 - r.vMin) * ENV_D;
     return [
-      root.localToWorld(new THREE.Vector3(x0, y, zTop)),
-      root.localToWorld(new THREE.Vector3(x1, y, zTop)),
-      root.localToWorld(new THREE.Vector3(x1, y, zBot)),
-      root.localToWorld(new THREE.Vector3(x0, y, zBot)),
+      envTiltGroup.localToWorld(new THREE.Vector3(x0, y, zTop)),
+      envTiltGroup.localToWorld(new THREE.Vector3(x1, y, zTop)),
+      envTiltGroup.localToWorld(new THREE.Vector3(x1, y, zBot)),
+      envTiltGroup.localToWorld(new THREE.Vector3(x0, y, zBot)),
     ];
+  }
+
+  function getCopyIconUv() {
+    return airmailFrontBundle.copyIconUv;
+  }
+
+  function getCopyIconScreenRect(camera, vw = 1440, vh = 900) {
+    if (!camera) return null;
+    const corners = envUvToWorldCorners(airmailFrontBundle.copyIconUv);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < 4; i++) {
+      tmp.copy(corners[i]).project(camera);
+      const sx = ((tmp.x + 1) * 0.5) * vw;
+      const sy = ((-tmp.y + 1) * 0.5) * vh;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+    return {
+      left: +minX.toFixed(1),
+      top: +minY.toFixed(1),
+      width: +(maxX - minX).toFixed(1),
+      height: +(maxY - minY).toFixed(1),
+      cx: +((minX + maxX) * 0.5).toFixed(1),
+      cy: +((minY + maxY) * 0.5).toFixed(1),
+    };
+  }
+
+  function getEnvelopeCenterWorld() {
+    root.updateMatrixWorld(true);
+    return envTiltGroup.localToWorld(new THREE.Vector3(0, TABLE_Y + ENV_T * 0.5, 0));
+  }
+
+  function setCopyIconHovered(hovered) {
+    const next = Boolean(hovered);
+    if (next === copyIconHovered) return false;
+    copyIconHovered = next;
+    airmailFrontBundle.paint(emailCopied, copyIconHovered);
+    onDirty?.();
+    return true;
+  }
+
+  function setHoverFromRaycast(hit) {
+    if (!envelopeOpen || !hit || hit.object !== envBodyMesh || !hit.uv) {
+      return setCopyIconHovered(false);
+    }
+    return setCopyIconHovered(matchUvRect(hit.uv, airmailFrontBundle.copyIconUv));
   }
 
   function handleRaycastClick(hit) {
@@ -1286,12 +1397,48 @@ export function createAct5Props3D(THREE, opts = {}) {
     onDirty?.();
   }
 
+  function isResumeOpenFn() {
+    return (
+      resumeStage === 'unfolded' ||
+      resumeStage === 'unfoldY' ||
+      resumeStage === 'unfoldX' ||
+      resumeStage === 'sliding'
+    );
+  }
+
+  function setResumePanProgress(p) {
+    resumePanProgress = clamp01(Number(p) || 0);
+    return resumePanProgress;
+  }
+
+  function panResumeBy(deltaPx) {
+    if (!isResumeOpenFn()) {
+      return { progress: resumePanProgress, clampedDelta: 0, atTop: false, atBottom: false };
+    }
+    const prev = resumePanProgress;
+    const next = clamp01(prev + (Number(deltaPx) || 0) / DEFAULT_RESUME_PAN_SPAN_PX);
+    resumePanProgress = next;
+    onResumePanChange?.(resumePanProgress);
+    onDirty?.();
+    return {
+      progress: resumePanProgress,
+      clampedDelta: next - prev,
+      atTop: resumePanProgress <= 0.015,
+      atBottom: resumePanProgress >= 0.985,
+    };
+  }
+
+  function closeResume(opts = {}) {
+    resumePanProgress = 0;
+    refoldResume(opts);
+  }
+
   function setEmailCopied(copied) {
     const next = Boolean(copied);
     if (next === emailCopied) return;
     emailCopied = next;
     textureVersion += 1;
-    airmailFrontBundle.paint(emailCopied);
+    airmailFrontBundle.paint(emailCopied, copyIconHovered);
     emitStateChange();
     onDirty?.();
   }
@@ -1484,7 +1631,7 @@ export function createAct5Props3D(THREE, opts = {}) {
   // ---------------------------------------------------------------------------
   function getResumePeekBadgeWorldPos() {
     root.updateMatrixWorld(true);
-    return root.localToWorld(new THREE.Vector3(0, TABLE_Y + 0.08, -0.84));
+    return envTiltGroup.localToWorld(new THREE.Vector3(0, TABLE_Y + 0.08, -0.84));
   }
 
   function resumeWorldBounds() {
@@ -1553,8 +1700,14 @@ export function createAct5Props3D(THREE, opts = {}) {
 
     return {
       envelopeOpen,
+      envRotY,
+      envelopeRotY: envRotY,
       flapAngleDeg,
       resumeStage,
+      isResumeOpen: isResumeOpenFn(),
+      resumePanProgress: +resumePanProgress.toFixed(4),
+      isAtResumeBottom: isResumeOpenFn() && resumePanProgress >= 0.985,
+      isAtResumeTop: isResumeOpenFn() && resumePanProgress <= 0.015,
       resumePeekProgress: +resumePeekProgress.toFixed(4),
       peekDelayElapsedMs: Math.round(peekDelayElapsedMs),
       unfoldXDeg,
@@ -1563,6 +1716,8 @@ export function createAct5Props3D(THREE, opts = {}) {
       resumeFullWidth: RESUME_W,
       resumeFullHeight: RESUME_H,
       resumeCenterWorld: { x: +rb.centerX.toFixed(4), z: +rb.centerZ.toFixed(4) },
+      copyIconUv: airmailFrontBundle.copyIconUv,
+      copyIconHovered,
       emailCopied,
       postmarkStamped: emailCopied,
       textureVersion,
@@ -1598,8 +1753,22 @@ export function createAct5Props3D(THREE, opts = {}) {
 
   return {
     group: root,
+    envTiltGroup,
+    envRotY,
     envelopeClickMeshes,
     resumeClickMeshes,
+    get isResumeOpen() { return isResumeOpenFn(); },
+    get resumePanProgress() { return resumePanProgress; },
+    get isAtResumeBottom() { return isResumeOpenFn() && resumePanProgress >= 0.985; },
+    get isAtResumeTop() { return isResumeOpenFn() && resumePanProgress <= 0.015; },
+    getEnvelopeCenterWorld,
+    getCopyIconUv,
+    getCopyIconScreenRect,
+    setCopyIconHovered,
+    setHoverFromRaycast,
+    panResumeBy,
+    setResumePanProgress,
+    closeResume,
     getResumePeekBadgeWorldPos,
     resumeWorldBounds,
     getResumeProjectedCorners,

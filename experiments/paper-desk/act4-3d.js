@@ -14,29 +14,29 @@ const FRICTION_RATE = 5.4;
 const SLEEP_SPEED = 0.004;
 const CLICK_MAX_TRAVEL_PX = 7;
 const STALE_FLICK_MS = 80;
-const UNFOLD_DURATION_SEC = 0.34;
-const REFOLD_DURATION_SEC = 0.28;
+const UNFOLD_DURATION_SEC = 0.56;
+const REFOLD_DURATION_SEC = 0.36;
 
 // Unfolded creased paper dimensions (pre-printed 1024x1240 BEFORE unfoldProgress starts!)
 const SHEET_W = 1.42;
 const SHEET_H = 1.72;
 const SHEET_REST_Y = 0.56; // Clears all resting/rolled crumpled wads underneath
 
-// BIG Empty 3D Wooden Clipboard dimensions (Pass 3)
-const BOARD_W = 2.45;
-const BOARD_H = 3.15;
-const BOARD_DEPTH = 0.055;
-const BOARD_TOP_Y_LOCAL = BOARD_DEPTH; // World Y = TABLE_Y + BOARD_DEPTH = 0.067
-const CLIP_BOTTOM_LOCAL_Z = -1.06;
+// BIG Empty 3D Wooden Clipboard dimensions (Pass 4A — boldly overhangs front walnut edge!)
+const BOARD_W = 3.05;
+const BOARD_H = 3.75;
+const BOARD_DEPTH = 0.058;
+const BOARD_TOP_Y_LOCAL = BOARD_DEPTH; // World Y = TABLE_Y + BOARD_DEPTH = 0.070
+const CLIP_BOTTOM_LOCAL_Z = -1.36;
 
-// 4 Separate Re-Stickable, Physically 3D-Stackable Taped Experiment Papers
-const PAPER_W = 1.04;
-const PAPER_H = 1.26;
+// 4 Separate Re-Stickable, Physically 3D-Stackable Taped Experiment Papers (900x1100 each)
+const PAPER_W = 1.24;
+const PAPER_H = 1.50;
 const PAPER_THICK = 0.004;
 const PAPER_BASE_OFFSET_Y = 0.010;
 const PAPER_STACK_STEP_Y = 0.016;
 const PAPER_DRAG_LIFT_Y = 0.095;
-const PAPER_OVERHANG = 0.22;
+const PAPER_OVERHANG = 0.24;
 
 const DEFAULT_WADS_ZONE = {
   cx: -1.25,
@@ -45,10 +45,17 @@ const DEFAULT_WADS_ZONE = {
   halfZ: 0.68,
 };
 
+// Default Act 3 bottom-right peek corner outside open right hardcover & stamper
+const DEFAULT_PEEK_ZONE = {
+  cx: -4.25,
+  cz: 1.55,
+  radius: 0.95,
+};
+
 const DEFAULT_CLIPBOARD_POS = {
-  x: -1.45,
-  z: 4.20,
-  rotY: (-Math.PI / 2) - (5 * Math.PI) / 180,
+  x: -1.55,
+  z: 4.48,
+  rotY: (-Math.PI / 2) - 0.09,
 };
 
 // Initial offsets in world (+X = screen up, +Z = screen right) around wadsZone (-1.25, +2.18)
@@ -59,12 +66,12 @@ const DEFAULT_WAD_OFFSETS = [
   { dx: -0.24, dz: 0.20 },
 ];
 
-// Relaxed 2x2 layout below steel clip (z_local = -1.06) on empty 2.45 x 3.15 wooden clipboard
+// Relaxed 2x2 layout below steel clip (z_local = -1.36) on bigger 3.05 x 3.75 wooden clipboard
 const HOME_PAPER_LAYOUT = [
-  { x: -0.56, z: -0.38, rotY: -0.048 }, // 01 Sandbox
-  { x: 0.56, z: -0.38, rotY: 0.042 },  // 02 Cyber Defender
-  { x: -0.56, z: 0.92, rotY: 0.036 },  // 03 DevPath
-  { x: 0.56, z: 0.92, rotY: -0.046 },  // 04 Art Gallery
+  { x: -0.68, z: -0.44, rotY: -0.048 }, // 01 Sandbox
+  { x: 0.68, z: -0.44, rotY: 0.042 },   // 02 Cyber Defender
+  { x: -0.68, z: 1.10, rotY: 0.036 },   // 03 DevPath
+  { x: 0.68, z: 1.10, rotY: -0.046 },   // 04 Art Gallery
 ];
 
 function clamp(v, lo, hi) {
@@ -292,49 +299,150 @@ function createDisplacedWadGeometry(THREE, seedIndex) {
 }
 
 function createUnfoldedCreasedSheetGeometry(THREE) {
-  const geo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, 8, 10);
+  // Genuine 12x14 subdivided mesh deformed across unfoldProgress in [0, 1]
+  const geo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, 12, 14);
   const pos = geo.attributes.position;
   const count = pos.count;
 
+  const restX = new Float32Array(count);
+  const restY = new Float32Array(count);
+  const flatZ = new Float32Array(count);
+  const crumpX = new Float32Array(count);
+  const crumpY = new Float32Array(count);
+  const crumpZ = new Float32Array(count);
+  const cornerDelay = new Float32Array(count);
+  const cornerCurlSign = new Float32Array(count);
+  const edgeFactor = new Float32Array(count);
+
+  const halfW = SHEET_W * 0.5;
+  const halfH = SHEET_H * 0.5;
+
   for (let i = 0; i < count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
-    const u = x / (SHEET_W * 0.5);
-    const v = y / (SHEET_H * 0.5);
-    const edgeWeight = clamp(Math.max(Math.abs(u), Math.abs(v)), 0, 1);
-    const amp = lerp(0.008, 0.022, edgeWeight * edgeWeight);
+    const u = x / halfW; // -1 .. +1
+    const v = y / halfH; // -1 .. +1
+    const rNorm = Math.hypot(u, v) / Math.SQRT2;
+    const edgeW = clamp01(Math.max(Math.abs(u), Math.abs(v)));
 
-    const ridge1 = Math.sin(u * 2.9 + v * 2.1 + 0.6) * 0.52;
+    restX[i] = x;
+    restY[i] = y;
+    edgeFactor[i] = edgeW;
+
+    // Resting lightly creased sheet topography
+    const amp = lerp(0.008, 0.020, edgeW * edgeW);
+    const ridge1 = Math.sin(u * 2.9 + v * 2.1 + 0.6) * 0.50;
     const ridge2 = Math.cos(u * 4.2 - v * 3.1 - 0.4) * 0.34;
-    const foldDiag = Math.abs(u * 0.75 + v * 0.62 - 0.12) < 0.28 ? -0.26 : 0.14;
-    const cornerCurl = (Math.abs(u) > 0.85 && Math.abs(v) > 0.85) ? 0.012 : 0;
+    const foldDiag = Math.abs(u * 0.75 + v * 0.62 - 0.12) < 0.28 ? -0.24 : 0.14;
+    const restCorner = (Math.abs(u) > 0.85 && Math.abs(v) > 0.85) ? 0.011 : 0;
+    flatZ[i] = (ridge1 + ridge2 + foldDiag) * amp + restCorner;
 
-    const z = (ridge1 + ridge2 + foldDiag) * amp + cornerCurl;
-    pos.setZ(i, z);
+    // Crumpled 3D star/accordion pocket at t = 0
+    const ang = Math.atan2(v, u);
+    const starPinch = 0.20 + 0.075 * Math.cos(ang * 5.0 + 0.4) + 0.045 * Math.sin(u * 4.2 - v * 3.6);
+    const radialScale = clamp(starPinch, 0.13, 0.30);
+    crumpX[i] = x * radialScale + Math.sin(v * 5.2 + u * 3.1) * 0.032;
+    crumpY[i] = y * radialScale + Math.cos(u * 4.8 - v * 3.5) * 0.032;
+    const ridgePeak =
+      Math.abs(Math.sin(u * 3.4 + v * 2.8 + 0.3)) * 0.16 +
+      Math.abs(Math.cos(u * 2.6 - v * 3.8 - 0.5)) * 0.12;
+    crumpZ[i] = 0.05 + ridgePeak + edgeW * 0.14;
+
+    // Asynchronous staggered per-corner uncurl delays (BL -> TR -> TL -> BR)
+    let qDelay = 0.0;
+    if (u < 0 && v < 0) qDelay = 0.0;
+    else if (u >= 0 && v >= 0) qDelay = 0.065;
+    else if (u < 0 && v >= 0) qDelay = 0.13;
+    else qDelay = 0.195;
+    cornerDelay[i] = qDelay * rNorm;
+    cornerCurlSign[i] = (u * v >= 0 ? 1 : -1) * 0.12;
   }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
 
-  const norm = geo.attributes.normal;
+  // Soft base vertex colors kept gentle so dynamic lamp normals sparkle across active creases
   const colors = new Float32Array(count * 3);
-  const lightDir = new THREE.Vector3(0.30, 0.36, 0.88).normalize();
-  const nVec = new THREE.Vector3();
-
   for (let i = 0; i < count; i++) {
-    nVec.fromBufferAttribute(norm, i).normalize();
-    const ndl = clamp(nVec.dot(lightDir), 0, 1);
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const edge = Math.max(Math.abs(x / (SHEET_W * 0.5)), Math.abs(y / (SHEET_H * 0.5)));
-    const minShade = lerp(0.955, 0.915, edge * edge);
-    const shade = clamp(minShade + (ndl - 0.72) * 0.32, minShade, 1.0);
+    const shade = lerp(0.985, 0.945, edgeFactor[i] * edgeFactor[i]);
     colors[i * 3] = shade;
-    colors[i * 3 + 1] = shade * lerp(1.0, 0.992, 1 - shade);
-    colors[i * 3 + 2] = shade * lerp(1.0, 0.976, 1 - shade);
+    colors[i * 3 + 1] = shade * 0.996;
+    colors[i * 3 + 2] = shade * 0.985;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  geo.userData.origami = {
+    restX,
+    restY,
+    flatZ,
+    crumpX,
+    crumpY,
+    crumpZ,
+    cornerDelay,
+    cornerCurlSign,
+    edgeFactor,
+  };
+
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
+}
+
+function updateUnfoldedSheetVertices(geo, progress) {
+  const data = geo?.userData?.origami;
+  if (!data) return 0;
+  const { restX, restY, flatZ, crumpX, crumpY, crumpZ, cornerDelay, cornerCurlSign, edgeFactor } = data;
+  const pos = geo.attributes.position;
+  const t = clamp01(progress);
+
+  // Stage A (0..0.55): core folds expand outward while outer corners curl strongly +Z toward camera
+  // Stage B (0.55..1.0): 4 corners uncurl asynchronously with spring ease into lightly creased sheet
+  const coreT = clamp01(t / 0.55);
+  const coreEase = easeOutCubic(coreT);
+  const foldEnvelope = Math.sin(Math.PI * Math.min(1, t * 1.0));
+  const halfW = SHEET_W * 0.5;
+  const halfH = SHEET_H * 0.5;
+
+  let maxZ = -Infinity;
+
+  for (let i = 0; i < pos.count; i++) {
+    const rx = restX[i];
+    const ry = restY[i];
+    const fz = flatZ[i];
+    const edgeW = edgeFactor[i];
+    const delay = cornerDelay[i];
+
+    // Staggered per-vertex settle progress in Stage B
+    const cornerStart = 0.42 + delay * 0.55;
+    const cornerSpan = 0.58 - delay * 0.55;
+    const cornerRaw = clamp01((t - cornerStart) / Math.max(0.18, cornerSpan));
+    const cornerSettle = 1 - Math.pow(1 - cornerRaw, 3);
+
+    // Horizontal expansion: inner core opens faster than outer corners (inward-folded pocket)
+    const expBlend = lerp(coreEase, cornerSettle, edgeW * 0.72);
+    const x = lerp(crumpX[i], rx, expBlend);
+    const y = lerp(crumpY[i], ry, expBlend);
+
+    // Out-of-plane 3D ridge & corner curl toward +Z (peaks clearly > 0.16..0.34 around t=0.35!)
+    const u = rx / halfW;
+    const v = ry / halfH;
+    const cornerCurl =
+      Math.pow(edgeW, 1.75) *
+      (1 - cornerSettle) *
+      (0.28 + 0.14 * Math.sin(Math.PI * coreT));
+    const diagAccordion =
+      Math.sin((u * 3.1 + v * 2.4) * (1.2 - 0.25 * t)) *
+      foldEnvelope *
+      (0.065 + 0.055 * edgeW);
+    const twistWave = cornerCurlSign[i] * foldEnvelope * edgeW * (1 - cornerSettle);
+    const zBase = lerp(crumpZ[i], fz, cornerSettle);
+    const z = zBase + cornerCurl + diagAccordion + twistWave;
+
+    pos.setXYZ(i, x, y, z);
+    if (z > maxZ) maxZ = z;
+  }
+
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return Number.isFinite(maxZ) ? maxZ : 0;
 }
 
 function createUnfoldedSheetCanvasBundle(THREE, maxAniso) {
@@ -619,13 +727,13 @@ function createBrushedSteelTexture(THREE) {
   c.height = s;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, s, s);
-  g.addColorStop(0, '#d7dde4');
-  g.addColorStop(0.5, '#bcc4ce');
-  g.addColorStop(1, '#cfd6de');
+  g.addColorStop(0, '#a8b1bc');
+  g.addColorStop(0.5, '#86909c');
+  g.addColorStop(1, '#9ca5b1');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, s, s);
   for (let y = 0; y < s; y += 2) {
-    ctx.fillStyle = y % 4 === 0 ? 'rgba(255, 255, 255, 0.18)' : 'rgba(42, 48, 56, 0.10)';
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255, 255, 255, 0.10)' : 'rgba(30, 36, 44, 0.16)';
     ctx.fillRect(0, y, s, 1);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -658,8 +766,8 @@ function createMaskingTapeTexture(THREE) {
 }
 
 function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
-  const W = 768;
-  const H = 960;
+  const W = 900;
+  const H = 1100;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -671,8 +779,8 @@ function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
 
-  const openRectPx = { x0: 44, y0: H - 122, x1: 364, y1: H - 44 };
-  const repoRectPx = { x0: 392, y0: H - 122, x1: W - 44, y1: H - 44 };
+  const openRectPx = { x0: 52, y0: H - 140, x1: 426, y1: H - 50 };
+  const repoRectPx = { x0: 458, y0: H - 140, x1: W - 52, y1: H - 50 };
 
   const pxToUv = (r) => ({
     uMin: r.x0 / W,
@@ -692,7 +800,7 @@ function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 1650; i++) {
       const px = rand() * W;
       const py = rand() * H;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(92, 76, 54, 0.025)' : 'rgba(255, 255, 255, 0.12)';
@@ -700,49 +808,49 @@ function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
     }
 
     // Subtle top tape shadow at top-left & top-right corners
-    const tlSh = ctx.createRadialGradient(84, 34, 8, 84, 34, 110);
+    const tlSh = ctx.createRadialGradient(98, 40, 10, 98, 40, 128);
     tlSh.addColorStop(0, 'rgba(64, 48, 28, 0.14)');
     tlSh.addColorStop(1, 'rgba(64, 48, 28, 0.0)');
     ctx.fillStyle = tlSh;
-    ctx.fillRect(0, 0, 220, 120);
+    ctx.fillRect(0, 0, 258, 140);
 
-    const trSh = ctx.createRadialGradient(W - 84, 34, 8, W - 84, 34, 110);
+    const trSh = ctx.createRadialGradient(W - 98, 40, 10, W - 98, 40, 128);
     trSh.addColorStop(0, 'rgba(64, 48, 28, 0.14)');
     trSh.addColorStop(1, 'rgba(64, 48, 28, 0.0)');
     ctx.fillStyle = trSh;
-    ctx.fillRect(W - 220, 0, 220, 120);
+    ctx.fillRect(W - 258, 0, 258, 140);
 
     // Cardstock hairline rim
-    ctx.strokeStyle = isTopHovered ? 'rgba(31, 78, 163, 0.45)' : 'rgba(24, 26, 31, 0.22)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = isTopHovered ? 'rgba(31, 78, 163, 0.45)' : 'rgba(24, 26, 31, 0.24)';
+    ctx.lineWidth = 4.5;
     ctx.strokeRect(2, 2, W - 4, H - 4);
 
-    const pad = 44;
+    const pad = 52;
     const cw = W - pad * 2;
 
     // Top metadata row (cleared safely below masking-tape strips)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#B8322A';
-    ctx.font = '700 20px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText(`${item.tabNum || `0${index + 1}`} · ${(item.tag || 'EXPERIMENT').toUpperCase()}`, pad, 92);
+    ctx.fillStyle = '#A8261E';
+    ctx.font = '700 24px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(`${item.tabNum || `0${index + 1}`} · ${(item.tag || 'EXPERIMENT').toUpperCase()}`, pad, 104);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#434A54';
-    ctx.font = '600 18px "IBM Plex Mono", Consolas, monospace';
-    ctx.fillText(item.status || '', W - pad, 94);
+    ctx.fillStyle = '#2B313A';
+    ctx.font = '600 21px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(item.status || '', W - pad, 106);
 
     // Verified thumbnail frame
     const tx = pad;
-    const ty = 132;
-    const th = 364;
+    const ty = 150;
+    const th = 418;
     ctx.fillStyle = '#151A20';
-    roundRectPath(ctx, tx, ty, cw, th, 10);
+    roundRectPath(ctx, tx, ty, cw, th, 12);
     ctx.fill();
 
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.save();
-      roundRectPath(ctx, tx, ty, cw, th, 10);
+      roundRectPath(ctx, tx, ty, cw, th, 12);
       ctx.clip();
       const nr = img.naturalWidth / img.naturalHeight;
       const br = cw / th;
@@ -754,60 +862,60 @@ function createTapedPaperCanvasBundle(THREE, item, index, maxAniso) {
       ctx.restore();
     } else {
       ctx.fillStyle = '#DFD2BA';
-      ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
+      ctx.font = '600 26px "IBM Plex Mono", Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(item.title, tx + cw / 2, ty + th / 2);
     }
 
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
-    ctx.lineWidth = 2;
-    roundRectPath(ctx, tx, ty, cw, th, 10);
+    ctx.strokeStyle = 'rgba(24, 26, 31, 0.26)';
+    ctx.lineWidth = 2.5;
+    roundRectPath(ctx, tx, ty, cw, th, 12);
     ctx.stroke();
 
     // Title
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#181A1F';
-    ctx.font = '700 48px "Newsreader", Georgia, serif';
-    ctx.fillText(item.title, pad, 522);
+    ctx.fillStyle = '#16191F';
+    ctx.font = '700 56px "Newsreader", Georgia, serif';
+    ctx.fillText(item.title, pad, 598);
 
     // 2-3 line summary
-    ctx.fillStyle = '#2B313A';
-    ctx.font = '400 25px "IBM Plex Sans", system-ui, sans-serif';
-    drawWrappedLines(ctx, item.summary || '', pad, 588, cw, 35, 3);
+    ctx.fillStyle = '#252B33';
+    ctx.font = '500 29px "IBM Plex Sans", system-ui, sans-serif';
+    drawWrappedLines(ctx, item.summary || '', pad, 672, cw, 40, 3);
 
     // Dashed rule above buttons
     ctx.save();
-    ctx.strokeStyle = 'rgba(24, 26, 31, 0.24)';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = 'rgba(22, 25, 31, 0.26)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 7]);
     ctx.beginPath();
-    ctx.moveTo(pad, H - 148);
-    ctx.lineTo(W - pad, H - 148);
+    ctx.moveTo(pad, H - 170);
+    ctx.lineTo(W - pad, H - 170);
     ctx.stroke();
     ctx.restore();
 
     // Open ↗ UV Pill Button
-    roundRectPath(ctx, openRectPx.x0, openRectPx.y0, openRectPx.x1 - openRectPx.x0, openRectPx.y1 - openRectPx.y0, 12);
-    ctx.fillStyle = '#181A1F';
+    roundRectPath(ctx, openRectPx.x0, openRectPx.y0, openRectPx.x1 - openRectPx.x0, openRectPx.y1 - openRectPx.y0, 14);
+    ctx.fillStyle = '#16191F';
     ctx.fill();
     ctx.fillStyle = '#F4ECD8';
-    ctx.font = '600 25px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.font = '600 29px "IBM Plex Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Open ↗', (openRectPx.x0 + openRectPx.x1) / 2, (openRectPx.y0 + openRectPx.y1) / 2);
 
     // GitHub UV Pill Button
     if (item.repoUrl) {
-      roundRectPath(ctx, repoRectPx.x0, repoRectPx.y0, repoRectPx.x1 - repoRectPx.x0, repoRectPx.y1 - repoRectPx.y0, 12);
-      ctx.fillStyle = 'rgba(251, 247, 238, 0.85)';
+      roundRectPath(ctx, repoRectPx.x0, repoRectPx.y0, repoRectPx.x1 - repoRectPx.x0, repoRectPx.y1 - repoRectPx.y0, 14);
+      ctx.fillStyle = 'rgba(251, 247, 238, 0.88)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(24, 26, 31, 0.56)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(22, 25, 31, 0.62)';
+      ctx.lineWidth = 3.5;
       ctx.stroke();
-      ctx.fillStyle = '#181A1F';
-      ctx.font = '600 24px "IBM Plex Sans", system-ui, sans-serif';
+      ctx.fillStyle = '#16191F';
+      ctx.font = '600 28px "IBM Plex Sans", system-ui, sans-serif';
       ctx.fillText('GitHub', (repoRectPx.x0 + repoRectPx.x1) / 2, (repoRectPx.y0 + repoRectPx.y1) / 2);
     }
 
@@ -1131,15 +1239,21 @@ export function createAct4Props3D(THREE, opts = {}) {
   const steelTex = createBrushedSteelTexture(THREE);
   ownedTextures.push(steelTex);
   const steelMat = new THREE.MeshStandardMaterial({
-    color: 0xd5dce4,
+    color: 0xa2abb6,
     map: steelTex,
-    roughness: 0.28,
-    metalness: 0.84,
+    roughness: 0.40,
+    metalness: 0.70,
+  });
+  const clipPlateMat = new THREE.MeshStandardMaterial({
+    color: 0x737b86,
+    map: steelTex,
+    roughness: 0.48,
+    metalness: 0.64,
   });
   const steelDarkMat = new THREE.MeshStandardMaterial({
-    color: 0x858e9a,
-    roughness: 0.36,
-    metalness: 0.86,
+    color: 0x5c646f,
+    roughness: 0.44,
+    metalness: 0.72,
   });
   const rubberGripMat = new THREE.MeshStandardMaterial({
     color: 0x2a2f36,
@@ -1151,54 +1265,54 @@ export function createAct4Props3D(THREE, opts = {}) {
   clipHardware.name = 'clipboard-steel-spring-clamp';
   clipboardGroup.add(clipHardware);
 
-  const clipBasePlate = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.022, 0.26), steelMat);
-  clipBasePlate.position.set(0, BOARD_DEPTH + 0.010, -1.28);
+  const clipBasePlate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.024, 0.30), clipPlateMat);
+  clipBasePlate.position.set(0, BOARD_DEPTH + 0.011, -1.58);
   clipBasePlate.userData = { propId: 'scrapbook', part: 'clipboard-clamp' };
   clipHardware.add(clipBasePlate);
 
-  const rivetGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.020, 14);
-  for (const sx of [-0.34, 0.34]) {
+  const rivetGeo = new THREE.CylinderGeometry(0.032, 0.036, 0.022, 14);
+  for (const sx of [-0.42, 0.42]) {
     const rivet = new THREE.Mesh(rivetGeo, steelDarkMat);
-    rivet.position.set(sx, BOARD_DEPTH + 0.024, -1.28);
+    rivet.position.set(sx, BOARD_DEPTH + 0.026, -1.58);
     clipHardware.add(rivet);
   }
 
-  const hangLoop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 10, 22, Math.PI), steelMat);
+  const hangLoop = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 10, 22, Math.PI), steelMat);
   hangLoop.rotation.x = -Math.PI / 2;
-  hangLoop.position.set(0, BOARD_DEPTH + 0.012, -1.39);
+  hangLoop.position.set(0, BOARD_DEPTH + 0.013, -1.70);
   clipHardware.add(hangLoop);
 
-  const hingeBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.74, 16), steelMat);
+  const hingeBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.90, 16), steelMat);
   hingeBarrel.rotation.z = Math.PI / 2;
-  hingeBarrel.position.set(0, BOARD_DEPTH + 0.042, -1.21);
+  hingeBarrel.position.set(0, BOARD_DEPTH + 0.045, -1.50);
   clipHardware.add(hingeBarrel);
 
-  const springCollarGeo = new THREE.CylinderGeometry(0.040, 0.040, 0.09, 14);
+  const springCollarGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.11, 14);
   springCollarGeo.rotateZ(Math.PI / 2);
-  for (const sx of [-0.18, 0.18]) {
+  for (const sx of [-0.22, 0.22]) {
     const collar = new THREE.Mesh(springCollarGeo, steelDarkMat);
-    collar.position.set(sx, BOARD_DEPTH + 0.042, -1.21);
+    collar.position.set(sx, BOARD_DEPTH + 0.045, -1.50);
     clipHardware.add(collar);
   }
 
-  const thumbLever = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.016, 0.20), steelMat);
-  thumbLever.position.set(0, BOARD_DEPTH + 0.062, -1.33);
+  const thumbLever = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.018, 0.22), steelMat);
+  thumbLever.position.set(0, BOARD_DEPTH + 0.068, -1.64);
   thumbLever.rotation.x = -0.22;
   clipHardware.add(thumbLever);
 
-  const leverNeck = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.018, 0.15), steelMat);
-  leverNeck.position.set(0, BOARD_DEPTH + 0.048, -1.18);
+  const leverNeck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.020, 0.17), steelMat);
+  leverNeck.position.set(0, BOARD_DEPTH + 0.052, -1.47);
   leverNeck.rotation.x = 0.18;
   clipHardware.add(leverNeck);
 
-  const clampJaw = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.018, 0.12), steelMat);
-  clampJaw.position.set(0, BOARD_DEPTH + 0.034, -1.12);
+  const clampJaw = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.020, 0.14), steelMat);
+  clampJaw.position.set(0, BOARD_DEPTH + 0.036, -1.41);
   clampJaw.rotation.x = 0.09;
   clampJaw.userData = { propId: 'scrapbook', part: 'clipboard-clamp' };
   clipHardware.add(clampJaw);
 
-  const clampLip = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.012, 0.018), rubberGripMat);
-  clampLip.position.set(0, BOARD_DEPTH + 0.028, CLIP_BOTTOM_LOCAL_Z);
+  const clampLip = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.014, 0.020), rubberGripMat);
+  clampLip.position.set(0, BOARD_DEPTH + 0.030, CLIP_BOTTOM_LOCAL_Z);
   clipHardware.add(clampLip);
 
   const clipBottomMarker = new THREE.Object3D();
@@ -1226,8 +1340,8 @@ export function createAct4Props3D(THREE, opts = {}) {
   });
 
   const cardGeo = new THREE.BoxGeometry(PAPER_W, PAPER_THICK, PAPER_H);
-  const tapeGeo = new THREE.BoxGeometry(0.28, 0.0024, 0.076);
-  const paperShadowGeo = new THREE.PlaneGeometry(PAPER_W + 0.18, PAPER_H + 0.18);
+  const tapeGeo = new THREE.BoxGeometry(0.33, 0.0026, 0.088);
+  const paperShadowGeo = new THREE.PlaneGeometry(PAPER_W + 0.20, PAPER_H + 0.20);
 
   const tapedPapers = [];
   const tapedPaperCardMeshes = [];
@@ -1373,8 +1487,93 @@ export function createAct4Props3D(THREE, opts = {}) {
   let animWadId = null;
   let unfoldProgress = 0;
   let unfoldTarget = 0;
+  let currentMaxVertexZ = 0;
   let unfoldOriginX = wadsZone.cx;
   let unfoldOriginZ = wadsZone.cz;
+  let activePeekZone = {
+    cx: opts.peekZone?.cx ?? DEFAULT_PEEK_ZONE.cx,
+    cz: opts.peekZone?.cz ?? DEFAULT_PEEK_ZONE.cz,
+    radius: opts.peekZone?.radius ?? DEFAULT_PEEK_ZONE.radius,
+  };
+
+  function isWadInsidePeekZone(wad, pz = activePeekZone) {
+    return Math.hypot(wad.x - pz.cx, wad.z - pz.cz) <= pz.radius;
+  }
+
+  function isAnyWadInPeekZone(pz = activePeekZone) {
+    return wads.some((w) => isWadInsidePeekZone(w, pz));
+  }
+
+  function ensurePeekWad(peekOpts = {}) {
+    const pz = peekOpts.peekZone
+      ? {
+          cx: peekOpts.peekZone.cx ?? activePeekZone.cx,
+          cz: peekOpts.peekZone.cz ?? activePeekZone.cz,
+          radius: peekOpts.peekZone.radius ?? activePeekZone.radius,
+        }
+      : activePeekZone;
+    activePeekZone = { ...pz };
+
+    if (isAnyWadInPeekZone(pz)) {
+      return { rolled: false, inAct3PeekZone: true, wadId: null };
+    }
+
+    // Pick nearest wad to the Act 3 bottom-right peek corner
+    let best = wads[0];
+    let bestDist = Infinity;
+    for (let i = 0; i < wads.length; i++) {
+      const d = Math.hypot(wads[i].x - pz.cx, wads[i].z - pz.cz);
+      if (d < bestDist) {
+        bestDist = d;
+        best = wads[i];
+      }
+    }
+    if (!best) return { rolled: false, inAct3PeekZone: false, wadId: null };
+
+    // Clamp target neatly clear of open Book right cover (COVER_W = 2.12) & stamper/inkPad
+    let tx = pz.cx;
+    let tz = pz.cz;
+    const bookCos = 0.92388;
+    const bookSin = 0.38268;
+    const dX = tx - (-2.55);
+    const dZ = tz - (-0.35);
+    const bx = dX * (-bookSin) + dZ * bookCos;
+    const by = dX * bookCos + dZ * bookSin;
+    if (bx < 2.38 && by > -1.62 && by < 1.66) {
+      const pushR = 2.38 - bx;
+      tx += (-bookSin) * pushR;
+      tz += bookCos * pushR;
+    }
+
+    if (peekOpts.instant || isReducedMotion()) {
+      const dx = tx - best.x;
+      const dz = tz - best.z;
+      best.x = tx;
+      best.z = tz;
+      best.prevX = tx;
+      best.prevZ = tz;
+      best.vx = 0;
+      best.vz = 0;
+      best.peekReturnTarget = null;
+      applyRollForDelta(best, dx, dz);
+      syncWadVisuals();
+      onDirty?.();
+      return { rolled: true, instant: true, inAct3PeekZone: true, wadId: best.id };
+    }
+
+    // Apply natural gentle rolling physics impulse so it tumbles smoothly into the peek zone
+    best.peekReturnTarget = { x: tx, z: tz };
+    const dx = tx - best.x;
+    const dz = tz - best.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.001) {
+      const speed = clamp(dist * FRICTION_RATE * 0.92, 1.4, 9.5);
+      best.vx = (dx / dist) * speed;
+      best.vz = (dz / dist) * speed;
+    }
+    onDirty?.();
+    return { rolled: true, instant: false, inAct3PeekZone: isAnyWadInPeekZone(pz), wadId: best.id };
+  }
 
   function getZoneBounds() {
     const safeX = Math.max(0.1, wadsZone.halfX - WAD_RADIUS);
@@ -1398,33 +1597,47 @@ export function createAct4Props3D(THREE, opts = {}) {
   }
 
   function clampWadInsideZone(wad, bounceFactor = 0) {
-    const b = getZoneBounds();
-    if (wad.x < b.minX) {
-      wad.x = b.minX;
-      if (bounceFactor > 0 && wad.vx < 0) wad.vx = -wad.vx * bounceFactor;
-    } else if (wad.x > b.maxX) {
-      wad.x = b.maxX;
-      if (bounceFactor > 0 && wad.vx > 0) wad.vx = -wad.vx * bounceFactor;
-    }
-    if (wad.z < b.minZ) {
-      wad.z = b.minZ;
-      if (bounceFactor > 0 && wad.vz < 0) wad.vz = -wad.vz * bounceFactor;
-    } else if (wad.z > b.maxZ) {
-      wad.z = b.maxZ;
-      if (bounceFactor > 0 && wad.vz > 0) wad.vz = -wad.vz * bounceFactor;
+    // Allow a naturally auto-rolling peek wad to travel across open walnut wood outside the Book cover
+    if (!wad.peekReturnTarget) {
+      const b = getZoneBounds();
+      if (wad.x < b.minX) {
+        wad.x = b.minX;
+        if (bounceFactor > 0 && wad.vx < 0) wad.vx = -wad.vx * bounceFactor;
+      } else if (wad.x > b.maxX) {
+        wad.x = b.maxX;
+        if (bounceFactor > 0 && wad.vx > 0) wad.vx = -wad.vx * bounceFactor;
+      }
+      if (wad.z < b.minZ) {
+        wad.z = b.minZ;
+        if (bounceFactor > 0 && wad.vz < 0) wad.vz = -wad.vz * bounceFactor;
+      } else if (wad.z > b.maxZ) {
+        wad.z = b.maxZ;
+        if (bounceFactor > 0 && wad.vz > 0) wad.vz = -wad.vz * bounceFactor;
+      }
     }
 
-    // Soft keep-out from opened Book top-right corner (-2.07, +1.99) + bookmark tab
+    // Soft keep-out from opened Book cover (COVER_W = 2.12, COVER_H = 2.86, tabs to +1.64) + stamper/inkPad
     const dX = wad.x - (-2.55);
     const dZ = wad.z - (-0.35);
     const bookCos = 0.92388;
     const bookSin = 0.38268;
-    const u = dX * (-bookSin) + dZ * bookCos;
-    const v = dX * bookCos + dZ * bookSin;
-    if (u < 2.15 && v < 1.66) {
-      const push = 1.66 - v;
-      wad.x += bookCos * push;
-      wad.z += bookSin * push;
+    const bx = dX * (-bookSin) + dZ * bookCos;
+    const by = dX * bookCos + dZ * bookSin;
+    if (bx < 2.28 && by > -1.60 && by < 1.68) {
+      if (wad.peekReturnTarget) {
+        const pushR = 2.34 - bx;
+        wad.x += (-bookSin) * pushR;
+        wad.z += bookCos * pushR;
+      } else {
+        const push = 1.68 - by;
+        wad.x += bookCos * push;
+        wad.z += bookSin * push;
+      }
+    } else if (bx >= 2.10 && bx < 2.68 && by > -0.44 && by < 0.50) {
+      // Steer gently around vintage stamper & tin ink pad right outside fore-edge
+      const pushR = 2.70 - bx;
+      wad.x += (-bookSin) * pushR;
+      wad.z += bookCos * pushR;
     }
   }
 
@@ -1520,7 +1733,7 @@ export function createAct4Props3D(THREE, opts = {}) {
 
   function clampPaperToBoard(x, z) {
     const maxX = BOARD_W * 0.5 - PAPER_W * 0.5 + PAPER_OVERHANG;
-    const minZ = -0.48; // Keep cleanly below uncovered steel spring clamp (-1.06)
+    const minZ = -0.56; // Keep cleanly below uncovered steel spring clamp (-1.36)
     const maxZ = BOARD_H * 0.5 - PAPER_H * 0.5 + PAPER_OVERHANG;
     return {
       x: clamp(x, -maxX, maxX),
@@ -1558,10 +1771,11 @@ export function createAct4Props3D(THREE, opts = {}) {
     unfoldedGroup.visible = visible;
 
     const e = easeOutCubic(p);
-    const liftE = Math.min(1, e * 1.6);
-    const sx = lerp(0.20, 1.0, e);
-    const sy = lerp(0.20, 1.0, e);
-    const sz = lerp(1.55, 1.0, e);
+    const liftE = Math.min(1, e * 1.45);
+    const shadowScale = lerp(0.24, 1.0, e);
+
+    // Genuine 12x14 vertex-deformed paper uncrumpling with dynamic lamp normals!
+    currentMaxVertexZ = updateUnfoldedSheetVertices(sheetGeo, p);
 
     const openCenterX = Math.max(wadsZone.cx + 0.20, -1.04);
     const openCenterZ = wadsZone.cz + 0.04;
@@ -1571,17 +1785,17 @@ export function createAct4Props3D(THREE, opts = {}) {
       lerp(unfoldOriginZ, openCenterZ, e)
     );
     // Orient upright for camera.up = (+1, 0, 0)
-    unfoldedGroup.rotation.y = -Math.PI / 2 + lerp(0.22, -0.015, e);
-    sheetPivot.scale.set(sx, sy, sz);
-    unfoldedShadowMesh.scale.set(sx, sy, 1);
-    unfoldedShadowMat.opacity = 0.56 * e;
+    unfoldedGroup.rotation.y = -Math.PI / 2 + lerp(0.24, -0.015, e);
+    sheetPivot.scale.set(1, 1, 1);
+    unfoldedShadowMesh.scale.set(shadowScale, shadowScale, 1);
+    unfoldedShadowMat.opacity = 0.58 * e;
 
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
       if (animWadId && w.id === animWadId && p > 0.005) {
-        const wScale = Math.max(0.001, 1 - Math.min(1, p * 1.65));
+        const wScale = Math.max(0.001, 1 - Math.min(1, p * 2.2));
         w.shakeGroup.scale.setScalar(wScale);
-        w.holder.visible = p < 0.72;
+        w.holder.visible = p < 0.45;
       } else {
         const liftScale = 1 + w.lift * 0.04;
         w.shakeGroup.scale.setScalar(liftScale);
@@ -1710,6 +1924,7 @@ export function createAct4Props3D(THREE, opts = {}) {
 
     wad.vx = 0;
     wad.vz = 0;
+    wad.peekReturnTarget = null;
     const nowMs = performance.now();
     wadDragState = {
       wadIndex,
@@ -1949,6 +2164,9 @@ export function createAct4Props3D(THREE, opts = {}) {
 
     wadDragState = null;
     paperDragState = null;
+    match.peekReturnTarget = null;
+    match.vx = 0;
+    match.vz = 0;
     unfoldedWadId = match.id;
     animWadId = match.id;
     unfoldOriginX = match.x;
@@ -2176,7 +2394,35 @@ export function createAct4Props3D(THREE, opts = {}) {
 
     for (let i = 0; i < wads.length; i++) {
       const w = wads[i];
-      if (i === draggedWadIdx) continue;
+      if (i === draggedWadIdx) {
+        w.peekReturnTarget = null;
+        continue;
+      }
+      if (w.peekReturnTarget) {
+        const tdx = w.peekReturnTarget.x - w.x;
+        const tdz = w.peekReturnTarget.z - w.z;
+        const tDist = Math.hypot(tdx, tdz);
+        if (tDist < 0.08 && Math.hypot(w.vx, w.vz) < 0.25) {
+          w.x = w.peekReturnTarget.x;
+          w.z = w.peekReturnTarget.z;
+          w.vx = 0;
+          w.vz = 0;
+          w.peekReturnTarget = null;
+        } else {
+          // Gentle steering + rolling tumble toward peek corner
+          const desiredSpeed = clamp(tDist * 4.2, 0.45, 5.2);
+          const dVx = (tdx / Math.max(0.001, tDist)) * desiredSpeed;
+          const dVz = (tdz / Math.max(0.001, tDist)) * desiredSpeed;
+          const steerK = 1 - Math.exp(-6.5 * stepDt);
+          w.vx = lerp(w.vx, dVx, steerK);
+          w.vz = lerp(w.vz, dVz, steerK);
+          w.x += w.vx * stepDt;
+          w.z += w.vz * stepDt;
+          clampWadInsideZone(w, 0.35);
+          anyActive = true;
+        }
+        continue;
+      }
       const speed = Math.hypot(w.vx, w.vz);
       if (speed >= SLEEP_SPEED) {
         w.x += w.vx * stepDt;
@@ -2379,12 +2625,18 @@ export function createAct4Props3D(THREE, opts = {}) {
       paintedWadId,
       sheetTexturePopulated: Boolean(paintedWadId),
       unfoldProgress: +unfoldProgress.toFixed(4),
+      maxVertexZ: +currentMaxVertexZ.toFixed(4),
+      inAct3PeekZone: isAnyWadInPeekZone(),
+      isBusy: Boolean(wadDragState !== null || (paperDragState && paperDragState.moved) || (unfoldedWadId !== null && unfoldTarget > 0)),
       isDraggingWad: wadDragState !== null,
       isDraggingPaper: paperDragState !== null && paperDragState.moved,
       boardW: BOARD_W,
       boardH: BOARD_H,
       boardDepth: BOARD_DEPTH,
+      paperW: PAPER_W,
+      paperH: PAPER_H,
       tapedPapers: paperSnapshots,
+      tapedPaperWorldYs: paperSnapshots.map((p) => p.worldY),
       clipboardClipBottomWorldX: +tmpWorldPosA.x.toFixed(4),
       clipboardClipBottomWorldZ: +tmpWorldPosA.z.toFixed(4),
     };
@@ -2414,14 +2666,23 @@ export function createAct4Props3D(THREE, opts = {}) {
 
   syncWadVisuals();
   syncTapedPaperVisuals();
+  currentMaxVertexZ = updateUnfoldedSheetVertices(sheetGeo, 0);
 
   return {
     group: root,
+    BOARD_W,
+    BOARD_H,
+    BOARD_DEPTH,
+    PAPER_W,
+    PAPER_H,
     wadClickMeshes,
     tapedPaperCardMeshes,
     clipboardClickMeshes,
     unfoldedSheetMesh: sheetMesh,
     unfoldedSheetCorners,
+    get inAct3PeekZone() { return isAnyWadInPeekZone(); },
+    ensurePeekWad,
+    isAnyWadInPeekZone,
     setLayout,
     update,
     tidyBoard,
@@ -2438,6 +2699,7 @@ export function createAct4Props3D(THREE, opts = {}) {
     isDraggingTapedPaper: () => Boolean(paperDragState && paperDragState.moved),
     isDraggingAny: () => wadDragState !== null || paperDragState !== null,
     isUnfoldedOpen: () => unfoldedWadId !== null && unfoldTarget > 0,
+    isBusy: () => Boolean(wadDragState !== null || paperDragState !== null || (unfoldedWadId !== null && unfoldTarget > 0)),
     getOpenWadId: () => unfoldedWadId,
     getDebugState,
     dispose,

@@ -1070,3 +1070,526 @@ export function setupScrollDetentRail({
 
 // Backwards-compatible alias
 export const setupAct2ScrollConductor = setupScrollDetentRail;
+
+/**
+ * 4. Unified Continuous 3D Scroll Rail (Pass 4A — S ∈ [0.00, 1.00])
+ * Directly scrubs worldScroll across Acts 2 -> 3 (cover flip + leaf curls) -> 4 -> 5
+ * with zero forced snap-away at intermediate values (e.g. S=0.36 or S=0.515).
+ * Smart 360° loop-back:
+ * - Mail (closed/open, Résumé NOT unfolded): scrolling down past S=1.00 charges ~220px -> Rewind to Printer.
+ * - Unfolded 3D Résumé: wheel pans top-to-bottom; scrolling down past bottom (~260px) -> refold + Rewind;
+ *   scrolling up past top (~220px) -> return cleanly to Act 4 (S = 0.855).
+ * Strictly immune while scratching 3D foil, dragging wads/taped papers, or viewing an unfolded Act 4 sheet.
+ */
+export function setupUnifiedScrollRail({
+  getActiveStation,
+  isAct1Idle,
+  isPrintOrRewindBusy,
+  isFallbackActive,
+  isReducedMotion,
+  getWorldScroll,
+  setWorldScroll,
+  getTotalTravelPx,
+  triggerPrint,
+  triggerReturnToPrinter,
+  isScratchingFoil,
+  isAct4Busy,
+  isResumeOpen,
+  getResumePanState,
+  panResumeBy,
+  exitResumeToAct4,
+  exitResumeToRewind,
+  railEl,
+  stationLabelEl,
+  nextCapEl,
+  trackEl,
+  thumbEl,
+  tensionFillEl,
+}) {
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  const MAIL_REWIND_THRESHOLD_PX = 220;
+  const RESUME_REWIND_THRESHOLD_PX = 260;
+  const RESUME_TO_ACT4_THRESHOLD_PX = 220;
+  const COOLDOWN_MS = 560;
+  const DECAY_IDLE_MS = 300;
+
+  let detentCharge = 0; // [-1, 1] (+ = rewind/down, - = up/act4)
+  let activeBoundary = null; // 'mail-rewind' | 'resume-rewind' | 'resume-to-act4' | null
+  let cooldownUntilMs = 0;
+  let decayTimer = null;
+  let decayRaf = null;
+  let lastDecayMs = 0;
+  let lastSegmentLabel = '02 News';
+  let lastNextCap = 'Flip';
+
+  const paintTensionGauge = () => {
+    if (!tensionFillEl || !railEl) return;
+    const abs = Math.min(1, Math.abs(detentCharge));
+    if (abs <= 0.004) {
+      tensionFillEl.style.transform = 'scaleY(0)';
+      tensionFillEl.style.opacity = '0';
+      railEl.removeAttribute('data-detent-dir');
+      railEl.removeAttribute('data-detent-mode');
+      if (nextCapEl) nextCapEl.textContent = lastNextCap;
+      return;
+    }
+    const isRewind = activeBoundary === 'mail-rewind' || activeBoundary === 'resume-rewind';
+    railEl.dataset.detentDir = detentCharge > 0 ? 'down' : 'up';
+    if (isRewind) {
+      railEl.dataset.detentMode = 'rewind';
+      if (nextCapEl) nextCapEl.textContent = '↺ Rewind';
+    } else {
+      railEl.removeAttribute('data-detent-mode');
+      if (nextCapEl) nextCapEl.textContent = '↑ Act 4';
+    }
+    tensionFillEl.style.transform = `scaleY(${abs.toFixed(3)})`;
+    tensionFillEl.style.opacity = '1';
+  };
+
+  const stopDecay = () => {
+    if (decayTimer) {
+      clearTimeout(decayTimer);
+      decayTimer = null;
+    }
+    if (decayRaf) {
+      cancelAnimationFrame(decayRaf);
+      decayRaf = null;
+    }
+  };
+
+  const resetDetent = () => {
+    stopDecay();
+    detentCharge = 0;
+    activeBoundary = null;
+    paintTensionGauge();
+  };
+
+  const runDecayTick = (nowMs) => {
+    decayRaf = null;
+    const dt = Math.min(0.06, Math.max(0.004, (nowMs - lastDecayMs) / 1000));
+    lastDecayMs = nowMs;
+    detentCharge *= Math.exp(-10 * dt);
+    if (Math.abs(detentCharge) <= 0.008) {
+      detentCharge = 0;
+      activeBoundary = null;
+      paintTensionGauge();
+      return; // strictly 0 FPS idle sleep!
+    }
+    paintTensionGauge();
+    decayRaf = requestAnimationFrame(runDecayTick);
+  };
+
+  const scheduleDecay = () => {
+    stopDecay();
+    if (Math.abs(detentCharge) <= 0.004) return;
+    decayTimer = setTimeout(() => {
+      decayTimer = null;
+      if (isReducedMotion?.()) {
+        resetDetent();
+        return;
+      }
+      lastDecayMs = performance.now();
+      decayRaf = requestAnimationFrame(runDecayTick);
+    }, DECAY_IDLE_MS);
+  };
+
+  const startCooldown = () => {
+    cooldownUntilMs = performance.now() + COOLDOWN_MS;
+    resetDetent();
+  };
+
+  const resolveSegmentCopy = (s, resumeOpen) => {
+    if (resumeOpen) return { label: '05 Résumé', next: '↺ Rewind' };
+    if (s < 0.30) return { label: '02 News', next: 'Flip' };
+    if (s < 0.42) return { label: 'Cover Flip', next: 'S1' };
+    if (s < 0.47) return { label: '03 Book S1', next: 'Leaf 1' };
+    if (s < 0.56) return { label: 'Leaf 1', next: 'S2' };
+    if (s < 0.60) return { label: '03 Book S2', next: 'Leaf 2' };
+    if (s < 0.69) return { label: 'Leaf 2', next: 'S3' };
+    if (s < 0.73) return { label: '03 Book S3', next: 'Act 4' };
+    if (s < 0.83) return { label: 'To Act 4', next: 'Drafts' };
+    if (s < 0.88) return { label: '04 Drafts', next: 'Mail' };
+    if (s < 0.96) return { label: 'To Mail', next: 'Mail' };
+    return { label: '05 Mail', next: '↺ Rewind' };
+  };
+
+  const syncRailVisual = (t) => {
+    if (!railEl || !trackEl || !thumbEl) return;
+    const clamped = clamp01(t);
+    const trackH = trackEl.clientHeight || 176;
+    const thumbH = thumbEl.clientHeight || 28;
+    const maxY = Math.max(0, trackH - thumbH);
+    thumbEl.style.transform = `translate3d(0, ${(clamped * maxY).toFixed(1)}px, 0)`;
+    railEl.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+  };
+
+  const syncRailStation = ({
+    station,
+    worldScroll = 0,
+    resumeOpen = false,
+    resumePanProgress = 0,
+    rewinding = false,
+  } = {}) => {
+    if (!railEl) return;
+    const visible =
+      rewinding ||
+      station === 'newspaper' ||
+      station === 'notebook' ||
+      station === 'scrapbook' ||
+      station === 'contact';
+    railEl.hidden = !visible;
+    railEl.dataset.railStation = rewinding ? 'rewinding' : (station || '');
+    if (!visible) {
+      resetDetent();
+      return;
+    }
+
+    if (rewinding) {
+      lastSegmentLabel = '↺ Rewind';
+      lastNextCap = '01 Kiosk';
+      if (stationLabelEl) stationLabelEl.textContent = lastSegmentLabel;
+      if (nextCapEl) nextCapEl.textContent = lastNextCap;
+      railEl.dataset.detentMode = 'rewind';
+      syncRailVisual(clamp01(worldScroll));
+      return;
+    }
+
+    const s = clamp01(worldScroll);
+    const seg = resolveSegmentCopy(s, resumeOpen);
+    lastSegmentLabel = seg.label;
+    lastNextCap = seg.next;
+    if (stationLabelEl) stationLabelEl.textContent = lastSegmentLabel;
+    if (nextCapEl && Math.abs(detentCharge) <= 0.004) {
+      nextCapEl.textContent = lastNextCap;
+    }
+    syncRailVisual(resumeOpen ? clamp01(resumePanProgress) : s);
+  };
+
+  const pushCharge = (boundaryId, signedDy, thresholdPx, onCross) => {
+    if (activeBoundary && activeBoundary !== boundaryId) {
+      detentCharge = 0;
+    }
+    activeBoundary = boundaryId;
+    detentCharge = clamp(detentCharge + signedDy / thresholdPx, -1.25, 1.25);
+    paintTensionGauge();
+
+    const crossed =
+      (signedDy > 0 && detentCharge >= 1) || (signedDy < 0 && detentCharge <= -1);
+    if (crossed) {
+      const instant = Boolean(isReducedMotion?.());
+      startCooldown();
+      onCross?.({ instant });
+      return true;
+    }
+
+    scheduleDecay();
+    return false;
+  };
+
+  const isInteractingWith3D = () =>
+    Boolean(isScratchingFoil?.() || isAct4Busy?.());
+
+  const hasInnerScrollRoom = (target, dy) => {
+    const scrollable = target?.closest?.('[data-inner-scroll]');
+    if (!scrollable) return false;
+    const maxScroll = scrollable.scrollHeight - scrollable.clientHeight;
+    if (maxScroll <= 2) return false;
+    if (dy > 0 && scrollable.scrollTop < maxScroll - 1) return true;
+    if (dy < 0 && scrollable.scrollTop > 1) return true;
+    return false;
+  };
+
+  const handleScrollDelta = (dx, dy, target) => {
+    if (isFallbackActive?.()) return false;
+    if (isInteractingWith3D()) return false;
+    if (Math.abs(dy) < 0.25 && Math.abs(dx) < 0.25) return false;
+
+    const station = getActiveStation?.();
+    if (station === 'hub') return false;
+
+    if (isPrintOrRewindBusy?.()) return true;
+
+    // 1. Act 1 Idle: downward scroll triggers print
+    if (isAct1Idle?.()) {
+      if (dy > 24 && performance.now() >= cooldownUntilMs) {
+        triggerPrint?.();
+        startCooldown();
+        return true;
+      }
+      return false;
+    }
+
+    if (hasInnerScrollRoom(target, dy)) return false;
+
+    // 2. Act 5 Big 3D Résumé unfolded: wheel pans 3D camera top-to-bottom,
+    //    then bottom scroll-past charges ~260px -> refold + Return-to-Printer loop!
+    //    Top scroll-past charges ~220px -> return cleanly to Act 4 (S < 0.96).
+    if (station === 'contact' && isResumeOpen?.()) {
+      const before = getResumePanState?.() || {
+        atTop: false,
+        atBottom: false,
+        progress: 0,
+      };
+      const nearTop = Boolean(before.atTop || before.isAtTop);
+      const nearBottom = Boolean(before.atBottom || before.isAtBottom);
+
+      if (dy > 0 && nearBottom && Math.abs(dy) >= Math.abs(dx) * 0.5) {
+        if (performance.now() < cooldownUntilMs) return true;
+        pushCharge('resume-rewind', dy, RESUME_REWIND_THRESHOLD_PX, ({ instant }) => {
+          exitResumeToRewind?.({ instant });
+        });
+        return true;
+      }
+
+      if (dy < 0 && nearTop && Math.abs(dy) >= Math.abs(dx)) {
+        if (performance.now() < cooldownUntilMs) return true;
+        pushCharge('resume-to-act4', dy, RESUME_TO_ACT4_THRESHOLD_PX, ({ instant }) => {
+          exitResumeToAct4?.({ instant });
+        });
+        return true;
+      }
+
+      if (detentCharge !== 0) resetDetent();
+      const res = panResumeBy?.(dx, dy);
+      if (res && typeof res.progress === 'number') {
+        syncRailVisual(res.progress);
+      }
+      return true;
+    }
+
+    // 3. Unified continuous scroll-scrubbed S ∈ [0.00, 1.00] across Acts 2–5
+    const ws = getWorldScroll?.() || { target: 0, smooth: 0 };
+    const curTarget = typeof ws.target === 'number' ? ws.target : 0;
+
+    // Mail (closed or open, Résumé NOT unfolded): scrolling down past S=1.00 charges ~220px -> Rewind!
+    if (curTarget >= 0.995 && dy > 0 && (station === 'contact' || curTarget >= 0.995)) {
+      if (performance.now() < cooldownUntilMs) return true;
+      pushCharge('mail-rewind', dy, MAIL_REWIND_THRESHOLD_PX, ({ instant }) => {
+        triggerReturnToPrinter?.({ instant });
+      });
+      return true;
+    }
+
+    if (detentCharge !== 0) resetDetent();
+    if (performance.now() < cooldownUntilMs && curTarget >= 0.995 && dy > 0) return true;
+
+    const travel = Math.max(1200, getTotalTravelPx?.() || 4200);
+    const next = clamp01(curTarget + dy / travel);
+    setWorldScroll?.(next);
+    const seg = resolveSegmentCopy(next, false);
+    lastSegmentLabel = seg.label;
+    lastNextCap = seg.next;
+    if (stationLabelEl) stationLabelEl.textContent = lastSegmentLabel;
+    if (nextCapEl) nextCapEl.textContent = lastNextCap;
+    syncRailVisual(next);
+    return true;
+  };
+
+  // ---- Wheel & Trackpad Listener ----
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (isFallbackActive?.()) return;
+      const mult = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? window.innerHeight * 0.85 : 1;
+      const dx = e.deltaX * mult;
+      const dy = e.deltaY * mult;
+      const consumed = handleScrollDelta(dx, dy, e.target);
+      if (consumed && e.cancelable) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  // ---- Touch Vertical Drag Listener (Preserves scratch-foil & Act 4 drags) ----
+  let touchId = null;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchLastY = 0;
+  let touchMode = 'idle';
+
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (isFallbackActive?.() || e.pointerType === 'mouse') return;
+      const station = getActiveStation?.();
+      if (station !== 'newspaper' && station !== 'notebook' && station !== 'scrapbook' && station !== 'contact') return;
+      if (isInteractingWith3D()) return;
+      if (station === 'contact' && isResumeOpen?.()) return;
+      if (
+        e.target.closest('#desk-pull-ribbon') ||
+        e.target.closest('#act2-scroll-rail') ||
+        e.target.closest('#act5-bottom-bar') ||
+        e.target.closest('#mobile-book-switcher') ||
+        e.target.closest('#act4-hud-pill')
+      ) {
+        return;
+      }
+      touchId = e.pointerId;
+      touchStartX = e.clientX;
+      touchStartY = e.clientY;
+      touchLastY = e.clientY;
+      touchMode = 'pending';
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (touchId === null || e.pointerId !== touchId || touchMode === 'ignore') return;
+      if (isInteractingWith3D()) {
+        touchMode = 'ignore';
+        return;
+      }
+      const foilCanvas = e.target?.closest?.('.scratch-foil-canvas');
+      if (foilCanvas?.dataset.scratching === '1') {
+        touchMode = 'ignore';
+        return;
+      }
+      if (touchMode === 'pending') {
+        const dx = e.clientX - touchStartX;
+        const dy = e.clientY - touchStartY;
+        if (Math.hypot(dx, dy) < 7) return;
+        if (Math.abs(dx) > Math.abs(dy) && e.target?.closest?.('.scratch-box')) {
+          touchMode = 'ignore';
+          return;
+        }
+        if (Math.abs(dy) >= Math.abs(dx)) {
+          touchMode = 'scroll';
+        } else {
+          touchMode = 'ignore';
+          return;
+        }
+      }
+      if (touchMode === 'scroll') {
+        const dy = (touchLastY - e.clientY) * 1.45;
+        touchLastY = e.clientY;
+        const consumed = handleScrollDelta(0, dy, e.target);
+        if (consumed && e.cancelable) e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  const endTouch = (e) => {
+    if (touchId !== null && (!e || e.pointerId === touchId)) {
+      touchId = null;
+      touchMode = 'idle';
+    }
+  };
+  window.addEventListener('pointerup', endTouch, { passive: true });
+  window.addEventListener('pointercancel', endTouch, { passive: true });
+
+  // ---- Keyboard Scrolling Across Unified S Rail & Résumé Pan ----
+  window.addEventListener('keydown', (e) => {
+    if (isFallbackActive?.()) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const station = getActiveStation?.();
+    if (station !== 'newspaper' && station !== 'notebook' && station !== 'scrapbook' && station !== 'contact') return;
+    if (isInteractingWith3D() || isPrintOrRewindBusy?.()) return;
+
+    if (station === 'contact' && isResumeOpen?.()) {
+      const px = e.shiftKey ? 220 : 120;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleScrollDelta(0, px, document.body);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        handleScrollDelta(0, -px, document.body);
+      } else if (e.key === 'PageDown') {
+        e.preventDefault();
+        handleScrollDelta(0, 320, document.body);
+      } else if (e.key === 'PageUp') {
+        e.preventDefault();
+        handleScrollDelta(0, -320, document.body);
+      }
+      return;
+    }
+
+    const cur = getWorldScroll?.()?.target ?? 0;
+    let next = null;
+    if (e.key === 'ArrowDown') next = clamp01(cur + 0.035);
+    else if (e.key === 'ArrowUp') next = clamp01(cur - 0.035);
+    else if (e.key === 'PageDown') next = clamp01(cur + 0.09);
+    else if (e.key === 'PageUp') next = clamp01(cur - 0.09);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = 1;
+    else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
+      next = clamp01(cur + (e.shiftKey ? -0.07 : 0.07));
+    }
+
+    if (next !== null) {
+      e.preventDefault();
+      resetDetent();
+      setWorldScroll?.(next);
+      syncRailVisual(next);
+    }
+  });
+
+  // ---- Interactive Right-Edge Track Scrubber (Full S ∈ [0.00, 1.00]) ----
+  if (railEl && trackEl) {
+    let scrubbing = false;
+    let scrubPointerId = null;
+
+    const scrubAtClientY = (clientY) => {
+      if (getActiveStation?.() === 'contact' && isResumeOpen?.()) return;
+      if (isPrintOrRewindBusy?.()) return;
+      const rect = trackEl.getBoundingClientRect();
+      const thumbH = thumbEl?.clientHeight || 28;
+      const usable = Math.max(1, rect.height - thumbH);
+      const t = clamp01((clientY - rect.top - thumbH * 0.5) / usable);
+      resetDetent();
+      setWorldScroll?.(t);
+      const seg = resolveSegmentCopy(t, false);
+      lastSegmentLabel = seg.label;
+      lastNextCap = seg.next;
+      if (stationLabelEl) stationLabelEl.textContent = lastSegmentLabel;
+      if (nextCapEl) nextCapEl.textContent = lastNextCap;
+      syncRailVisual(t);
+    };
+
+    railEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const station = getActiveStation?.();
+      if (station !== 'newspaper' && station !== 'notebook' && station !== 'scrapbook' && station !== 'contact') return;
+      scrubbing = true;
+      scrubPointerId = e.pointerId;
+      railEl.classList.add('is-scrubbing');
+      try { railEl.setPointerCapture?.(e.pointerId); } catch {}
+      scrubAtClientY(e.clientY);
+    });
+
+    railEl.addEventListener('pointermove', (e) => {
+      if (!scrubbing || e.pointerId !== scrubPointerId) return;
+      scrubAtClientY(e.clientY);
+    });
+
+    const endScrub = (e) => {
+      if (!scrubbing) return;
+      if (e && scrubPointerId !== null && e.pointerId !== scrubPointerId) return;
+      scrubbing = false;
+      scrubPointerId = null;
+      railEl.classList.remove('is-scrubbing');
+    };
+    railEl.addEventListener('pointerup', endScrub);
+    railEl.addEventListener('pointercancel', endScrub);
+    railEl.addEventListener('lostpointercapture', endScrub);
+  }
+
+  return {
+    syncRailVisual,
+    syncRailStation,
+    resetDetent,
+    getDetentState: () => ({
+      charge: Number(detentCharge.toFixed(4)),
+      direction: detentCharge > 0.001 ? 'down' : detentCharge < -0.001 ? 'up' : 'idle',
+      mode: activeBoundary || 'idle',
+      cooldownActive: performance.now() < cooldownUntilMs,
+      activeBoundary,
+    }),
+  };
+}

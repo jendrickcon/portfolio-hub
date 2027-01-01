@@ -1,12 +1,13 @@
-// Paper Desk 3D World — Pass 3 Main Surface & Accessibility Controller
+// Paper Desk 3D World — Pass 4A Main Surface & Accessibility Controller
 // Connects ONE persistent Three.js warm dark walnut studio & desk world (world-scene.js)
 // with ZERO visible DOM slabs/cards/paper over WebGL:
-// - 100% 3D texture-native Kiosk, Newspaper (live UV foil), Field Notebook (3D tabs & live stamps),
-//   Act 4 (4 colliding/pre-printed wads + big empty wooden clipboard w/ 4 3D-stackable taped papers),
-//   Act 5 (3D Airmail envelope + live postmark + 4-quadrant quarter-fold Résumé), and 3D Retro CRT PC.
+// - 100% 3D texture-native Kiosk, Newspaper (live UV foil), Field Notebook (3D tabs, raised Passport & live stamp slam),
+//   Act 4 (4 colliding/pre-printed wads w/ origami unfold + bigger overhanging wooden clipboard w/ 4 taped papers),
+//   Act 5 (tilted 3D Airmail envelope + inline Copy SVG icon + quarter-fold Résumé), and enlarged 3D CRT workstation.
 // - Invisible (opacity: 0) accessible <button> / <a> hit-targets synced over exact 3D projected coordinates,
 //   showing crisp :focus-visible rings ONLY on keyboard Tab.
-// - Continuous scroll-detent rail across the closed 5-act loop, immune to 3D foil/wad/taped-paper drags.
+// - Unified continuous damped worldScroll rail S ∈ [0.00, 1.00] across Acts 2–5 with smart 360° Rewind loop-back
+//   from both Mail (past S=1.00) and the bottom of the unfolded panned 3D Résumé.
 // - Accessible 2D fallback strictly gated behind !webglActive (display: none whenever WebGL is active).
 
 import {
@@ -19,9 +20,19 @@ import {
 } from './desk-data.js';
 import {
   setupPullRibbon,
-  setupScrollDetentRail,
+  setupUnifiedScrollRail,
 } from './paper-physics.js';
 import { createPaperDeskWorld } from './world-scene.js';
+
+const SCROLL_BOOKMARKS = {
+  newspaper: 0.0,
+  spread1: 0.445,
+  spread2: 0.58,
+  spread3: 0.71,
+  scrapbook: 0.855,
+  contact: 0.975,
+};
+const WORLD_TOTAL_TRAVEL_PX = 4200;
 
 function isReducedMotion() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -52,6 +63,8 @@ const state = {
   crtToastOpen: false,
   fallbackActive: false,
   newspaperScroll: 0,
+  worldScroll: 0,
+  rewinding: false,
 };
 
 const el = {
@@ -128,14 +141,46 @@ function pushLiveStateToWorld() {
   world?.syncLiveState?.(getLiveStateSnapshot());
 }
 
+function getWorldScrollSnapshot() {
+  const ws = world?.getWorldScroll?.();
+  if (ws && typeof ws.target === 'number') return ws;
+  return {
+    target: state.worldScroll,
+    smooth: state.worldScroll,
+    openProgress: state.bookOpen ? 1 : 0,
+    leaf1T: state.notebookSpread >= 2 ? 1 : 0,
+    leaf2T: state.notebookSpread >= 3 ? 1 : 0,
+  };
+}
+
+function getResumePanSnapshot() {
+  const pan = world?.getAct5ResumePanState?.();
+  if (pan) {
+    return {
+      isResumeOpen: Boolean(pan.isResumeOpen ?? state.resumeStage === 'unfolded'),
+      progress: typeof pan.progress === 'number' ? pan.progress : 0,
+      atTop: Boolean(pan.atTop ?? pan.isAtTop),
+      atBottom: Boolean(pan.atBottom ?? pan.isAtBottom),
+    };
+  }
+  return {
+    isResumeOpen: state.resumeStage === 'unfolded',
+    progress: 0,
+    atTop: Boolean(world?.isAct5AtTopEdge?.()),
+    atBottom: false,
+  };
+}
+
 function syncScrollRail() {
-  const scrollTarget = world?.getNewspaperScroll?.()?.target ?? state.newspaperScroll;
+  const ws = getWorldScrollSnapshot();
+  const pan = getResumePanSnapshot();
+  const isRewindActive = Boolean(state.rewinding || world?.getDebugState?.()?.rewinding);
   scrollDetentRail?.syncRailStation({
     station: state.activeStation,
-    spread: state.notebookSpread,
-    scrollProgress: scrollTarget,
-    envelopeOpen: state.envelopeOpen,
-    resumeStage: state.resumeStage,
+    worldScroll: ws.smooth ?? ws.target ?? state.worldScroll,
+    resumeOpen: state.activeStation === 'contact' && pan.isResumeOpen,
+    resumePanProgress: pan.progress,
+    rewinding: isRewindActive,
   });
 }
 
@@ -438,8 +483,8 @@ function buildHitTargets() {
     label: `Email ${PROFILE.email}`,
   });
   registerHitTarget({
-    id: 'act5-copy-email',
-    label: `Copy email address ${PROFILE.email}`,
+    id: 'copy-email',
+    label: 'Copy email address',
     onClick: () => copyEmail(),
   });
   registerHitTarget({
@@ -571,7 +616,10 @@ function syncHitRects(rects = {}) {
       }
     }
 
-    const r = lastHitRects[id];
+    const r =
+      id === 'copy-email'
+        ? (lastHitRects['copy-email'] || lastHitRects['act5-copy-email'])
+        : lastHitRects[id];
     const valid =
       r &&
       r.visible &&
@@ -588,8 +636,9 @@ function syncHitRects(rects = {}) {
       return;
     }
 
-    const w = Math.max(minSize, Math.round(r.width));
-    const h = Math.max(minSize, Math.round(r.height));
+    const effectiveMin = id === 'copy-email' ? Math.max(44, minSize) : minSize;
+    const w = Math.max(effectiveMin, Math.round(r.width));
+    const h = Math.max(effectiveMin, Math.round(r.height));
     const cx = r.left + r.width * 0.5;
     const cy = r.top + r.height * 0.5;
     const left = Math.max(0, Math.min(vw - w, Math.round(cx - w * 0.5)));
@@ -608,21 +657,31 @@ function syncHitRects(rects = {}) {
    ============================================================ */
 function setKioskScreenIdle() {
   state.printStage = 'idle';
+  state.rewinding = false;
   if (el.kioskSkipAnimBtn) el.kioskSkipAnimBtn.hidden = true;
   if (el.kioskHint) el.kioskHint.textContent = 'Click screen, press the red button, or scroll down to print';
+  syncScrollRail();
 }
 
 function setKioskScreenPrinting(stage) {
   state.printStage = stage;
+  state.rewinding = stage === 'rewinding';
   if (stage === 'idle') {
     setKioskScreenIdle();
     return;
   }
-  if (el.kioskSkipAnimBtn) el.kioskSkipAnimBtn.hidden = stage === 'complete' || stage === 'done';
+  if (el.kioskSkipAnimBtn) {
+    el.kioskSkipAnimBtn.hidden = stage === 'complete' || stage === 'done' || stage === 'rewinding';
+  }
   if (el.kioskHint) {
     el.kioskHint.textContent =
-      stage === 'aerial' ? 'Gliding overhead onto the walnut desk...' : 'Printing Issue 04...';
+      stage === 'rewinding'
+        ? 'Rewinding edition back into the printer...'
+        : stage === 'aerial'
+          ? 'Gliding overhead onto the walnut desk...'
+          : 'Printing Issue 04...';
   }
+  syncScrollRail();
 }
 
 /* ============================================================
@@ -901,7 +960,7 @@ function buildAct5Controls() {
   el.act5FocusLetterBtn?.addEventListener('click', () => focusAct5Target('letter'));
   el.act5FocusResumeBtn?.addEventListener('click', () => focusAct5Target('resume'));
   el.act5RefoldBtn?.addEventListener('click', () => refoldResume());
-  el.act5LoopPrinterBtn?.addEventListener('click', () => goToStation('kiosk'));
+  el.act5LoopPrinterBtn?.addEventListener('click', () => triggerReturnToPrinter());
   syncAct5BottomBar();
 }
 
@@ -1010,11 +1069,39 @@ function triggerPrint() {
   return Boolean(started);
 }
 
+function setWorldScroll(s, opts = {}) {
+  const clamped = Math.max(0, Math.min(1, Number(s) || 0));
+  state.worldScroll = clamped;
+  if (world?.setWorldScroll) {
+    world.setWorldScroll(clamped, opts);
+  } else {
+    world?.setNewspaperScroll?.(Math.min(1, clamped / 0.30), opts);
+  }
+  syncScrollRail();
+  return clamped;
+}
+
+function triggerReturnToPrinter(opts = {}) {
+  state.rewinding = true;
+  if (world?.triggerReturnToPrinter) {
+    world.triggerReturnToPrinter({ instant: isReducedMotion(), ...opts });
+  } else {
+    world?.goToStation?.('kiosk', opts);
+  }
+  syncScrollRail();
+  announce('Rewinding edition back to Print Kiosk');
+  return true;
+}
+
 function setNewspaperScroll(t, opts = {}) {
   const clamped = Math.max(0, Math.min(1, Number(t) || 0));
   state.newspaperScroll = clamped;
-  world?.setNewspaperScroll?.(clamped, opts);
-  scrollDetentRail?.syncRailVisual(clamped);
+  if (world?.setNewspaperScroll) {
+    world.setNewspaperScroll(clamped, opts);
+  } else {
+    setWorldScroll(clamped * 0.30, opts);
+  }
+  syncScrollRail();
   return clamped;
 }
 
@@ -1092,78 +1179,53 @@ function bindGlobalControls() {
     onPullTrigger: () => toggleHub(),
   });
 
-  scrollDetentRail = setupScrollDetentRail({
+  scrollDetentRail = setupUnifiedScrollRail({
     getActiveStation: () => state.activeStation,
-    isAct1Idle: () => state.activeStation === 'kiosk' && state.printStage === 'idle',
+    isAct1Idle: () => state.activeStation === 'kiosk' && state.printStage === 'idle' && !state.rewinding,
+    isPrintOrRewindBusy: () =>
+      Boolean(
+        state.rewinding ||
+        world?.getDebugState?.()?.rewinding ||
+        state.printStage === 'ignition' ||
+        state.printStage === 'extrude' ||
+        state.printStage === 'aerial'
+      ),
     isFallbackActive: () => state.fallbackActive,
     isReducedMotion,
-    isWorldAnimating: () => Boolean(world?.isAnimating?.()),
-    getScrollState: () => {
-      const sc = world?.getNewspaperScroll?.();
-      return {
-        smooth: sc?.smooth ?? state.newspaperScroll,
-        target: sc?.target ?? state.newspaperScroll,
-      };
-    },
-    setScrollTarget: (t) => setNewspaperScroll(t),
-    getTravelPx: () => 1450,
+    getWorldScroll: () => getWorldScrollSnapshot(),
+    setWorldScroll: (s) => setWorldScroll(s),
+    getTotalTravelPx: () => WORLD_TOTAL_TRAVEL_PX,
     triggerPrint: () => triggerPrint(),
-    getBookState: () => ({
-      open: state.bookOpen,
-      spread: state.notebookSpread,
-      turning: state.bookTurning,
-    }),
-    openBookFromAct2: ({ instant }) => {
-      openBook({ instant });
-    },
-    closeBookToAct2: ({ instant }) => {
-      setNewspaperScroll(1, { instant: true });
-      goToStation('newspaper', { instant });
-    },
-    turnBookSpread: (spread, { instant }) => {
-      turnBookSpread(spread, { instant });
-    },
-    triggerWadsQuiverBurst: () => {
-      world?.triggerWadsQuiverBurst?.();
-    },
-    flyBookToAct4: ({ instant }) => {
-      goToStation('scrapbook', { instant });
-    },
-    flyAct4ToBook: ({ instant }) => {
-      state.notebookSpread = 3;
-      world?.turnBookSpread?.(3, { instant: true });
-      openBook({ instant });
-    },
+    triggerReturnToPrinter: ({ instant }) => triggerReturnToPrinter({ instant }),
     isScratchingFoil: () => Boolean(world?.isScratchingFoil?.()),
-    isDraggingWad: () => Boolean(world?.isDraggingWad?.()),
-    isDraggingTapedPaper: () => Boolean(world?.isDraggingTapedPaper?.()),
-    isUnfoldedWadOpen: () => Boolean(state.openWadId || world?.isUnfoldedWadOpen?.()),
-    nudgeAirmailEnvelope: () => {
-      world?.nudgeAirmailEnvelope?.();
-    },
-    flyAct4ToAct5: ({ instant }) => {
-      goToStation('contact', { instant });
-    },
-    getAct5State: () => ({
-      envelopeOpen: state.envelopeOpen,
-      resumeStage: state.resumeStage,
-    }),
-    flyAct5ToAct4: ({ instant }) => {
-      goToStation('scrapbook', { instant });
-    },
-    openEnvelopeFromScroll: ({ instant }) => {
-      openEnvelope({ instant });
-    },
-    unfoldResumeFromScroll: ({ instant }) => {
-      unfoldResume({ instant });
-    },
-    panAct5ByPixels: (dx, dy) => {
+    isAct4Busy: () =>
+      Boolean(
+        world?.isAct4Busy?.() ||
+        world?.isDraggingWad?.() ||
+        world?.isDraggingTapedPaper?.() ||
+        state.openWadId ||
+        world?.isUnfoldedWadOpen?.()
+      ),
+    isResumeOpen: () =>
+      Boolean(
+        world?.isAct5ResumeOpen?.() ?? (state.resumeStage === 'unfolded')
+      ),
+    getResumePanState: () => getResumePanSnapshot(),
+    panResumeBy: (dx, dy) => {
+      if (world?.panAct5ResumeBy) {
+        return world.panAct5ResumeBy(dy);
+      }
       world?.panAct5ByPixels?.(dx, dy);
+      return getResumePanSnapshot();
     },
-    panAct5Camera: (dxWorld, dzWorld) => {
-      world?.panAct5Camera?.(dxWorld, dzWorld);
+    exitResumeToAct4: ({ instant }) => {
+      refoldResume({ instant: true });
+      setWorldScroll(SCROLL_BOOKMARKS.scrapbook, { instant });
     },
-    isAct5AtTopEdge: () => Boolean(world?.isAct5AtTopEdge?.()),
+    exitResumeToRewind: ({ instant }) => {
+      refoldResume({ instant: true });
+      triggerReturnToPrinter({ instant });
+    },
     railEl: el.scrollRail,
     stationLabelEl: el.railStationLabel,
     nextCapEl: el.railNextCap,
@@ -1268,11 +1330,17 @@ function exposeQaDebugHook() {
       crtToastOpen: state.crtToastOpen,
       fallbackActive: state.fallbackActive,
       newspaperScroll: world?.getNewspaperScroll?.()?.target ?? state.newspaperScroll,
+      worldScroll: getWorldScrollSnapshot(),
+      rewinding: Boolean(state.rewinding || world?.getDebugState?.()?.rewinding),
+      resumePanState: getResumePanSnapshot(),
       detent: scrollDetentRail?.getDetentState?.() ?? null,
       world: world?.getDebugState?.() ?? null,
     }),
     goToStation,
     triggerPrint,
+    triggerReturnToPrinter,
+    setWorldScroll,
+    getWorldScroll: getWorldScrollSnapshot,
     setNewspaperScroll,
     openBook,
     turnBookSpread,
@@ -1289,10 +1357,14 @@ function exposeQaDebugHook() {
     copyEmail,
     openCrtToast,
     closeCrtToast,
+    isAct4Busy: () => Boolean(world?.isAct4Busy?.() || state.openWadId),
+    getAct5ResumePanState: getResumePanSnapshot,
+    panAct5ResumeBy: (dyPx) => world?.panAct5ResumeBy?.(dyPx) ?? null,
     getDetentState: () =>
       scrollDetentRail?.getDetentState?.() ?? {
         charge: 0,
         direction: 'idle',
+        mode: 'idle',
         cooldownActive: false,
         activeBoundary: null,
       },
@@ -1337,6 +1409,16 @@ async function boot() {
       callbacks: {
         onStationChange: (stationId, meta) => applyStationFocus(stationId, meta),
         onPrintStageChange: (stage) => setKioskScreenPrinting(stage),
+        onWorldScrollChange: (info = {}) => {
+          if (typeof info.smooth === 'number') state.worldScroll = info.smooth;
+          else if (typeof info.target === 'number') state.worldScroll = info.target;
+          if (typeof info.openProgress === 'number') state.bookOpen = info.openProgress >= 0.9;
+          if (typeof info.spread === 'number') {
+            state.notebookSpread = Math.max(1, Math.min(3, info.spread));
+            updateMobileBookLabels();
+          }
+          syncScrollRail();
+        },
         onBookOpenChange: (openProgress, isOpen) => {
           state.bookOpen = Boolean(isOpen);
           syncScrollRail();

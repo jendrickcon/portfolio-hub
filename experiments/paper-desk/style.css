@@ -1,4 +1,4 @@
-/* Paper Desk 3D World — Pass 3 Stylesheet */
+/* Paper Desk 3D World — Pass 4A Stylesheet */
 /* Performance & Cleanliness Contract:
    - ZERO visible HTML paper/card/book/clipboard/letter slabs over WebGL
    - ZERO filter: drop-shadow, ZERO backdrop-filter, ZERO live feTurbulence
@@ -535,21 +535,36 @@ body.is-fallback .crt-easter-toast {
   color: #C7B8A2;
   text-align: center;
   white-space: nowrap;
+  transition: color 140ms var(--ease);
+}
+.act2-scroll-rail[data-detent-mode="rewind"] .rail-cap {
+  color: var(--kiosk-amber);
+}
+.act2-scroll-rail[data-detent-dir="up"] .rail-cap {
+  color: var(--kiosk-mint);
 }
 
 .act2-rail-track {
   position: relative;
   width: 6px;
-  height: 164px;
+  height: 176px;
   border-radius: var(--radius-pill);
   background: rgba(246, 236, 218, 0.16);
+}
+.rail-tick {
+  position: absolute;
+  left: -4px;
+  width: 14px;
+  height: 1px;
+  background: rgba(246, 236, 218, 0.30);
+  pointer-events: none;
 }
 .act2-rail-thumb {
   position: absolute;
   top: 0;
   left: -3px;
   width: 12px;
-  height: 36px;
+  height: 28px;
   border-radius: var(--radius-pill);
   background: var(--kraft);
   border: 1px solid #7A623C;
@@ -559,7 +574,7 @@ body.is-fallback .crt-easter-toast {
   background: var(--kiosk-amber);
 }
 
-/* Quiet hairline tension gauge (0 -> 100% while pushing against a boundary detent) */
+/* Quiet hairline loop/rewind tension gauge (0 -> 100% while charging past S = 1.00 or Résumé edges) */
 .detent-tension-track {
   position: relative;
   width: 4px;
@@ -1088,17 +1103,34 @@ body.is-fallback .crt-easter-toast {
     right: 6px;
     padding: 8px 4px;
     min-width: 44px;
-    max-width: 48px;
+    max-width: 52px;
+    gap: 6px;
   }
   .rail-station-label {
     font-size: 8.5px;
     white-space: normal;
   }
+  .rail-cap {
+    font-size: 8.5px;
+    white-space: normal;
+    line-height: 1.15;
+  }
   .act2-rail-track { height: 116px; }
+  .rail-tick { left: -3px; width: 12px; }
+  .act2-rail-thumb { height: 22px; }
   .detent-tension-track { height: 32px; }
 }
 
 @media (max-width: 360px) {
+  .act2-scroll-rail {
+    max-width: 46px;
+    padding: 6px 3px;
+  }
+  .rail-station-label,
+  .rail-cap {
+    font-size: 8px;
+  }
+  .act2-rail-track { height: 96px; }
   .mini-steps { gap: 2px; }
   .mini-steps button { min-width: 44px; min-height: 44px; padding: 0; }
   .act5-bar-btn { font-size: 10px; padding: 0 6px; }

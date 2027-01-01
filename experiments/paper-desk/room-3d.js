@@ -1091,19 +1091,22 @@ export function createRoom3D(THREE, opts = {}) {
   root.add(lampGlowDecal);
 
   // ---------------------------------------------------------------------------
-  // 6. Right Zone (X: +5.2..+11.4): 3D Retro CRT PC + Keyboard + Studio Chair
+  // 6. Right Zone (X: +5.8..+11.4): 1.5x Retro CRT PC + Keyboard + 1.55x Chair
   // ---------------------------------------------------------------------------
+  const CRT_SCALE = 1.5;
+  const CRT_POS = [8.45, 0, 0.55];
   const crtPcGroup = new THREE.Group();
   crtPcGroup.name = 'retro-crt-workstation';
-  crtPcGroup.position.set(7.90, 0, -2.20); // Faces +Z toward Keyboard & Chair!
+  crtPcGroup.position.set(CRT_POS[0], CRT_POS[1], CRT_POS[2]); // Faces +Z toward Keyboard & Chair!
+  crtPcGroup.scale.setScalar(CRT_SCALE);
   root.add(crtPcGroup);
 
   const crtWoodShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.45, 3.05),
-    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
+    new THREE.PlaneGeometry(3.55, 3.15),
+    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.74, depthWrite: false })
   );
   crtWoodShadow.rotation.x = -Math.PI / 2;
-  crtWoodShadow.position.set(0.05, 0.002, 0.02);
+  crtWoodShadow.position.set(0.04, 0.0014, 0.02);
   crtWoodShadow.renderOrder = 1;
   crtPcGroup.add(crtWoodShadow);
 
@@ -1185,13 +1188,13 @@ export function createRoom3D(THREE, opts = {}) {
   crtSwitch.position.set(1.08, 0.56, 1.27);
   crtPcGroup.add(crtLed, crtSwitch);
 
-  // Soft baked emerald phosphor spill decal on walnut wood & keyboard
+  // Wider soft baked emerald phosphor spill decal on walnut wood & keyboard
   const crtPhosphorSpill = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 3.2),
-    new THREE.MeshBasicMaterial({ map: crtSpillTex, transparent: true, opacity: 0.78, depthWrite: false })
+    new THREE.PlaneGeometry(3.75, 2.50),
+    new THREE.MeshBasicMaterial({ map: crtSpillTex, transparent: true, opacity: 0.84, depthWrite: false })
   );
   crtPhosphorSpill.rotation.x = -Math.PI / 2;
-  crtPhosphorSpill.position.set(0, 0.003, 2.35);
+  crtPhosphorSpill.position.set(0, 0.0026, 1.98);
   crtPhosphorSpill.renderOrder = 1;
   crtPcGroup.add(crtPhosphorSpill);
 
@@ -1206,10 +1209,13 @@ export function createRoom3D(THREE, opts = {}) {
   crtCornerBL.position.set(-1.35, 0.25, 1.25);
   crtPcGroup.add(crtCornerTL, crtCornerTR, crtCornerBR, crtCornerBL);
 
-  // ---- 3D Mechanical Keyboard (X = +7.90, Z = +1.35, facing +Z) ----
+  // ---- 3D Mechanical Keyboard (X = +8.45, Z = +3.95, 1.18x, facing +Z) ----
+  const KB_SCALE = 1.18;
+  const KB_POS = [8.45, 0, 3.95];
   const kbGroup = new THREE.Group();
   kbGroup.name = 'mechanical-keyboard';
-  kbGroup.position.set(7.90, 0, 1.35);
+  kbGroup.position.set(KB_POS[0], KB_POS[1], KB_POS[2]);
+  kbGroup.scale.setScalar(KB_SCALE);
   root.add(kbGroup);
 
   const kbShadow = new THREE.Mesh(
@@ -1268,48 +1274,51 @@ export function createRoom3D(THREE, opts = {}) {
   spaceBar.position.set(-0.08, 0.075, 0.245);
   kbDeck.add(spaceBar);
 
-  // Coiled retro cable from Keyboard back to CRT base
+  // Coiled retro cable from Keyboard back (8.45, 3.45) to CRT base (8.45, 1.35)
   const cablePts = [];
-  for (let i = 0; i <= 48; i++) {
-    const t = i / 48;
-    const z = 0.90 - t * 2.05;
-    const coil = t > 0.18 && t < 0.72 ? Math.sin(t * Math.PI * 18) * 0.055 : 0;
-    const y = 0.045 + (t > 0.18 && t < 0.72 ? Math.abs(Math.cos(t * Math.PI * 18)) * 0.032 : 0);
-    cablePts.push(new THREE.Vector3(7.90 + coil - t * 0.15, y, z));
+  for (let i = 0; i <= 56; i++) {
+    const t = i / 56;
+    const z = 3.46 - t * 2.12;
+    const coil = t > 0.16 && t < 0.78 ? Math.sin(t * Math.PI * 20) * 0.068 : 0;
+    const y = 0.044 + (t > 0.16 && t < 0.78 ? Math.abs(Math.cos(t * Math.PI * 20)) * 0.036 : 0);
+    cablePts.push(new THREE.Vector3(8.45 + coil, y, z));
   }
-  const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 40, 0.022, 7, false);
+  const cableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 48, 0.024, 7, false);
   const cableMesh = new THREE.Mesh(cableGeo, crtBezelMat);
   root.add(cableMesh);
 
-  // Retro mouse + dark felt mousepad beside keyboard (X = +9.45, Z = +1.35)
+  // Retro mouse + dark felt mousepad beside keyboard (X = +10.25, Z = +3.95)
   const mousePad = new THREE.Mesh(
-    new THREE.BoxGeometry(0.86, 0.012, 0.96),
+    new THREE.BoxGeometry(0.96, 0.012, 1.08),
     new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.92 })
   );
-  mousePad.position.set(9.45, 0.006, 1.35);
-  const retroMouse = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.44), puttyMat);
-  retroMouse.position.set(9.45, 0.055, 1.35);
+  mousePad.position.set(10.25, 0.006, 3.95);
+  const retroMouse = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.50), puttyMat);
+  retroMouse.position.set(10.25, 0.056, 3.95);
   root.add(mousePad, retroMouse);
 
-  // ---- 3D Studio Chair (X = +7.90, Z = +7.20, Y = -3.2..+0.85, facing -Z) ----
+  // ---- 3D Studio Chair (1.55x at X = +8.45, Z = +7.35, casters anchored on Y = -3.2) ----
+  const CHAIR_SCALE = 1.55;
+  const CHAIR_POS = [8.45, FLOOR_Y, 7.35];
   const chairGroup = new THREE.Group();
   chairGroup.name = 'studio-desk-chair';
-  chairGroup.position.set(7.90, 0, 7.20);
+  chairGroup.position.set(CHAIR_POS[0], CHAIR_POS[1], CHAIR_POS[2]);
+  chairGroup.scale.setScalar(CHAIR_SCALE);
   root.add(chairGroup);
 
   const chairShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 2.6),
-    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.68, depthWrite: false })
+    new THREE.PlaneGeometry(2.7, 2.7),
+    new THREE.MeshBasicMaterial({ map: floorShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
   );
   chairShadow.rotation.x = -Math.PI / 2;
-  chairShadow.position.set(0, FLOOR_Y + 0.006, 0);
+  chairShadow.position.set(0, 0.004, 0);
   chairGroup.add(chairShadow);
 
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.56, metalness: 0.08 });
 
-  // 5-star caster base on floor Y = -3.2
+  // 5-star caster base resting strictly on local Y = 0 (world Y = FLOOR_Y = -3.2)
   const hubCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.16, 14), darkSteelMat);
-  hubCyl.position.y = FLOOR_Y + 0.24;
+  hubCyl.position.y = 0.24;
   chairGroup.add(hubCyl);
 
   const casterGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10);
@@ -1317,45 +1326,45 @@ export function createRoom3D(THREE, opts = {}) {
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.92), darkSteelMat);
-    arm.position.set(Math.sin(a) * 0.44, FLOOR_Y + 0.16, Math.cos(a) * 0.44);
+    arm.position.set(Math.sin(a) * 0.44, 0.16, Math.cos(a) * 0.44);
     arm.rotation.y = a;
     arm.rotation.x = 0.08;
     const wheel = new THREE.Mesh(casterGeo, crtBezelMat);
-    wheel.position.set(Math.sin(a) * 0.86, FLOOR_Y + 0.07, Math.cos(a) * 0.86);
+    wheel.position.set(Math.sin(a) * 0.86, 0.07, Math.cos(a) * 0.86);
     wheel.rotation.y = a;
     chairGroup.add(arm, wheel);
   }
 
-  // Hydraulic cylinder
-  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 1.72, 14), darkSteelMat);
-  piston.position.y = FLOOR_Y + 0.24 + 0.86;
+  // Hydraulic cylinder (local Y = 0.24..1.36 -> world Y = -2.83..-1.09)
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 1.12, 14), darkSteelMat);
+  piston.position.y = 0.80;
   chairGroup.add(piston);
 
-  // Round cushioned charcoal leather seat (Y = -1.28..-1.00)
-  const seatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.86, 0.24, 24), leatherMat);
-  seatBase.position.y = -1.16;
-  const seatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.92, 0.08, 24), leatherMat);
-  seatTop.position.y = -1.00;
+  // Wide ergonomic cushioned charcoal leather seat (world Y ≈ -1.19..-0.81)
+  const seatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.88, 0.24, 24), leatherMat);
+  seatBase.position.y = 1.42;
+  const seatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.95, 0.08, 24), leatherMat);
+  seatTop.position.y = 1.54;
   chairGroup.add(seatBase, seatTop);
 
   // Armrests
-  [-0.98, 0.98].forEach((ax) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.10), darkSteelMat);
-    post.position.set(ax, -0.82, 0.02);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.64), leatherMat);
-    pad.position.set(ax, -0.48, -0.02);
+  [-1.00, 1.00].forEach((ax) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.10), darkSteelMat);
+    post.position.set(ax, 1.66, 0.02);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.66), leatherMat);
+    pad.position.set(ax, 1.94, -0.02);
     chairGroup.add(post, pad);
   });
 
-  // Curved backrest spine & padded cushion rising cleanly to Y = +0.85
-  const spinePost = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.48, 0.10), darkSteelMat);
-  spinePost.position.set(0, -0.42, 0.92);
+  // Curved backrest spine & padded cushion rising cleanly to world Y ≈ +1.40
+  const spinePost = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.38, 0.10), darkSteelMat);
+  spinePost.position.set(0, 1.96, 0.94);
   spinePost.rotation.x = 0.08;
   chairGroup.add(spinePost);
 
-  const backrestGeo = new THREE.CylinderGeometry(0.92, 0.94, 1.18, 20, 1, false, -0.85, 1.70);
+  const backrestGeo = new THREE.CylinderGeometry(0.94, 0.96, 1.18, 20, 1, false, -0.85, 1.70);
   const backrest = new THREE.Mesh(backrestGeo, leatherMat);
-  backrest.position.set(0, 0.26, 0.04); // Outer curved arc sits at Z = +0.96, top Y = +0.85!
+  backrest.position.set(0, 2.38, 0.04); // Outer curved arc visible in front of walnut edge!
   chairGroup.add(backrest);
 
   // ---------------------------------------------------------------------------
@@ -1424,13 +1433,22 @@ export function createRoom3D(THREE, opts = {}) {
 
   return {
     group: root,
+    crtPcGroup,
+    chairGroup,
+    kbGroup,
     clickTargets: {
       crtPc: crtClickMeshes,
     },
-    crtCenterWorld: new THREE.Vector3(7.90, 1.32, -2.20),
+    crtScale: CRT_SCALE,
+    crtPosition: CRT_POS,
+    kbScale: KB_SCALE,
+    kbPosition: KB_POS,
+    chairScale: CHAIR_SCALE,
+    chairPosition: CHAIR_POS,
+    crtCenterWorld: new THREE.Vector3(CRT_POS[0], 1.48 * CRT_SCALE, CRT_POS[2]),
     crtHitCorners: [crtCornerTL, crtCornerTR, crtCornerBR, crtCornerBL],
     wallFrameCenters,
-    studioChairCenterWorld: new THREE.Vector3(7.90, -0.5, 7.20),
+    studioChairCenterWorld: new THREE.Vector3(CHAIR_POS[0], -0.35, CHAIR_POS[2]),
     playgroundCenterWorld: new THREE.Vector3(-8.10, TABLE_Y, 0.0),
     playgroundBounds: {
       minX: -10.60,

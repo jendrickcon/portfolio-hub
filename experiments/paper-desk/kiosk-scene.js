@@ -256,7 +256,8 @@ function createKioskScreenBundle(THREE, maxAniso) {
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const isPrinting = stage !== 'idle';
+    const isRewinding = stage === 'rewinding';
+    const isBusy = stage !== 'idle';
 
     // 2. Top status bar
     ctx.textBaseline = 'middle';
@@ -265,8 +266,8 @@ function createKioskScreenBundle(THREE, maxAniso) {
     ctx.font = '600 24px "IBM Plex Mono", Consolas, monospace';
     ctx.fillText('ENUHRI PRESS · ISSUE 04', 64, 72);
 
-    const ledColor = isPrinting ? '#F4B956' : '#68E0B4';
-    const statusLabel = isPrinting ? 'PRINTING' : 'READY';
+    const ledColor = isRewinding ? '#F4B956' : isBusy ? '#F4B956' : '#68E0B4';
+    const statusLabel = isRewinding ? 'REWINDING' : isBusy ? 'PRINTING' : 'READY';
     ctx.textAlign = 'right';
     ctx.fillStyle = ledColor;
     ctx.font = '600 22px "IBM Plex Mono", Consolas, monospace';
@@ -283,27 +284,33 @@ function createKioskScreenBundle(THREE, maxAniso) {
     // 3. Headline & Subline
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#F7E3B5';
-    ctx.font = '700 72px "Newsreader", Georgia, serif';
+    ctx.fillStyle = isRewinding ? '#F4B956' : '#F7E3B5';
+    ctx.font = isRewinding
+      ? '700 62px "Newsreader", Georgia, serif'
+      : '700 72px "Newsreader", Georgia, serif';
     const headline =
-      stage === 'extrude'
-        ? 'FEEDING NEWSPRINT...'
-        : stage === 'aerial'
-          ? 'ALIGNING BROADSHEET...'
-          : isPrinting
-            ? 'PRINTING ISSUE 04...'
-            : 'JENDRICK CONICONDE';
-    ctx.fillText(headline, 64, 188);
+      isRewinding
+        ? 'REWINDING EDITION...'
+        : stage === 'extrude'
+          ? 'FEEDING NEWSPRINT...'
+          : stage === 'aerial'
+            ? 'ALIGNING BROADSHEET...'
+            : isBusy
+              ? 'PRINTING ISSUE 04...'
+              : 'JENDRICK CONICONDE';
+    ctx.fillText(headline, 64, isRewinding ? 196 : 188);
 
-    ctx.fillStyle = 'rgba(247, 227, 181, 0.86)';
+    ctx.fillStyle = isRewinding ? 'rgba(244, 185, 86, 0.88)' : 'rgba(247, 227, 181, 0.86)';
     ctx.font = '400 29px "IBM Plex Sans", system-ui, sans-serif';
-    const subline = isPrinting
-      ? 'The Daily Enuhri · Manila Interactive Edition'
-      : 'UI · Front-end · QA · Systems · Manila';
+    const subline = isRewinding
+      ? 'Retracting broadsheet back into feed rollers'
+      : isBusy
+        ? 'The Daily Enuhri · Manila Interactive Edition'
+        : 'UI · Front-end · QA · Systems · Manila';
     ctx.fillText(subline, 64, 294);
 
     // 4. Interactive Buttons (strictly when idle)
-    if (!isPrinting) {
+    if (!isBusy) {
       // Primary Amber Button: TAP TO PRINT
       const pHover = hover === 'print';
       const pb = BTN_PRINT_PX;
@@ -354,6 +361,9 @@ function createKioskScreenBundle(THREE, maxAniso) {
   return {
     tex,
     paint,
+    getStage() {
+      return curStage;
+    },
     hitTestUV(uv) {
       if (!uv || curStage !== 'idle') return null;
       const px = uv.x * SCREEN_W;
@@ -818,6 +828,9 @@ export function buildKioskRig(THREE, opts = {}) {
       if (changed) opts.onTextureUpdated?.();
       return changed;
     },
+    getScreenStage() {
+      return screenBundle.getStage();
+    },
     repaintScreen() {
       screenBundle.paint(undefined, undefined, true);
       opts.onTextureUpdated?.();
@@ -831,6 +844,10 @@ export function buildKioskRig(THREE, opts = {}) {
         ledMat.color.setHex(0x8af0c4);
         ledMat.emissive.setHex(0x4ad89d);
         ledMat.emissiveIntensity = 1.85;
+      } else if (mode === 'rewinding') {
+        ledMat.color.setHex(0xf4b956);
+        ledMat.emissive.setHex(0xe89624);
+        ledMat.emissiveIntensity = 1.95;
       } else if (mode === 'printing') {
         ledMat.color.setHex(0x68e0b4);
         ledMat.emissive.setHex(0x68e0b4);
